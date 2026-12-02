@@ -41,7 +41,7 @@ class AuditLogController extends Controller implements HasMiddleware
             $perPageLinks[$size] = $request->fullUrlWithQuery(['per_page' => $size, 'page' => null]);
         }
 
-        return view('audit-logs.index', [
+        $data = [
             'entries' => $entries->appends($request->query()),
             'perPage' => $perPage,
             'perPageLinks' => $perPageLinks,
@@ -50,7 +50,13 @@ class AuditLogController extends Controller implements HasMiddleware
             'outcomes' => AuditLog::OUTCOMES,
             'exportUrl' => route('audit-logs.export', array_filter($filters)),
             'exportLimit' => AuditLog::EXPORT_LIMIT,
-        ]);
+        ];
+
+        // The page reloads its list with AJAX (pages/audit-logs.js): the list and pager alone. Same URL
+        // as the full page, so tell caches the two differ (back button, proxies).
+        $view = $request->ajax() ? view('audit-logs.results', $data) : view('audit-logs.index', $data);
+
+        return response($view)->header('Vary', 'X-Requested-With');
     }
 
     // One entry with what changed and what was sent.
