@@ -6,6 +6,8 @@ Newest first. One entry per feature / fix / error resolved / schema or permissio
 
 ## [Unreleased]
 
+- change: My Orders cards are simpler: order number + date and one status pill, the dishes, a Total row and a Details button at the bottom right. The two pills became one (order status); the pick-up session line, payment status and reference moved out of the card (they are in the Details popup); the payment method stays at the bottom left and, for anything but Cash on Pick up, is a button that opens the proof of payment; a one-dish order without a discount no longer repeats its price as a Total; a rejected payment's note stays because the customer must act on it. — `my-orders/index.blade.php`
+
 - fix: the page guide's `?` was a faint circle squeezed beside the title, easy to miss. It is now a round `?` button in the **top right corner** next to the dark switch and the bell (`account-bar`, also in the phone bar), shown by `app.css` only on pages that have a guide. Every guide's text was also rewritten to be clearer and more concrete (same controls, permissions and conditions). — `components/module-guide.blade.php`, `components/ui/account-bar.blade.php`, `app.css`, `config/guides.php`, `ModuleGuideTest`; docs frontend
 
 - fix: **account menu and bell sometimes opened invisible** (arrow up, no panel). Root cause: `menu.js` bound every `[aria-haspopup="true"][aria-controls]` button on the page to its Sort / Filter toggling, the shell's too, adding `hidden` to their panels; the shell is not swapped, so the listeners also stayed (and piled up) after leaving the menu. Now only the menu's own `[data-popover]` buttons are bound. — `pages/menu.js`, browser test in `soft-navigation.spec.js`; docs testing, CLAUDE.md

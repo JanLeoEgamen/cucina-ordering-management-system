@@ -179,30 +179,18 @@
                         <p class="text-sm font-semibold text-gray-900 dark:text-white">{{ $order->order_number }}</p>
                         <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
                             {{ \Illuminate\Support\Carbon::parse($order->order_date)->format('M j, Y · g:i A') }}
-                            @if ($order->session_date)
-                                · {{ \Illuminate\Support\Carbon::parse($order->session_date)->format('M j, Y') }}
-                                <span class="tabular-nums">({{ substr($order->start_time, 0, 5) }} – {{ substr($order->end_time, 0, 5) }})</span>
-                            @endif
                         </p>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2">
-                        <span class="{{ $order->payment_status === 'verified' ? 'inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900/40 dark:text-green-300' : ($order->payment_status === 'rejected' ? 'inline-flex items-center rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900/40 dark:text-red-300' : 'inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300') }}">
-                            {{ __('Payment') }}: {{ __(ucfirst($order->payment_status)) }}
-                        </span>
                         @php($isReady = $order->order_status === 'pending' && $order->ready_at !== null)
                         <span class="{{ $order->order_status === 'completed' || $isReady ? 'inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900/40 dark:text-green-300' : ($order->order_status === 'cancelled' ? 'inline-flex items-center rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900/40 dark:text-red-300' : 'inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300') }}">
                             @if ($isReady)
                                 {{ __('Ready for pick up') }}
                             @else
-                                {{ __('Order') }}: {{ __(ucfirst($order->order_status)) }}
+                                {{ __(ucfirst($order->order_status)) }}
                             @endif
                         </span>
-                        <button type="button" data-order-open aria-haspopup="dialog"
-                                aria-label="{{ __('Details of order :number', ['number' => $order->order_number]) }}"
-                                class="rounded-full border border-gray-200 px-3 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-300 dark:border-gray-600 dark:text-slate-400 dark:hover:bg-slate-700/40 dark:hover:text-slate-200">
-                            {{ __('Details') }}
-                        </button>
                     </div>
                 </div>
 
@@ -245,28 +233,36 @@
                     </p>
                 @endif
 
-                {{-- How it is being paid, and the total --}}
-                <div class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 px-5 py-3 dark:border-gray-700">
-                    <div class="text-xs text-gray-500 dark:text-gray-400">
-                        <span class="font-medium text-gray-700 dark:text-gray-300">{{ $order->method_name ?? '—' }}</span>
-
-                        @if ($order->reference_number)
-                            · {{ __('Reference') }} <span class="tabular-nums">{{ $order->reference_number }}</span>
-                        @endif
-
-                        @if ($order->proof_url)
-                            <x-ui.proof-link :href="$order->proof_url" class="ml-1" />
-                        @endif
-
-                        {{-- Why the payment was rejected, so the customer knows what to fix. --}}
-                        @if ($order->payment_state === 'rejected')
-                            <p class="mt-2 rounded-lg bg-red-50 p-2 text-xs text-red-800 dark:bg-red-900/30 dark:text-red-200">
-                                <span class="font-semibold">{{ __('Payment rejected') }}</span>@if ($order->rejection_reason): {{ $order->rejection_reason }}@endif
-                            </p>
-                        @endif
+                {{-- The total and the Details button --}}
+                {{-- One dish and no discount: the total is that line again, so it is not repeated. --}}
+                @if (count($order->items) > 1 || ($order->discount_status ?? 'none') !== 'none')
+                    <div class="{{ $itemRow }} mx-5 border-t border-gray-100 dark:border-gray-700/70">
+                        <span class="text-gray-600 dark:text-gray-300">{{ __('Total') }}</span>
+                        <span class="font-semibold tabular-nums text-gray-900 dark:text-white">₱{{ number_format((float) $order->total_amount, 2) }}</span>
                     </div>
+                @endif
 
-                    <p class="text-base font-semibold tabular-nums text-gray-900 dark:text-white">₱{{ number_format((float) $order->total_amount, 2) }}</p>
+                {{-- Method, reference, proof and payment status are in the Details popup. Only a rejection
+                     stays here: it is the one payment fact the customer has to act on. --}}
+                @if ($order->payment_state === 'rejected')
+                    <p class="mx-5 mb-2 rounded-lg bg-red-50 p-2 text-xs text-red-800 dark:bg-red-900/30 dark:text-red-200">
+                        <span class="font-semibold">{{ __('Payment rejected') }}</span>@if ($order->rejection_reason): {{ $order->rejection_reason }}@endif
+                    </p>
+                @endif
+
+                <div class="flex items-center justify-between gap-3 px-5 pb-4">
+                    {{-- The method; for anything but cash it is a button that opens the proof of payment. --}}
+                    @if ($order->proof_url && $order->method_name !== \App\Models\PaymentMethod::CASH_ON_PICKUP)
+                        <x-ui.proof-link :href="$order->proof_url">{{ $order->method_name }}</x-ui.proof-link>
+                    @else
+                        <span class="text-sm text-gray-600 dark:text-gray-300">{{ $order->method_name ?? '—' }}</span>
+                    @endif
+
+                    <button type="button" data-order-open aria-haspopup="dialog"
+                            aria-label="{{ __('Details of order :number', ['number' => $order->order_number]) }}"
+                            class="rounded-lg bg-indigo-600 px-4 py-1.5 text-sm font-medium text-white transition hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-300 dark:focus:ring-indigo-800">
+                        {{ __('Details') }}
+                    </button>
                 </div>
 
                 {{-- Cancel your own pending order: only set while System Configuration allows it and the
