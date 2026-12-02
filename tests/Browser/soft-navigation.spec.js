@@ -118,3 +118,25 @@ test('the menu stops asking for its stock once the page is left', async ({ page 
     expect(polls).toBe(afterLeaving);
     expect(await sameDocument(page)).toBe(true);
 });
+
+// menu.js once bound every `aria-haspopup` button, the shell's too: the account menu opened invisible.
+test('the account menu still opens and closes on the menu page and after leaving it', async ({ page }) => {
+    await signIn(page, 'test@example.com');
+
+    const button = page.locator('button[aria-controls="desktop-account"]');
+    const panel = page.locator('#desktop-account');
+    const openAndClose = async () => {
+        await button.click();
+        await expect(panel).toBeVisible();
+        await expect(button).toHaveAttribute('aria-expanded', 'true');
+        await button.click();
+        await expect(panel).toBeHidden();
+    };
+
+    await page.goto('/menu');
+    await openAndClose();
+    await sidebar(page, '/my-orders');
+    await openAndClose();
+    await sidebar(page, '/menu');
+    await openAndClose();
+});

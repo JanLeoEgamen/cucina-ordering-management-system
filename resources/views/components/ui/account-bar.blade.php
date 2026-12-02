@@ -33,6 +33,11 @@
 @endphp
 
 <div class="flex items-center gap-2">
+    {{-- Opens the page's guide (components/module-guide). Hidden by app.css unless the page has one. --}}
+    <button type="button" data-guide-open x-on:click="$dispatch('open-modal', 'module-guide')"
+            title="{{ __('How this page works') }}" aria-label="{{ __('How this page works') }}" aria-haspopup="dialog"
+            class="{{ $roundButton }} text-base font-semibold">?</button>
+
     <x-ui.theme-toggle class="bg-white shadow-sm dark:bg-gray-800" />
 
     {{-- The bell + its latest notifications. `sm:relative`: on a phone the panel anchors to the bar. --}}

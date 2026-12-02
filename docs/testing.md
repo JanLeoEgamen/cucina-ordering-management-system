@@ -1,7 +1,7 @@
 # Testing
 
 ```
-php artisan test                      # all (baseline 2026-11-26: 1069 passed)
+php artisan test                      # all (baseline 2026-12-01: 1074 passed)
 php artisan test --filter=DishTest    # one class
 php scripts/harness.php               # docs drift check + full suite
 npm run test:browser                  # builds the assets, then the browser tests (not part of the harness)
@@ -133,3 +133,5 @@ npm run test:browser                  # builds the assets, then the browser test
 4. Use `Storage::fake('public')` for uploads.
 5. Do not run `pint` repo-wide (see architecture.md, convention 9). `.phpunit.result.cache` is local noise.
 6. Known stale comment: `tests/TestCase.php` says "16 permissions"; the real count is `count(Role::PERMISSIONS)` (27).
+
+The browser suite also checks that the account menu opens on and after the menu page (11 tests).

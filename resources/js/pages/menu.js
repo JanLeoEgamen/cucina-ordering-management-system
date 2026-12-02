@@ -1074,7 +1074,13 @@ const start = () => {
         }
     };
 
-    for (const toggle of document.querySelectorAll('[aria-haspopup="true"][aria-controls]')) {
+    // Only the buttons of THESE dropdowns: the bell and the account menu in the shell have popups
+    // too, are not swapped on navigation, and must never get a listener from a page.
+    const popoverToggles = popovers
+        .map((panel) => document.querySelector('[aria-controls="' + panel.id + '"]'))
+        .filter(Boolean);
+
+    for (const toggle of popoverToggles) {
         toggle.addEventListener('click', () => {
             const panel = document.getElementById(toggle.getAttribute('aria-controls'));
 
@@ -1093,7 +1099,7 @@ const start = () => {
 
     // A click anywhere else (or Escape) puts the dropdowns away.
     document.addEventListener('click', (event) => {
-        if (! event.target.closest('[data-popover], [aria-haspopup="true"][aria-controls]')) {
+        if (! event.target.closest('[data-popover]') && ! popoverToggles.some((toggle) => toggle.contains(event.target))) {
             closePopovers();
         }
     });
