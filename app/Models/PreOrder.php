@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -110,11 +109,8 @@ class PreOrder extends Model
         })->values()->all();
     }
 
-    // Pre-orders on one page of a customer's own list (My Pre-Orders).
-    public const USER_PAGE_SIZE = 10;
-
     // The customer's own list as a query: newest first, with the session they were placed
-    // in and their payment. Shared by ofUser() and pageOfUser().
+    // in and their payment. Shared by ofUser() and rowsOfUser().
     protected static function userListQuery(int $userId): Builder
     {
         return DB::table(self::TABLE)
@@ -166,36 +162,27 @@ class PreOrder extends Model
         return self::withItems(self::userListQuery($userId)->get())->all();
     }
 
-    // The same list, one page at a time, for the customer's own page.
-    public static function pageOfUser(int $userId, int $perPage = self::USER_PAGE_SIZE): LengthAwarePaginator
+    // The customer's pre-orders as My Orders pages them (see Order::userKeys()).
+    public static function keysOfUser(int $userId, array $filters): Builder
     {
-        $page = self::userListQuery($userId)->paginate($perPage);
+        $query = self::userListQuery($userId);
+        Order::applyUserFilters($query, $filters, self::TABLE, self::TABLE . '.reference_number',
+            'pre_order_items', 'pre_order_id', 'pre_order_session_dishes', 'pre_order_session_dish_id');
 
-        return $page->setCollection(self::withItems($page->getCollection()));
+        return $query->reorder()->select([
+            self::TABLE . '.pre_order_id as id',
+            self::TABLE . '.order_date as placed_at',
+            DB::raw('1 as is_pre'),
+        ]);
     }
 
-    // The page of the customer's list that holds this order (1 = the newest), or null when it
-    // is not theirs / does not exist ("?order=ID" on the page jumps to it).
-    public static function pageNumberOf(int $userId, int $preOrderOrderId, int $perPage = self::USER_PAGE_SIZE): ?int
+    // The listed pre-orders of one customer, keyed by id, with their lines.
+    public static function rowsOfUser(int $userId, array $ids): Collection
     {
-        $mine = DB::table(self::TABLE)
-            ->where('pre_order_id', $preOrderOrderId)
-            ->where('user_id', $userId)
-            ->whereNull('deleted_at')
-            ->exists();
-
-        if (! $mine) {
-            return null;
-        }
-
-        $newer = DB::table(self::TABLE)
-            ->where('user_id', $userId)
-            ->whereNull('deleted_at')
-            ->where('pre_order_id', '>', $preOrderOrderId)
-            ->count();
-
-        return intdiv($newer, $perPage) + 1;
+        return self::withItems(self::userListQuery($userId)->whereIn(self::TABLE . '.pre_order_id', $ids)->get())
+            ->keyBy('pre_order_id');
     }
+
     // Get one live order without its lines (the controllers need its owner,
     // its states and its method).
     public static function findById(int $preOrderOrderId): ?object

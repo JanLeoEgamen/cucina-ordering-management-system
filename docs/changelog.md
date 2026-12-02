@@ -6,6 +6,9 @@ Newest first. One entry per feature / fix / error resolved / schema or permissio
 
 ## [Unreleased]
 
+- change: **My Pre-Orders is merged into My Orders**: one list, newest first across both, a *Pre-order* badge, a Type filter (default All) and the other filters now cover pre-orders too. `/my-pre-orders` redirects; one nav link and dashboard tile. — `Order`, `PreOrder`, `OrderController`, `PreOrderController`, `my-orders/index`, navigation, dashboard, guides, tests; docs api, architecture, security, frontend, testing, known-issues
+- fix: the search / filter bar (My Orders, Audit Trail) slid sideways while opening and closing: the icon's wrapper spanned the whole row, so it scaled around the row's middle. It, the bar and the popover now scale from the icon's corner. — `filter-bar.blade.php`; docs frontend
+
 - change: the My Orders / Audit Trail search bar opens and closes with the same pop in / pop out as the order session filter dropdowns, instead of the sideways wipe and the sliding grid row (the icon and the bar now share one grid cell and swap by fading and scaling). — `components/ui/filter-bar.blade.php`; docs frontend
 
 - change: **every filter / sort dropdown now pops out as well as in.** The table toolbar's Sort / Filter / Export panels and the menu's vanished instantly when closed; they now play the reverse of the pop-in (`animate-pop-out`, 150 ms) through one helper, `ui/panel.js`. The My Orders / Audit Trail filter popover dropped its sideways wipe for the same pop in / pop out, so all filters move alike. Reduced motion still skips it (a 300 ms fallback hides the panel if `animationend` never fires). **Not browser-tested.** — `js/ui/panel.js`, `table-toolbar.js`, `pages/menu.js`, `filter-bar.blade.php`, `tailwind.config.js`; docs frontend

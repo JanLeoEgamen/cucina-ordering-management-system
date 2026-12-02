@@ -30,7 +30,7 @@
          fades while the other arrives, so nothing slides and the list is never pushed twice. The closed
          one starts with display:none from the server (x-show takes it off), so there is no flash.
          Reduced motion zeroes the durations (app.css). --}}
-    <div class="col-start-1 row-start-1 flex justify-end self-start" x-show="! bar" x-transition:enter="transition-[opacity,transform] duration-[250ms] ease-[cubic-bezier(0.22,1,0.36,1)]" x-transition:enter-start="scale-[0.94] opacity-0" x-transition:enter-end="scale-100 opacity-100" x-transition:leave="transition-[opacity,transform] duration-150 ease-in" x-transition:leave-start="scale-100 opacity-100" x-transition:leave-end="scale-[0.94] opacity-0" :inert="bar" style="{{ $on ? 'display:none' : '' }}">
+    <div class="col-start-1 row-start-1 self-start justify-self-end" x-show="! bar" x-transition:enter="transition-[opacity,transform] duration-[250ms] ease-[cubic-bezier(0.22,1,0.36,1)]" x-transition:enter-start="scale-[0.94] opacity-0" x-transition:enter-end="scale-100 opacity-100" x-transition:leave="transition-[opacity,transform] duration-150 ease-in" x-transition:leave-start="scale-100 opacity-100" x-transition:leave-end="scale-[0.94] opacity-0" :inert="bar" style="{{ $on ? 'display:none' : '' }}">
         <button type="button" @click="bar = true; $nextTick(() => $refs.q.focus())" :aria-expanded="bar.toString()" aria-controls="{{ $prefix }}-search"
                 aria-label="{{ $label }}" title="{{ $label }}"
                 class="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-gray-300 bg-white text-gray-700 shadow-sm transition hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600">
@@ -43,7 +43,7 @@
 
     <form id="{{ $prefix }}-search" data-filter-form method="GET" action="{{ $action }}" role="search" aria-label="{{ $label }}"
           @click.outside="open = false" x-show="bar" x-transition:enter="transition-[opacity,transform] duration-[250ms] ease-[cubic-bezier(0.22,1,0.36,1)]" x-transition:enter-start="scale-[0.94] opacity-0" x-transition:enter-end="scale-100 opacity-100" x-transition:leave="transition-[opacity,transform] duration-150 ease-in" x-transition:leave-start="scale-100 opacity-100" x-transition:leave-end="scale-[0.94] opacity-0" :inert="! bar" style="{{ $on ? '' : 'display:none' }}"
-          class="relative col-start-1 row-start-1 rounded-xl border border-gray-200 bg-white p-3 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+          class="relative col-start-1 row-start-1 origin-top-right rounded-xl border border-gray-200 bg-white p-3 shadow-sm dark:border-gray-700 dark:bg-gray-800">
                 @foreach ($hidden as $name => $value)
                     @if ($value !== null && $value !== '')
                         <input type="hidden" name="{{ $name }}" value="{{ $value }}" data-filter-hidden>
@@ -89,7 +89,7 @@
                 <div id="{{ $prefix }}-filters" x-show="open" x-cloak
                          x-transition:enter="transition-[opacity,transform] duration-[250ms] ease-[cubic-bezier(0.22,1,0.36,1)]" x-transition:enter-start="scale-[0.94] opacity-0" x-transition:enter-end="scale-100 opacity-100"
                          x-transition:leave="transition-[opacity,transform] duration-150 ease-in" x-transition:leave-start="scale-100 opacity-100" x-transition:leave-end="scale-[0.94] opacity-0"
-                     class="absolute inset-x-0 top-full z-20 mt-2 rounded-xl border border-gray-200 bg-white p-4 shadow-lg sm:left-auto sm:w-96 dark:border-gray-700 dark:bg-gray-800">
+                     class="absolute inset-x-0 top-full z-20 mt-2 origin-top-right rounded-xl border border-gray-200 bg-white p-4 shadow-lg sm:left-auto sm:w-96 dark:border-gray-700 dark:bg-gray-800">
                     <div class="grid grid-cols-2 gap-3">
                         {{ $slot }}
                     </div>

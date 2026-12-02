@@ -61,6 +61,7 @@ return [
         'title' => 'My Orders',
         'steps' => [
             ['Find an order', 'Your orders are listed newest first, ten to a page. Search by order number, dish, payment method or reference, or open Filters to pick a status and dates.', 'Filters', ['list', 'adobo', 'top', ['ORD-1042|Pending', 'ORD-1017|Completed'], null]],
+            ['Pre-orders are here too', 'A pre-order carries a Pre-order badge. To see only one kind, open Filters and pick a Type.', 'Filters', ['list', 'adobo', 'top', ['PRE-0007|Pre-order', 'ORD-1042|Pending'], null], 'view my pre-orders'],
             ['Open the details', 'Press an order to see its dishes, the total, how you paid and where it stands. Pending means the kitchen has not finished it yet.', 'Details', ['card', 'ORD-1042', 'Pending', ['2 × Chicken Adobo|₱ 190', '1 × Pancit|₱ 75', 'Total|₱ 265'], null]],
             ['Know when to collect', 'You get a notification when staff announce your order is ready. Go to the counter and show your order number. If you pay in cash, bring the amount shown.', 'Details', ['card', 'ORD-1042', 'Ready to collect', ['Payment|Cash on Pick up', 'To pay|₱ 265'], null]],
             ['Cancel an order', 'Changed your mind? While the order is still pending you can cancel it yourself, and its plates go back on the menu for others. Once it is paid and verified, ask staff.', 'Cancel order', ['card', 'ORD-1042', 'Pending', ['Total|₱ 265'], 'Order cancelled'], null, 'cancel'],
@@ -78,15 +79,7 @@ return [
             ['Plates without rice', 'For a dish that comes with rice, say how many of its plates go without it. Each one costs a little less and the total follows.', 'One more without rice', ['card', 'Chicken Adobo', '15 plates', ['Without rice|5', 'You save|₱ 75'], null], 'create pre-orders', 'rice.pre_orders'],
             ['Pick your discount', 'In the checkout choose the discount that applies to you, and attach your ID if it asks for one. Staff check it before the price is final.', 'Review & Pay', ['form', 'Discount', null, ['Discount|Senior Citizen', 'ID for the discount|my-id.jpg ✓'], null], 'create pre-orders', 'discounts.pre_orders'],
             ['Review and pay', 'Check the plates and the total, then choose how to pay. For a bank or e-wallet, attach the proof of payment when it asks.', 'Review & Pay', ['card', 'Your Order', '20 plates', ['15 × Chicken Adobo|₱ 1,425', '5 × Pancit|₱ 375', 'Total|₱ 1,800'], null], 'create pre-orders'],
-            ['Place the pre-order', 'Place it and keep the order number. You can follow it afterwards in My Pre-Orders.', 'Place Order', ['form', 'Payment', null, ['Payment Method|GCash', 'Reference Number|7731 0042'], 'Pre-order placed'], 'create pre-orders'],
-        ],
-    ],
-
-    'my-pre-orders.index' => [
-        'title' => 'My Pre-Orders',
-        'steps' => [
-            ['Follow your pre-orders', 'Every pre-order you placed is listed here, newest first, ten to a page, each with its status.', 'Details', ['list', 'Your pre-orders', 'row', ['PRE-0007|Pending', 'PRE-0003|Pending'], null]],
-            ['Open the details', 'See the plates, the total, the session the pre-order belongs to and how you paid. Keep the PRE number handy if you contact the shop.', 'Details', ['card', 'PRE-0007', 'Pending', ['20 plates|₱ 1,800', 'Payment|GCash'], null]],
+            ['Place the pre-order', 'Place it and keep the order number. You can follow it afterwards in My Orders.', 'Place Order', ['form', 'Payment', null, ['Payment Method|GCash', 'Reference Number|7731 0042'], 'Pre-order placed'], 'create pre-orders'],
         ],
     ],
 

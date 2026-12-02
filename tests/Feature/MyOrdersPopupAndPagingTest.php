@@ -13,9 +13,10 @@ use App\Models\OrderSession;
 use App\Models\SessionDish;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-// My Orders / My Pre-Orders: ten a page, newest first, a card that opens the order popup, and
+// My Orders (pre-orders included): ten a page, newest first, a card that opens the order popup, and
 // "?order=ID" (what a notification links to) that finds the page an order is on.
 class MyOrdersPopupAndPagingTest extends TestCase
 {
@@ -235,27 +236,58 @@ class MyOrdersPopupAndPagingTest extends TestCase
         $this->assertSame(4, substr_count(file_get_contents(resource_path('views/components/ui/order-popup.blade.php')), 'data-popup-field>'));
     }
 
-    /* -------- My Pre-Orders -------- */
+    /* -------- pre-orders in the same list -------- */
 
-    public function test_my_pre_orders_is_ten_a_page_newest_first_and_finds_an_order(): void
+    public function test_orders_and_pre_orders_share_one_list_newest_first_with_a_type_filter(): void
     {
-        $customer = $this->preOrderCustomer();
-        $orders = $this->preOrders($customer, 25);
+        $both = $this->userWith('view my orders', 'view my pre-orders');
+        $orders = $this->orders($both, 12);
+        $preOrders = $this->preOrders($both, 12);
 
-        $this->actingAs($customer)->get(route('my-pre-orders.index'))
+        // Interleave them in time: order N at minute 2N, pre-order N at minute 2N + 1.
+        foreach ($orders as $i => $order) {
+            DB::table('orders')->where('order_id', $order->order_id)->update(['order_date' => now()->startOfDay()->addMinutes(2 * $i)]);
+            DB::table('pre_orders')->where('pre_order_id', $preOrders[$i]->pre_order_id)->update(['order_date' => now()->startOfDay()->addMinutes(2 * $i + 1)]);
+        }
+
+        $this->actingAs($both)->get(route('my-orders.index'))
             ->assertOk()
-            ->assertSee('Showing 1–10 of 25')
-            ->assertSee('PRE-T-025')->assertSee('PRE-T-016')->assertDontSee('PRE-T-015');
+            ->assertSee('Showing 1–10 of 24')
+            ->assertSeeInOrder(['PRE-T-012', 'ORD-T-012', 'PRE-T-011', 'ORD-T-011'])
+            ->assertSee('id="orders-type"', false);
 
-        $this->get(route('my-pre-orders.index', ['page' => 3]))
-            ->assertSee('Showing 21–25 of 25')->assertSee('PRE-T-001');
+        $this->get(route('my-orders.index', ['type' => 'pre-order']))
+            ->assertSee('Showing 1–10 of 12')->assertSee('PRE-T-012')->assertDontSee('ORD-T-012');
+        $this->get(route('my-orders.index', ['type' => 'order']))
+            ->assertSee('Showing 1–10 of 12')->assertSee('ORD-T-012')->assertDontSee('PRE-T-012');
+        // The other filters reach pre-orders too.
+        $this->get(route('my-orders.index', ['q' => 'PRE-T-003']))->assertSee('PRE-T-003')->assertDontSee('ORD-T-003');
 
-        $oldest = $orders[0];
-        $this->get(route('my-pre-orders.index', ['order' => $oldest->pre_order_id]))
-            ->assertRedirect(route('my-pre-orders.index', ['page' => 3]) . '#pre-order-' . $oldest->pre_order_id);
+        // The oldest pre-order has 22 rows above it: page 3.
+        $this->get(route('my-orders.index', ['pre_order' => $preOrders[0]->pre_order_id]))
+            ->assertRedirect(route('my-orders.index', ['page' => 3]) . '#pre-order-' . $preOrders[0]->pre_order_id);
+    }
 
-        $this->get(route('my-pre-orders.index', ['page' => 99]))
-            ->assertRedirect(route('my-pre-orders.index', ['page' => 3]));
+    public function test_each_kind_needs_its_own_permission(): void
+    {
+        $user = $this->customer();
+        $this->orders($user, 1);
+        $this->preOrders($user, 1);
+
+        $this->actingAs($user)->get(route('my-orders.index', ['type' => 'pre-order']))
+            ->assertOk()->assertSee('ORD-T-001')->assertDontSee('PRE-T-001')->assertDontSee('id="orders-type"', false);
+
+        $preOnly = $this->preOrderCustomer();
+        Order::factory()->create(['user_id' => $preOnly->id, 'order_number' => 'ORD-HIDDEN']);
+        $this->actingAs($preOnly)->get(route('my-orders.index'))->assertOk()->assertDontSee('ORD-HIDDEN');
+    }
+
+    public function test_old_my_pre_orders_links_land_on_my_orders(): void
+    {
+        $this->actingAs($this->preOrderCustomer());
+
+        $this->get(route('my-pre-orders.index'))->assertRedirect(route('my-orders.index'));
+        $this->get(route('my-pre-orders.index', ['order' => 7]))->assertRedirect(route('my-orders.index', ['pre_order' => 7]));
     }
 
     public function test_a_pre_order_card_carries_its_order_for_the_popup(): void
@@ -270,11 +302,11 @@ class MyOrdersPopupAndPagingTest extends TestCase
             'quantity' => 20, 'unit_price' => 90, 'sub_total' => 1800,
         ]);
 
-        $page = $this->actingAs($customer)->get(route('my-pre-orders.index'))
+        $page = $this->actingAs($customer)->get(route('my-orders.index'))
             ->assertOk()
             ->assertSee('data-order-open', false)
             ->assertSee('id="order-details-number"', false)
-            ->assertSee('my-pre-orders');
+            ->assertSee('Pre-order');
 
         $data = $this->cards($page->getContent())['PRE-T-001'];
 

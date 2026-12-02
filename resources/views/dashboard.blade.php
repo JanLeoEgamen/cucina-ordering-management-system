@@ -6,9 +6,8 @@
     // behind the same permission its controller checks, so no tile 403s.
     $tiles = collect([
         ['permission' => 'view menu', 'route' => 'menu.index', 'title' => __('Order Menu'), 'text' => __('Browse the live menu and place an order.')],
-        ['permission' => 'view my orders', 'route' => 'my-orders.index', 'title' => __('My Orders'), 'text' => __('Follow what you ordered and how you paid.')],
+        ['permission' => ['view my orders', 'view my pre-orders'], 'route' => 'my-orders.index', 'title' => __('My Orders'), 'text' => __('Follow what you ordered and how you paid.')],
         ['permission' => 'view pre-order-menu', 'route' => 'pre-order-menu.index', 'title' => __('Pre-Orders'), 'text' => __('Order big quantities for a party or an event.')],
-        ['permission' => 'view my pre-orders', 'route' => 'my-pre-orders.index', 'title' => __('My Pre-Orders'), 'text' => __('Follow your pre-orders and how you paid.')],
         ['permission' => 'view order-sessions', 'route' => 'order-sessions.index', 'title' => __('Order Sessions'), 'text' => __('Open a selling window, set its stock, see its orders.')],
         ['permission' => 'view pre-order-sessions', 'route' => 'pre-order-sessions.index', 'title' => __('Pre-Order Sessions'), 'text' => __('Open a window for big orders, with a minimum number of plates.')],
         ['permission' => 'view orders', 'route' => 'orders.index', 'title' => __('Orders'), 'text' => __('Every order of every session: details, complete or cancel.')],
@@ -18,7 +17,7 @@
         ['permission' => 'view users', 'route' => 'users.index', 'title' => __('Users'), 'text' => __('Accounts and the roles they hold.')],
         ['permission' => 'view settings', 'route' => 'settings.index', 'title' => __('System Configuration'), 'text' => __('Defaults the app starts from, like the order session times.')],
         ['permission' => 'view roles', 'route' => 'roles.index', 'title' => __('Roles'), 'text' => __('Who may do what.')],
-    ])->filter(fn (array $tile) => $user->can($tile['permission']))->values();
+    ])->filter(fn (array $tile) => $user->canAny((array) $tile['permission']))->values();
 
     // Analytics has no single permission: any widget the person may see opens the page.
     if (\App\Support\Analytics::tabsFor($user) !== []) {

@@ -47,7 +47,7 @@
             </div>
 
             @can('view my pre-orders')
-                <a href="{{ route('my-pre-orders.index') }}" class="{{ $secondaryLink }}">{{ __('My Pre-Orders') }}</a>
+                <a href="{{ route('my-orders.index') }}" class="{{ $secondaryLink }}">{{ __('My Orders') }}</a>
             @endcan
         </div>
     </x-slot>
@@ -99,7 +99,7 @@
          data-zoom-hint="{{ __('Click to enlarge') }}"
          data-order-label="{{ __('Order Number') }}"
          data-verifying-label="{{ __('Your payment is waiting to be verified. Keep your reference number.') }}"
-         data-my-orders-url="{{ auth()->user()->can('view my pre-orders') ? route('my-pre-orders.index') : '' }}"
+         data-my-orders-url="{{ auth()->user()->can('view my pre-orders') ? route('my-orders.index') : '' }}"
          data-my-orders-label="{{ __('See my pre-orders') }}"
          data-done-label="{{ __('Done') }}">
 

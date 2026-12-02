@@ -13,11 +13,11 @@
                     <x-module-guide />
                 </div>
                 <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
-                    {{ __('Every order you placed, newest first.') }}
+                    {{ count($types) > 1 ? __('Every order and pre-order you placed, newest first.') : __('Every order you placed, newest first.') }}
                 </p>
             </div>
 
-            <a href="{{ route('menu.index') }}"
+            <a href="{{ route(auth()->user()->can('view menu') ? 'menu.index' : 'pre-order-menu.index') }}"
                class="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-sm transition hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200 sm:w-auto dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600">
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
@@ -41,7 +41,18 @@
             @endphp
             <x-ui.filter-bar prefix="orders" :action="route('my-orders.index')" :label="__('Search and filter my orders')"
                              :placeholder="__('Search order number, dish, payment method or reference')" :q="$filters['q']"
-                             :filters="collect(['status', 'payment', 'from', 'to'])->filter(fn ($key) => ($filters[$key] ?? '') !== '')->count()">
+                             :filters="collect(['type', 'status', 'payment', 'from', 'to'])->filter(fn ($key) => ($filters[$key] ?? '') !== '')->count()">
+                @if (count($types) > 1)
+                    <div class="col-span-2">
+                        <label for="orders-type" class="{{ $label }}">{{ __('Type') }}</label>
+                        <select id="orders-type" name="type" class="{{ $field }}">
+                            <option value="">{{ __('All') }}</option>
+                            <option value="order" @selected($filters['type'] === 'order')>{{ __('Orders') }}</option>
+                            <option value="pre-order" @selected($filters['type'] === 'pre-order')>{{ __('Pre-orders') }}</option>
+                        </select>
+                    </div>
+                @endif
+
                 <div>
                     <label for="orders-status" class="{{ $label }}">{{ __('Order status') }}</label>
                     <select id="orders-status" name="status" class="{{ $field }}">
@@ -79,7 +90,7 @@
             {{-- data-order: what the order popup shows (resources/js/ui/order-cards.js). A click on the
                  card outside its links, forms and the Fix your payment panel opens it; the Details
                  button is the same thing for the keyboard. --}}
-            <article id="order-{{ $order->order_id }}" data-order="{{ json_encode($order->popup) }}" class="mb-4 scroll-mt-20 cursor-pointer overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition hover:shadow-md target:ring-2 target:ring-gray-900 dark:border-gray-700 dark:bg-gray-800 dark:target:ring-gray-100">
+            <article id="{{ $order->is_pre ? 'pre-order-' . $order->pre_order_id : 'order-' . $order->order_id }}" data-order="{{ json_encode($order->popup) }}" class="mb-4 scroll-mt-20 cursor-pointer overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition hover:shadow-md target:ring-2 target:ring-gray-900 dark:border-gray-700 dark:bg-gray-800 dark:target:ring-gray-100">
                 {{-- Order number, when it was placed, and where it stands --}}
                 <div class="flex flex-wrap items-start justify-between gap-3 border-b border-gray-200 px-5 py-3 dark:border-gray-700">
                     <div>
@@ -90,6 +101,9 @@
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2">
+                        @if ($order->is_pre)
+                            <span class="inline-flex items-center rounded-full bg-accent px-2.5 py-0.5 text-xs font-medium text-accent-on">{{ __('Pre-order') }}</span>
+                        @endif
                         @php($isReady = $order->order_status === 'pending' && $order->ready_at !== null)
                         <span class="{{ $order->order_status === 'completed' || $isReady ? 'inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900/40 dark:text-green-300' : ($order->order_status === 'cancelled' ? 'inline-flex items-center rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900/40 dark:text-red-300' : 'inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300') }}">
                             @if ($isReady)
@@ -296,7 +310,7 @@
                 </svg>
                 <h3 class="mt-3 text-base font-semibold text-gray-900 dark:text-white">{{ __('No orders yet') }}</h3>
                 <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ __('Orders you place from the menu show up here.') }}</p>
-                <a href="{{ route('menu.index') }}"
+                <a href="{{ route(auth()->user()->can('view menu') ? 'menu.index' : 'pre-order-menu.index') }}"
                    class="mt-4 inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-300 dark:focus:ring-indigo-800">
                     {{ __('Go to Menu') }}
                 </a>
