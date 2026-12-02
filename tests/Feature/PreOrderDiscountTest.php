@@ -176,7 +176,7 @@ class PreOrderDiscountTest extends TestCase
             'discount_proof' => UploadedFile::fake()->image('id.jpg'),
         ])->assertOk();
 
-        $this->actingAs($customer)->get(route('my-pre-orders.index'))
+        $this->actingAs($customer)->get(route('my-orders.index'))
             ->assertOk()
             ->assertSee('Senior Citizen')
             ->assertSee('Staff will check your ID');
