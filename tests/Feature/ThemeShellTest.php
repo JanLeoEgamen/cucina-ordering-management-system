@@ -202,6 +202,25 @@ class ThemeShellTest extends TestCase
         $this->assertStringNotContainsString('<span class="truncate">Access</span>', $customer);
     }
 
+    public function test_the_customer_role_gets_the_ordering_links_without_a_group(): void
+    {
+        $customer = $this->userWith();
+        $customer->assignRole(\App\Models\Role::CUSTOMER);
+
+        $html = $this->actingAs($customer)->get(route('menu.index'))->assertOk()->getContent();
+
+        $this->assertStringNotContainsString('data-nav-group="ordering"', $html);
+        $this->assertStringContainsString('href="' . route('menu.index') . '"', $html);
+        $this->assertStringContainsString('href="' . route('my-orders.index') . '"', $html);
+        $this->assertStringContainsString('id="bottom-nav"', $html);
+
+        // Anyone else keeps the grouped sidebar and has no bottom bar.
+        $other = $this->actingAs($this->userWith('view menu'))->get(route('menu.index'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('data-nav-group="ordering"', $other);
+        $this->assertStringNotContainsString('id="bottom-nav"', $other);
+    }
+
     public function test_a_sidebar_group_can_be_folded_and_the_group_of_the_current_page_is_marked_to_open(): void
     {
         $admin = $this->superAdmin();

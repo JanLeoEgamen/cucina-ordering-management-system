@@ -2,7 +2,10 @@
     <x-slot name="header">
         <div class="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <div>
-                <h2 class="text-xl font-semibold text-gray-900 dark:text-white">{{ __('Notifications') }}</h2>
+                <div class="flex items-center gap-2">
+                    <h2 class="text-xl font-semibold text-gray-900 dark:text-white">{{ __('Notifications') }}</h2>
+                    <x-module-guide />
+                </div>
                 <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
                     {{ $unread > 0 ? trans_choice('{1} 1 unread|[2,*] :count unread', $unread, ['count' => $unread]) : __('You are all caught up.') }}
                 </p>

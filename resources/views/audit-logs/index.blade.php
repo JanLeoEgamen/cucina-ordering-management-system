@@ -2,7 +2,10 @@
     <x-slot name="header">
         <div class="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <div>
-                <h2 class="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">{{ __('Audit Trail') }}</h2>
+                <div class="flex items-center gap-2">
+                    <h2 class="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">{{ __('Audit Trail') }}</h2>
+                    <x-module-guide />
+                </div>
                 <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
                     {{ __('Who did what, and when. Entries cannot be edited or deleted.') }}
                 </p>

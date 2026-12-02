@@ -114,6 +114,17 @@ html.dark {
     display: none !important;
 }
 
+/* The "?" guide button lives in the top right corner (ui/account-bar, part of the shell that a soft
+   visit never swaps). It shows only while the page area holds the marker of components/module-guide,
+   so it follows the page without any script. */
+[data-guide-open] {
+    display: none !important; /* beats the button's own `inline-flex` utility */
+}
+
+body:has(#page-root [data-module-guide]) [data-guide-open] {
+    display: inline-flex !important;
+}
+
 /* ---------------------------------------------------------------------------
    DataTables (server-side) controls.
 
@@ -1162,6 +1173,25 @@ html.dark body [data-row-menu-panel] button[data-row-action='delete']:focus-visi
 @media (max-width: 639px) {
     body:has([data-fab]) main {
         padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+    }
+}
+
+/* A customer's bottom bar (layouts/navigation, below lg): the page, the floating cart, the
+   pre-order summary and the toasts all sit above it. */
+@media (max-width: 1023px) {
+    body:has(#bottom-nav) .app-content {
+        padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+    }
+
+    body:has(#bottom-nav) #cart-bar,
+    body:has(#bottom-nav) #pre-order-summary,
+    body:has(#bottom-nav) .app-toast {
+        bottom: calc(5rem + env(safe-area-inset-bottom));
+    }
+
+    /* Only while the drawer holds nothing the bar does not: no sidebar group, no Analytics. */
+    body:has(#bottom-nav):not(:has(#app-sidebar [data-nav-group], #app-sidebar a[href$='/analytics'])) #nav-hamburger {
+        display: none;
     }
 }
 

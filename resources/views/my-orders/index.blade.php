@@ -8,7 +8,10 @@
     <x-slot name="header">
         <div class="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <div>
-                <h2 class="text-xl font-semibold text-gray-900 dark:text-white">{{ __('My Orders') }}</h2>
+                <div class="flex items-center gap-2">
+                    <h2 class="text-xl font-semibold text-gray-900 dark:text-white">{{ __('My Orders') }}</h2>
+                    <x-module-guide />
+                </div>
                 <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
                     {{ __('Every order you placed, newest first.') }}
                 </p>
@@ -36,7 +39,7 @@
         @if ($orders->total() > 0 || $filtered)
             @php
                 $activeFilters = collect(['status', 'payment', 'from', 'to'])->filter(fn ($key) => ($filters[$key] ?? '') !== '')->count();
-                $field = 'mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-base text-gray-900 transition focus:border-gray-900 focus:outline-none focus:ring-4 focus:ring-gray-200 sm:text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:focus:border-gray-300 dark:focus:ring-gray-600';
+                $field = 'mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-base text-gray-900 transition focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-100 sm:text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:focus:border-indigo-400 dark:focus:ring-indigo-400/30';
                 $label = 'block text-xs font-medium text-gray-600 dark:text-gray-300';
                 $appliedCount = $activeFilters + ($filters['q'] !== '' ? 1 : 0);
             @endphp
@@ -79,7 +82,7 @@
                                     <label for="orders-q" class="sr-only">{{ __('Search my orders') }}</label>
                                     <input type="search" id="orders-q" name="q" x-ref="q" value="{{ $filters['q'] }}" maxlength="100"
                                            placeholder="{{ __('Search order number, dish, payment method or reference') }}"
-                                           class="block w-full truncate rounded-full border border-gray-300 bg-white py-2 pl-9 pr-3 text-base text-gray-900 placeholder-gray-400 transition focus:border-gray-900 focus:outline-none focus:ring-4 focus:ring-gray-200 sm:text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 dark:focus:border-gray-300 dark:focus:ring-gray-600">
+                                           class="block w-full truncate rounded-full border border-gray-300 bg-white py-2 pl-9 pr-3 text-base text-gray-900 placeholder-gray-400 transition focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-100 sm:text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 dark:focus:border-indigo-400 dark:focus:ring-indigo-400/30">
                                 </div>
 
                                 {{-- Icon only: the badge says how many filters are on. --}}
