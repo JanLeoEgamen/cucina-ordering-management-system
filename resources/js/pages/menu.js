@@ -20,6 +20,7 @@
  * knows how far along they are.
  */
 import { showToast } from '../ui/toast';
+import { panelIsOpen, setPanel } from '../ui/panel';
 
 const start = () => {
     const root = document.querySelector('#menu-root');
@@ -1069,7 +1070,7 @@ const start = () => {
                 continue;
             }
 
-            panel.classList.add('hidden');
+            setPanel(panel, false);
             document.querySelector('[aria-controls="' + panel.id + '"]')?.setAttribute('aria-expanded', 'false');
         }
     };
@@ -1090,9 +1091,9 @@ const start = () => {
 
             closePopovers(panel);
 
-            // toggle() answers whether the class went on, so it is now hidden.
-            const open = panel.classList.toggle('hidden') === false;
+            const open = ! panelIsOpen(panel);
 
+            setPanel(panel, open);
             toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
         });
     }

@@ -236,7 +236,7 @@ return [
     'audit-logs.index' => [
         'title' => 'Audit Trail',
         'steps' => [
-            ['Search the history', 'Filter by person, action, record, type, result or dates to find out who did what and when. Entries cannot be edited or deleted.', 'Filter', ['list', 'maria', 'top', ['Maria placed an order|OK', 'Mario verified a payment|OK'], null]],
+            ['Search the history', 'Filter by person, action, record, type, result or dates to find out who did what and when. Entries cannot be edited or deleted.', 'Search', ['list', 'maria', 'top', ['Maria placed an order|OK', 'Mario verified a payment|OK'], null]],
             ['Open an entry', 'See who did it, from which address and browser, and what changed before and after. A Failed result shows something that was refused.', 'Details', ['list', 'maria', 'row', ['Dish updated|OK', 'Sign in|Failed'], null]],
             ['Export it', 'Download the filtered list as a CSV file to keep, share or check in Excel.', 'Export CSV', ['card', 'Filtered list', null, ['Entries|128'], 'audit-trail.csv saved']],
         ],
