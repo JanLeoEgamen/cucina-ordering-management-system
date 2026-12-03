@@ -59,6 +59,7 @@ return [
     'subjects' => [
         'users' => ['table' => 'users', 'key' => 'id', 'label' => ['first_name', 'last_name'], 'hide' => ['password', 'remember_token', 'google_id']],
         'roles' => ['table' => 'roles', 'key' => 'id', 'label' => ['name'], 'hide' => []],
+        'invitations' => ['table' => 'invitations', 'key' => 'invitation_id', 'label' => ['email'], 'hide' => ['token_hash']],
         'companies' => ['table' => 'companies', 'key' => 'company_id', 'label' => ['company_name'], 'hide' => []],
         'discounts' => ['table' => 'discounts', 'key' => 'discount_id', 'label' => ['discount_name'], 'hide' => []],
         'dishes' => ['table' => 'dishes', 'key' => 'dish_id', 'label' => ['dish_name'], 'hide' => []],
@@ -78,6 +79,9 @@ return [
      */
     'actions' => [
         'users.store' => 'Created a user',
+        'users.invite' => 'Invited people by email',
+        'invitations.resend' => 'Resent an invite',
+        'invitations.destroy' => 'Cancelled an invite',
         'users.update' => 'Edited a user',
         'users.destroy' => 'Deleted a user',
         'companies.store' => 'Created a company',

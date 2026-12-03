@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\SendInvitations;
 use App\Models\Company;
+use App\Models\Invitation;
 use App\Models\Role;
 use App\Models\User;
 use App\Support\AccessGuard;
@@ -22,7 +24,7 @@ class UserController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('permission:view users', only: ['index']),
-            new Middleware('permission:create users', only: ['store']),
+            new Middleware('permission:create users', only: ['store', 'invite']),
             new Middleware('permission:edit users', only: ['edit', 'update']),
             new Middleware('permission:delete users', only: ['destroy']),
         ];
@@ -190,6 +192,71 @@ class UserController extends Controller implements HasMiddleware
         User::createUser($validated, $validated['roles']);
 
         return $this->successResponse('User created successfully.');
+    }
+
+    // Email a one-time sign-up link that carries a role. No account is made here: the person
+    // registers through the link, and RegisteredUserController checks the role again then.
+    public function invite(Request $request)
+    {
+        // One row per person, as many as needed. A row without an address is just not filled in.
+        $request->merge(['invites' => collect((array) $request->input('invites'))
+            ->reject(fn (mixed $row) => is_array($row) && ($row['email'] ?? '') === '')
+            ->map(fn (mixed $row) => is_array($row) && is_string($row['email']) ? ['email' => strtolower($row['email'])] + $row : $row)
+            ->values()
+            ->all()]);
+
+        $guard = AccessGuard::for($request->user());
+
+        $validated = $request->validate([
+            'invites' => ['required', 'array'],
+            'invites.*.email' => ['bail', 'required', 'string', 'email', 'max:255', 'distinct'],
+            // No `exists` rule (a query per row): an unknown role is never covered.
+            'invites.*.role_id' => ['bail', 'required', 'integer', function (string $attribute, mixed $roleId, Closure $fail) use ($guard) {
+                if (! $guard->coversRole((int) $roleId)) {
+                    $fail(__('You can only give a role whose access you have yourself.'));
+                }
+            }],
+        ], [
+            'invites.required' => 'Enter at least one email address.',
+            'invites.*.email.required' => 'Enter an email address.',
+            'invites.*.email.email' => ':input is not a valid email address.',
+            'invites.*.email.distinct' => ':input is listed twice.',
+            'invites.*.role_id.required' => 'Pick a role for everyone.',
+        ]);
+
+        $roleByEmail = array_map('intval', array_column($validated['invites'], 'role_id', 'email'));
+        $taken = User::takenEmails(array_keys($roleByEmail));
+        $invited = array_diff_key($roleByEmail, array_flip($taken));
+
+        // Name a few of the skipped addresses, not hundreds, in the reply.
+        $skipped = implode(', ', array_slice($taken, 0, 5)) . (count($taken) > 5 ? ' and ' . (count($taken) - 5) . ' more' : '');
+
+        if ($invited === []) {
+            return $this->errorResponse('No invite sent, already registered (or a deleted account): ' . $skipped, 422);
+        }
+
+        $emailsByRole = [];
+
+        foreach ($invited as $email => $roleId) {
+            $emailsByRole[$roleId][] = $email;
+        }
+
+        foreach ($emailsByRole as $roleId => $emails) {
+            $links = array_map(
+                fn (string $token) => route('register', ['invite' => $token]),
+                Invitation::issue($emails, $roleId, (int) $request->user()->id),
+            );
+
+            // A job per batch, not per address: a long list must not hold up this request.
+            foreach (array_chunk($links, SendInvitations::BATCH, true) as $batch) {
+                SendInvitations::dispatch($batch, $request->user()->name, Role::accessById()[$roleId]['name']);
+            }
+        }
+
+        return $this->successResponse(
+            (count($invited) === 1 ? '1 invite sent.' : count($invited) . ' invites sent.')
+            . ($taken === [] ? '' : ' Skipped, already registered: ' . $skipped),
+        );
     }
 
     // Update a user and replace their roles.
