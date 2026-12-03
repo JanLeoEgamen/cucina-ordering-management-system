@@ -14,6 +14,7 @@
  *                             back to review the cart, success shows the receipt
  */
 import { showToast } from '../ui/toast';
+import { confirmDiscard, forgetChanges } from '../ui/unsaved-guard';
 
 const MAX_QUANTITY = 10000;
 
@@ -710,7 +711,11 @@ const start = () => {
         emit('open-modal', 'pre-order-checkout-modal');
     });
 
-    backButton.addEventListener('click', () => emit('close-modal', 'pre-order-checkout-modal'));
+    backButton.addEventListener('click', async () => {
+        if (await confirmDiscard(backButton)) {
+            emit('close-modal', 'pre-order-checkout-modal');
+        }
+    });
 
     /* ---- placing the order ----------------------------------------------- */
 
@@ -987,6 +992,7 @@ const start = () => {
             renderSummary();
             renderMethods();
             renderReceipt(receipt);
+            forgetChanges(backButton);
         } catch (error) {
             console.warn('The pre-order could not be sent.', error);
             showErrors([copy('sendFailed')]);

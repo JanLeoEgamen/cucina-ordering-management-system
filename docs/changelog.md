@@ -6,6 +6,38 @@ Newest first. One entry per feature / fix / error resolved / schema or permissio
 
 ## [Unreleased]
 
+- change: modal / drawer footers use one order, **Cancel, Back, Next** on the right (session wizard, both Excel imports, the menu's dish popup); closing with unsaved input is confirmed **inline** ("Click again to discard") instead of in a popup.
+
+- feat: **"Discard changes?" confirmation** (`ui/unsaved-guard.js`): typed input is no longer lost silently. Asked when a drawer / modal with changes is closed (X, Cancel, backdrop, Escape on a modal), when a link or Back leaves the page, and (browser's own wording) on reload / tab close. Sign-in forms are not guarded.
+
+- feat: **import Ready-To-Eat Meal and Snack Cart Sessions from Excel** (session page → Import): template with dropdowns (date, times, dish), check before saving (a card per session with its dishes and stock, old → new on updates), add or update, today and later only. No new permission, no migration, no notifications. The dish import wizard script moved to `ui/import-wizard.js` so both share it. After pulling: `npm run build`. — `Support/SessionImport`, `ReadyToEatMealSessionController`, routes, `config/audit.php`, `config/guides.php`, `SessionImportTest`, api / security / frontend / architecture / testing docs
+
+- change: **page header buttons** (My Orders, Pre-Orders, Notifications, Audit Trail, session pages) are compact pills beside the title instead of full-width bars on a phone, sharing one `.header-pill` style.
+
+- change: **every time field has the app's own time list** (`ui/time-picker.js`) instead of the browser's picker: announcements, Ready-To-Eat / Snack Cart / pre-order session forms and the default window in System Configuration. Times are now picked, not typed.
+
+- change: **menu header** rebalanced: *My Orders* is a compact pill beside the title (was a full-width button), the date and *Live stock* share one line, each running session (Ready-To-Eat, Snack Cart) is one plain line with an icon and its hours (no repeated "Open until"), and from large screens the kind tabs and dish type chips share one row.
+
+- feat: **announcements**: a page (Access group) where someone with the new `send announcements` permission sends a title and message to everyone, or to chosen roles or companies, now or at a set time, through the bell, email and Google Chat (email / Chat in jobs of 50). The page keeps a history and can cancel a waiting one. New table `announcements`. Line breaks now show on the Notifications page. After pulling: `php artisan migrate`, `npm run build`, `php artisan queue:restart`.
+
+- change: **Trolley Cart is now Snack Cart** everywhere (screens, URLs `/snack-cart-sessions`, permissions, session type, setting). Migration `2026_12_03_130000` moves existing data, keeping role grants. Old `/trolley-cart-sessions` links answer 404. After pulling: `php artisan migrate`, `php artisan queue:restart`, `npm run build`.
+
+- change: on the menu, snack cart dishes show a **Snack Cart badge** instead of "(Snack Cart)" in the dish name.
+- change: while both sessions run, meal dishes on the menu show a **Ready-To-Eat badge** too (card, cart, checkout summary, dish popup).
+
+- change: **Orders** and **Payments** show which session each order is from (a Ready-To-Eat / Snack Cart badge with the day and hours under the order number); their session column and filter are now labelled "Session".
+
+- change: the **Payments** table and cards label Snack Cart orders, and the **order receipt** says where to collect snack cart items.
+
+- feature: **Snack Cart Sessions**, a second kind of selling window that runs beside the Ready-To-Eat Meal Session, with its own staff page and permissions. The menu shows both with one shared cart; a mixed cart becomes two orders (one payment total, same discounts). Snack cart orders are ready as soon as they are placed, have no ala carte, and are collected at the place set in System Configuration. After pulling: run `php artisan migrate`, `php artisan queue:restart`, `npm run build`, and give roles the new `*-snack-cart-sessions` permissions.
+
+- change: **the landing page is promotional and has a nav**: sticky in-page links (one button per preview, centred dish cards) plus Help, Privacy and Terms (a menu button below 1024px), larger photo-first dish cards, a pre-order banner, a "why order here" row and a bolder closing call to action. The Help, Privacy Policy and Terms of Service pages carry the same nav (`<x-public-nav>`). Fixed copy, no controller or database change. — `welcome.blade.php`, `components/public-nav`, `components/public-page`, `WelcomeTest`, frontend.md
+- **change: "Order Sessions" are now "Ready-To-Eat Meal Sessions"**, on screen and in the code: `ReadyToEatMealSession` / `ReadyToEatMealSessionDish` (model, controller, factories), tables, `ready_to_eat_meal_session_id` / `ready_to_eat_meal_session_dish_id` columns, URLs `/ready-to-eat-meal-sessions`, route names, permissions, page modules, settings keys. Migrations `2026_12_03_100000` (first named it "Ready-To-Eat Meals") and `2026_12_03_110000` move existing data. Short wording ("Add Session", "End Session") and Pre-Order Sessions are unchanged. Old `/order-sessions` links answer 404. A notification job queued with the old `session_id` key is still delivered (`DeliverNotification`). After pulling: `php artisan migrate`, `php artisan queue:restart`, `npm run build`.
+
+- change: **the Orders table is laid out like the order session page**: Payment Method, Payment Status and Order Status are separate (all sortable), the method name is the proof link instead of a "View proof" pill, the session and placed time are two short lines, and the Actions column is gone: a click on a row or card opens the order.
+- change: **Pre-Order Sessions: Create and Edit are modals instead of drawers**, laid out like Edit Order Session.
+- change: **Edit Order Session is a modal instead of a drawer**, like Add Session. Its errors stay in view at the top, and the "Confirm Update" popup opens above it (new `stacked` prop of `<x-ui.modal>`; Escape closes only the popup, so the edits are kept).
+
 - change: the Invite modal's fields and row buttons outline in the **colour theme** on focus (`indigo-*` brand scale) instead of ink. Other forms are unchanged. — `users/index.blade.php`
 
 - change: **Invite is a modal with one row per person** (email + their own role, *Add another*), instead of a drawer with a textarea and one role for all; `POST /users/invite` now takes JSON `invites[]`. A pending-list reload could wipe a *Confirm cancel* clicked right after Resend: the message now shows after the reload. error: "Unable to load the pending invites" was the `invitations` migration not yet run (`php artisan migrate`). Browser-tested (`tests/Browser/invite-users.spec.js`). — `UserController`, `users/index`, `users.js`, `config/guides.php`, tests; docs api, frontend, testing

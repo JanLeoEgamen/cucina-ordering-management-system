@@ -19,9 +19,12 @@ class Setting
     protected const CACHE_KEY = 'settings.all';
 
     // The keys the app knows, with the value used until one is saved.
-    public const SESSION_START_TIME = 'order_session.default_start_time';
+    public const SESSION_START_TIME = 'ready_to_eat_meal_session.default_start_time';
 
-    public const SESSION_END_TIME = 'order_session.default_end_time';
+    public const SESSION_END_TIME = 'ready_to_eat_meal_session.default_end_time';
+
+    // Where the snack cart stands: one fixed place, printed on the menu, orders and notifications.
+    public const SNACK_CART_LOCATION = 'snack_cart.location';
 
     // The users who receive a copy of EVERY notification (a JSON list of user ids).
     public const NOTIFICATION_WATCHERS = 'notifications.watchers';
@@ -123,6 +126,7 @@ class Setting
         self::THEME_ACCENT => 'ink',
         self::SESSION_START_TIME => '09:00',
         self::SESSION_END_TIME => '17:00',
+        self::SNACK_CART_LOCATION => '',
         self::NOTIFICATION_WATCHERS => '[]',
         self::NEW_DISH_WATCHERS => '[]',
         self::NEW_DISH_EMAIL => '0',
@@ -215,13 +219,19 @@ class Setting
         return self::brand()['logo_url'];
     }
 
-    // The default window of a new order session, as H:i strings.
+    // The default window of a new Ready-To-Eat Meal Session, as H:i strings.
     public static function sessionWindow(): array
     {
         return [
             'start_time' => self::get(self::SESSION_START_TIME),
             'end_time' => self::get(self::SESSION_END_TIME),
         ];
+    }
+
+    // Where the snack cart stands ('' = not set).
+    public static function snackCartLocation(): string
+    {
+        return (string) self::get(self::SNACK_CART_LOCATION);
     }
 
     // Is the email copy of notifications switched on?
@@ -547,7 +557,7 @@ class Setting
         DB::afterCommit(fn () => Cache::forget(self::CACHE_KEY));
     }
 
-    // Save the default order session window.
+    // Save the default Ready-To-Eat Meal Session window.
     public static function setSessionWindow(string $start, string $end): void
     {
         DB::transaction(function () use ($start, $end) {

@@ -1,5 +1,5 @@
 /**
- * One order session's page: its orders as a table, or as cards.
+ * One Ready-To-Eat Meal Session's page: its orders as a table, or as cards.
  *
  * Self contained, like the other page modules. The only import is the toast
  * (resources/js/ui/toast.js); copy and the feed URL come from the Blade view
@@ -19,6 +19,7 @@ import DataTable from 'datatables.net-dt';
 import { initTableToolbar } from '../ui/table-toolbar';
 import { showToast } from '../ui/toast';
 import { initOrderPopup, post } from '../ui/order-popup';
+import { onOrderOpen, openButton, paymentMethodHtml, placedHtml } from '../ui/order-cells';
 
 const start = () => {
     const tableElement = document.querySelector('#session-orders-table');
@@ -29,7 +30,7 @@ const start = () => {
     const confirmButton = document.querySelector('#save-modal-button');
 
     if (!tableElement) {
-        console.warn('The order session page is incomplete; nothing was wired.');
+        console.warn('The Ready-To-Eat Meal Session page is incomplete; nothing was wired.');
 
         return;
     }
@@ -66,32 +67,6 @@ const start = () => {
             + '<span class="tabular-nums text-gray-500 dark:text-gray-400">' + Number(item.quantity) + '×</span> '
             + escapeHtml(item.dish_name) + '</span>').join('');
 
-    // The method's name. When the order was not paid in cash and has a proof, the name itself is
-    // the link to it (underlined, so it reads as one): `data-zoom` opens it in the image viewer.
-    const methodHtml = (order) => {
-        const name = escapeHtml(order.method_name ?? '—');
-
-        if (order.is_cash || !order.proof_url) {
-            return name;
-        }
-
-        return '<a href="' + escapeHtml(order.proof_url) + '" target="_blank" rel="noopener" data-zoom data-zoom-caption="' + escapeHtml(copy.proofCaption) + '"'
-            + ' title="' + escapeHtml(copy.proofLabel) + '" aria-label="' + escapeHtml((order.method_name ?? '') + ': ' + copy.proofLabel) + '"'
-            + ' class="rounded font-medium text-indigo-600 underline underline-offset-4 transition hover:text-indigo-800 hover:decoration-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-indigo-400 dark:hover:text-indigo-300">'
-            + name + '</a>';
-    };
-
-    // Method (the proof link) and, under it, the customer's reference.
-    const paymentMethodHtml = (order) => '<span class="block text-sm text-gray-700 dark:text-gray-300">' + methodHtml(order) + '</span>'
-        + (order.reference_number ? '<span class="mt-0.5 block text-xs tabular-nums text-gray-500 dark:text-gray-400">' + escapeHtml(order.reference_number) + '</span>' : '');
-
-    // The order number is a button: the keyboard's and a screen reader's way into a row or card
-    // that the mouse can click anywhere.
-    const openButton = (order, classes) => '<button type="button" data-order-open="' + Number(order.order_id) + '"'
-        + ' aria-label="' + escapeHtml((copy.openLabel ?? '') + ' ' + order.order_number) + '" aria-haspopup="dialog"'
-        + ' class="rounded text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ' + classes + '">'
-        + escapeHtml(order.order_number) + '</button>';
-
     /* ---- table ----------------------------------------------------------- */
 
     let rowIndexes = new Map();
@@ -103,7 +78,7 @@ const start = () => {
     };
 
     const numberCell = (value, type, row) => (type === 'display'
-        ? openButton(row, 'whitespace-nowrap font-medium text-gray-900 dark:text-white')
+        ? openButton(row, copy, 'whitespace-nowrap font-medium text-gray-900 dark:text-white')
         : value ?? '');
 
     const itemsCell = (data, type, row) => (type === 'display' ? '<span class="text-sm text-gray-700 dark:text-gray-300">' + itemLines(row) + '</span>' : itemsText(row));
@@ -115,7 +90,7 @@ const start = () => {
     // Sorted by the method's name; the search also finds the reference number.
     const methodCell = (data, type, row) => {
         if (type === 'display') {
-            return paymentMethodHtml(row);
+            return paymentMethodHtml(row, copy);
         }
 
         return type === 'filter' ? [row.method_name, row.reference_number].filter(Boolean).join(' ') : row.method_name ?? '';
@@ -123,14 +98,6 @@ const start = () => {
 
     // Shown as the badge, sorted by the state behind it.
     const paymentStatusCell = (value, type, row) => (type === 'display' ? value ?? '' : row.payment_status ?? '');
-
-    // The time sits under the date, so the nine columns fit a laptop screen.
-    const placedHtml = (value) => {
-        const [day, ...time] = prettyDateTime(value).split(', ');
-
-        return '<span class="block whitespace-nowrap text-sm text-gray-600 dark:text-gray-300">' + escapeHtml(day) + '</span>'
-            + (time.length ? '<span class="mt-0.5 block whitespace-nowrap text-xs text-gray-500 dark:text-gray-400">' + escapeHtml(time.join(', ')) + '</span>' : '');
-    };
 
     const placedCell = (value, type) => (type === 'display' ? placedHtml(value) : value ?? '');
 
@@ -230,7 +197,7 @@ const start = () => {
         <article data-order-card="${Number(order.order_id)}" class="flex cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition hover:border-gray-300 hover:shadow-card-lift dark:border-gray-700 dark:bg-gray-800 dark:hover:border-gray-500">
             <div class="flex items-start justify-between gap-2 border-b border-gray-100 p-4 dark:border-gray-700/60">
                 <div class="min-w-0">
-                    <p class="truncate text-sm font-semibold text-gray-900 dark:text-white">${openButton(order, 'max-w-full truncate')}</p>
+                    <p class="truncate text-sm font-semibold text-gray-900 dark:text-white">${openButton(order, copy, 'max-w-full truncate')}</p>
                     <p class="text-xs text-gray-500 dark:text-gray-400">${escapeHtml(prettyDateTime(order.order_date))}</p>
                 </div>
                 ${order.status_badge ?? ''}
@@ -246,7 +213,7 @@ const start = () => {
                 </div>
                 <div>
                     <dt class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">${escapeHtml(copy.methodLabel ?? '')}</dt>
-                    <dd>${paymentMethodHtml(order)}</dd>
+                    <dd>${paymentMethodHtml(order, copy)}</dd>
                 </div>
                 <div>
                     <dt class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">${escapeHtml(copy.paymentStatusLabel ?? '')}</dt>
@@ -342,36 +309,7 @@ const start = () => {
         }
     };
 
-    // Rows and cards are drawn by script, so the clicks are handled by delegation. A row or card
-    // opens its order wherever it is clicked, except on something with a job of its own (the
-    // proof link) and while text is being selected (copying an order or reference number).
-    document.addEventListener('click', (event) => {
-        const button = event.target.closest('[data-order-open]');
-
-        if (button) {
-            openOrder(button.dataset.orderOpen);
-
-            return;
-        }
-
-        if (event.target.closest('a, button, input, select, label, [data-zoom]') || window.getSelection()?.toString()) {
-            return;
-        }
-
-        const card = event.target.closest('[data-order-card]');
-
-        if (card) {
-            openOrder(card.dataset.orderCard);
-
-            return;
-        }
-
-        const row = event.target.closest('#session-orders-table tbody tr.row-clickable');
-
-        if (row) {
-            openOrder(table.row(row).data()?.order_id);
-        }
-    });
+    onOrderOpen(tableElement, table, openOrder);
 
     /* ---- confirmation: end the session ------------------------------------- */
 

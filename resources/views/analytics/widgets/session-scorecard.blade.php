@@ -1,7 +1,7 @@
-{{-- Analytics widget `session-scorecard`: one line per order session. --}}
+{{-- Analytics widget `session-scorecard`: one line per Ready-To-Eat Meal Session. --}}
 <x-dashboard.card :csv="$csv ?? null" :title="__('Session scorecard')" class="lg:col-span-3">
     @if (! $sessions)
-        <p class="mt-3 text-sm text-gray-600 dark:text-gray-300">{{ __('No order session has started in this range.') }}</p>
+        <p class="mt-3 text-sm text-gray-600 dark:text-gray-300">{{ __('No Ready-To-Eat Meal Session has started in this range.') }}</p>
     @else
         <div class="mt-3 overflow-x-auto">
             <table class="analytics-table">

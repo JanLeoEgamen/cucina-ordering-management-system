@@ -6,7 +6,7 @@ use App\Models\Setting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-// System configuration: the default start / end time of a new order session, and the
+// System configuration: the default start / end time of a new Ready-To-Eat Meal Session, and the
 // minimum / maximum plates of a pre-order.
 class SettingTest extends TestCase
 {
@@ -38,7 +38,7 @@ class SettingTest extends TestCase
         $this->actingAs($this->userWith('view settings', 'edit settings'))->get(route('settings.index'))
             ->assertOk()->assertSee('id="settings-submit"', false);
 
-        $this->actingAs($this->userWith('view order-sessions'))->get(route('settings.index'))->assertForbidden();
+        $this->actingAs($this->userWith('view ready-to-eat-meal-sessions'))->get(route('settings.index'))->assertForbidden();
     }
 
     // The page is five tabs inside ONE form: every panel must be in the HTML (a hidden panel is still posted by Save),
@@ -224,12 +224,12 @@ class SettingTest extends TestCase
         $this->assertSame(10, Setting::preOrderLimits()['min']);
     }
 
-    public function test_a_new_order_session_starts_from_the_configured_times(): void
+    public function test_a_new_ready_to_eat_meal_session_starts_from_the_configured_times(): void
     {
         Setting::setSessionWindow('06:15', '10:45');
 
-        $this->actingAs($this->userWith('view order-sessions', 'create order-sessions'))
-            ->get(route('order-sessions.index'))
+        $this->actingAs($this->userWith('view ready-to-eat-meal-sessions', 'create ready-to-eat-meal-sessions'))
+            ->get(route('ready-to-eat-meal-sessions.index'))
             ->assertOk()
             ->assertSee('data-default-start="06:15"', false)
             ->assertSee('data-default-end="10:45"', false);

@@ -11,7 +11,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 // The lines of a pre-order. Same shape as OrderItem, pointing at
-// pre_order_session_dishes instead of session_dishes.
+// pre_order_session_dishes instead of ready_to_eat_meal_session_dishes.
 class PreOrderItem extends Model
 {
     use HasFactory, SoftDeletes;

@@ -1,33 +1,34 @@
 /**
- * Order sessions list page.
+ * Ready-To-Eat Meal Sessions list page.
  *
- * One self contained script: table, drawer wiring, confirmations, requests.
+ * One self contained script: table, modal wiring, confirmations, requests.
  * The only import is the toast (resources/js/ui/toast.js); everything else the
  * page needs - cell markup, copy, URLs - comes from the Blade view through
  * `data-*` attributes, so nothing is hard coded here.
  *
  * Flow:
- *   #create-order-session        -> the three step "Add Session" modal (ui/session-wizard.js)
+ *   #create-ready-to-eat-meal-session        -> the three step "Add Session" modal (ui/session-wizard.js)
  *   [data-view-mode]             -> table, card grid or month calendar
- *   View                         -> a plain link to the session page (order-session-show.js)
+ *   View                         -> a plain link to the session page (ready-to-eat-meal-session-show.js)
  *   [data-row-action=edit]       -> GET the session, fill the edit form, open it
  *   [data-row-action=end]        -> confirmation, then POST .../end
  *   [data-row-action=delete]     -> delete form points at the record, open modal
  *   edit form submit             -> confirmation modal (copy from the form's data-*)
- *   confirm                      -> send the form, toast, reload; failures keep the drawer open
+ *   confirm                      -> send the form, toast, reload; failures keep the edit modal open
  */
 import DataTable from 'datatables.net-dt';
+import { initImportWizard } from '../ui/import-wizard';
 import { initSessionWizard } from '../ui/session-wizard';
 import { initTableToolbar } from '../ui/table-toolbar';
 import { showToast } from '../ui/toast';
 
 const start = () => {
-    const tableElement = document.querySelector('#order-sessions-table');
-    const createButton = document.querySelector('#create-order-session');
-    const createForm = document.querySelector('#create-order-session-form');
-    const createErrors = document.querySelector('#create-order-session-errors');
-    const editForm = document.querySelector('#edit-order-session-form');
-    const editErrors = document.querySelector('#edit-order-session-errors');
+    const tableElement = document.querySelector('#ready-to-eat-meal-sessions-table');
+    const createButton = document.querySelector('#create-ready-to-eat-meal-session');
+    const createForm = document.querySelector('#create-ready-to-eat-meal-session-form');
+    const createErrors = document.querySelector('#create-ready-to-eat-meal-session-errors');
+    const editForm = document.querySelector('#edit-ready-to-eat-meal-session-form');
+    const editErrors = document.querySelector('#edit-ready-to-eat-meal-session-errors');
     const endForm = document.querySelector('#end-session-form');
     const deleteForm = document.querySelector('#delete-modal-form');
     const deleteErrors = document.querySelector('#delete-modal-errors');
@@ -38,7 +39,7 @@ const start = () => {
     const confirmSubject = document.querySelector('#save-modal-subject');
 
     if (!tableElement || !createForm || !editForm) {
-        console.warn('The order sessions page is incomplete; nothing was wired.');
+        console.warn('The Ready-To-Eat Meal Sessions page is incomplete; nothing was wired.');
 
         return;
     }
@@ -240,7 +241,7 @@ const start = () => {
 
     /* ---- the dish + stock list ------------------------------------------- */
 
-    // Every list on the page, so both drawers can be cleared and filled.
+    // Every list on the page, so the create and edit forms can be cleared and filled.
     const listOf = (scope) => scope.querySelector('[data-dish-stock-list]');
 
     // Nothing offered and every stock back to zero.
@@ -299,7 +300,7 @@ const start = () => {
 
             // Remember what was loaded: on save the server applies only the
             // difference to the stock as it is by then (customers keep ordering
-            // while this drawer is open). Only the edit drawer fills a list with
+            // while this modal is open). Only the edit modal fills a list with
             // dishes, so this is never sent from the create form.
             if (loaded) {
                 loaded.value = String(dish.available_stock ?? 0);
@@ -340,8 +341,8 @@ const start = () => {
      * their URLs, so the delegated listener below serves them from cards
      * exactly as it does from table rows.
      */
-    const cardsElement = document.querySelector('#order-sessions-cards');
-    const calendarElement = document.querySelector('#order-sessions-calendar');
+    const cardsElement = document.querySelector('#ready-to-eat-meal-sessions-cards');
+    const calendarElement = document.querySelector('#ready-to-eat-meal-sessions-calendar');
     const calendarGrid = document.querySelector('#calendar-grid');
     const calendarWeekdays = document.querySelector('#calendar-weekdays');
     const calendarTitle = document.querySelector('#calendar-title');
@@ -594,7 +595,7 @@ const start = () => {
     /* ---- wiring ---------------------------------------------------------- */
 
     // The window of another open session that clashes with this one, or null. Same rule as
-    // OrderSession::overlaps(), read from the rows the table holds: the server still decides.
+    // ReadyToEatMealSession::overlaps(), read from the rows the table holds: the server still decides.
     const conflictOf = (date, startTime, endTime) => {
         const other = table.rows().data().toArray().find((row) => String(row.order_date ?? '').slice(0, 10) === date
             && statusOfRow(row) !== 'ended'
@@ -625,6 +626,9 @@ const start = () => {
         table.ajax.reload(() => wizard.refresh(), false);
         wizard.open();
     });
+
+    // Import from Excel (the button is only drawn with the create permission).
+    initImportWizard({ name: 'import-sessions', send, busy, showErrors, messages, emit, reload });
 
     // One click = one action: a button ignores further clicks for this long, so
     // hammering Edit or Delete cannot fire a burst of requests or modal opens.
@@ -668,7 +672,7 @@ const start = () => {
                 editForm.action = button.dataset.updateUrl;
                 fillForm(editForm, await response.json());
                 showErrors(editErrors, []);
-                emit('open-drawer', editForm.dataset.drawer);
+                emit('open-modal', editForm.dataset.modal);
             } finally {
                 done();
             }
@@ -755,17 +759,17 @@ const start = () => {
 
             if (!ok) {
                 // A form keeps the user's input and shows the errors in its
-                // drawer; the end action has no form open to show them in.
+                // modal; the end action has no form open to show them in.
                 if (errors) {
                     showErrors(errors, messages(payload));
                 } else {
-                    showToast(messages(payload).join(' ') || 'The order session could not be ended.', 'error');
+                    showToast(messages(payload).join(' ') || 'The session could not be ended.', 'error');
                 }
 
                 return;
             }
 
-            emit('close-drawer', editForm.dataset.drawer);
+            emit('close-modal', editForm.dataset.modal);
             showToast(payload.message);
             reload();
         } finally {

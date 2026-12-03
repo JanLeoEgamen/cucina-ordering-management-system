@@ -99,17 +99,17 @@ class QueryBudgetTest extends TestCase
                 'dish_ids' => $ids, 'stocks' => array_fill_keys($ids, 10),
             ];
 
-            return $this->queriesDuring(fn () => $this->actingAs($admin)->postJson(route('order-sessions.store'), $payload)->assertOk());
+            return $this->queriesDuring(fn () => $this->actingAs($admin)->postJson(route('ready-to-eat-meal-sessions.store'), $payload)->assertOk());
         };
 
         $post(array_slice($dishes, 0, 1)); // warm-up: the first request also loads the permissions
-        DB::table('order_sessions')->delete();
+        DB::table('ready_to_eat_meal_sessions')->delete();
         $few = $post(array_slice($dishes, 0, 2));
-        DB::table('order_sessions')->delete();
+        DB::table('ready_to_eat_meal_sessions')->delete();
         $many = $post($dishes);
 
         $this->assertSame($few, $many, "2 dishes ran $few queries, 25 dishes ran $many");
-        $this->assertSame(25, DB::table('session_dishes')->whereNull('deleted_at')->count());
+        $this->assertSame(25, DB::table('ready_to_eat_meal_session_dishes')->whereNull('deleted_at')->count());
     }
 
     public function test_a_session_is_not_left_behind_when_one_of_its_dishes_cannot_be_saved(): void
@@ -118,7 +118,7 @@ class QueryBudgetTest extends TestCase
         $dish = \App\Models\Dish::factory()->create();
 
         try {
-            \App\Models\OrderSession::createSession(
+            \App\Models\ReadyToEatMealSession::createSession(
                 ['order_date' => now()->toDateString(), 'start_time' => '09:00', 'end_time' => '17:00', 'created_by' => $admin->id],
                 [$dish->dish_id => 5, 999999 => 5] // the second dish does not exist: a foreign key refuses it
             );
@@ -127,7 +127,7 @@ class QueryBudgetTest extends TestCase
             // expected
         }
 
-        $this->assertSame(0, DB::table('order_sessions')->count());
-        $this->assertSame(0, DB::table('session_dishes')->count());
+        $this->assertSame(0, DB::table('ready_to_eat_meal_sessions')->count());
+        $this->assertSame(0, DB::table('ready_to_eat_meal_session_dishes')->count());
     }
 }

@@ -15,8 +15,8 @@
             {{-- Search, sort, filters and the view tabs (resources/js/ui/table-toolbar.js). The filters
                  narrow the feed in the browser (no request); resources/js/pages/orders.js reads them. --}}
             <x-ui.table-toolbar :export-title="__('Orders')" :views="['table', 'card']" :sorts="[
-                [__('Newest first'), 8, 'desc'],
-                [__('Oldest first'), 8, 'asc'],
+                [__('Newest first'), 9, 'desc'],
+                [__('Oldest first'), 9, 'asc'],
                 [__('Total: high to low'), 5, 'desc'],
                 [__('Total: low to high'), 5, 'asc'],
                 [__('Customer: A to Z'), 2, 'asc'],
@@ -49,9 +49,9 @@
                     </select>
                 </x-ui.filter-field>
 
-                <x-ui.filter-field :label="__('Order Session')">
-                    <select id="orders-session-filter" aria-label="{{ __('Order Session') }}" class="{{ $filter }} sm:!w-full">
-                        <option value="">{{ __('All order sessions') }}</option>
+                <x-ui.filter-field :label="__('Session')">
+                    <select id="orders-session-filter" aria-label="{{ __('Session') }}" class="{{ $filter }} sm:!w-full">
+                        <option value="">{{ __('All sessions') }}</option>
                     </select>
                 </x-ui.filter-field>
 
@@ -72,23 +72,24 @@
                    data-proof-caption="{{ __('Proof of payment') }}"
                    data-items-label="{{ __('Items') }}"
                    data-customer-label="{{ __('Customer') }}"
-                   data-session-label="{{ __('Order Session') }}"
-                   data-payment-label="{{ __('Payment') }}"
-                   data-view-label="{{ __('View') }}"
+                   data-session-label="{{ __('Session') }}"
+                   data-method-label="{{ __('Payment Method') }}"
+                   data-payment-status-label="{{ __('Payment Status') }}"
+                   data-open-label="{{ __('View order') }}"
                    data-date-range-error="{{ __('Date from cannot be later than date to.') }}"
-                   class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                   class="dt-compact min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                 <thead class="bg-gray-50/70 dark:bg-gray-900/40">
                     <tr>
                         <th scope="col" data-no-export class="{{ $th }} w-12">#</th>
                         <th scope="col" class="{{ $th }}">{{ __('Order #') }}</th>
                         <th scope="col" class="{{ $th }}">{{ __('Customer') }}</th>
-                        <th scope="col" class="{{ $th }} hidden lg:table-cell">{{ __('Order Session') }}</th>
+                        <th scope="col" class="{{ $th }} hidden 2xl:table-cell">{{ __('Session') }}</th>
                         <th scope="col" class="{{ $th }} hidden md:table-cell">{{ __('Items') }}</th>
                         <th scope="col" class="{{ $th }} text-right">{{ __('Total') }}</th>
-                        <th scope="col" class="{{ $th }} hidden sm:table-cell">{{ __('Payment') }}</th>
-                        <th scope="col" class="{{ $th }}">{{ __('Status') }}</th>
+                        <th scope="col" class="{{ $th }} hidden sm:table-cell">{{ __('Payment Method') }}</th>
+                        <th scope="col" class="{{ $th }} hidden sm:table-cell">{{ __('Payment Status') }}</th>
+                        <th scope="col" class="{{ $th }}">{{ __('Order Status') }}</th>
                         <th scope="col" class="{{ $th }} hidden lg:table-cell">{{ __('Placed') }}</th>
-                        <th scope="col" data-no-export class="{{ $th }} text-right">{{ __('Actions') }}</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100 bg-white dark:divide-gray-700 dark:bg-gray-800"></tbody>
@@ -101,7 +102,7 @@
         </div>
     </div>
 
-    {{-- Order details and the actions on an order (shared with the order session page). --}}
+    {{-- Order details and the actions on an order (shared with the Ready-To-Eat Meal Session page). --}}
     <x-ui.order-popup />
 
     @push('scripts')

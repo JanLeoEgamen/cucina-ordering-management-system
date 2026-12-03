@@ -59,7 +59,8 @@ const textOf = (html) => {
             return;
         }
 
-        if (node.nodeType !== Node.ELEMENT_NODE) {
+        // `data-export-skip`: shown in a cell, but exported by a column of its own.
+        if (node.nodeType !== Node.ELEMENT_NODE || node.hasAttribute('data-export-skip')) {
             return;
         }
 

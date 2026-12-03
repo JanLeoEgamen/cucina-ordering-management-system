@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Order;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\Payment;
 use App\Models\PaymentMethod;
 use App\Models\User;
@@ -11,7 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 // The Orders page: every order of every session, with the same order popup (and the
-// same actions) as the order session page.
+// same actions) as the Ready-To-Eat Meal Session page.
 class OrdersPageTest extends TestCase
 {
     use RefreshDatabase;
@@ -21,10 +21,10 @@ class OrdersPageTest extends TestCase
         return ['X-Requested-With' => 'XMLHttpRequest'];
     }
 
-    private function order(string $method, string $paymentStatus = 'pending', ?OrderSession $session = null): Order
+    private function order(string $method, string $paymentStatus = 'pending', ?ReadyToEatMealSession $session = null): Order
     {
         $order = Order::factory()->create([
-            'session_id' => ($session ?? OrderSession::factory()->create())->session_id,
+            'ready_to_eat_meal_session_id' => ($session ?? ReadyToEatMealSession::factory()->create())->ready_to_eat_meal_session_id,
             'order_status' => 'pending',
             'payment_status' => $paymentStatus,
         ]);
@@ -48,13 +48,13 @@ class OrdersPageTest extends TestCase
             ->assertSee('id="orders-session-filter"', false);
 
         // Not even the permission to see sessions or payments opens it.
-        $this->actingAs($this->userWith('view order-sessions', 'view payments'))->get(route('orders.index'))->assertForbidden();
+        $this->actingAs($this->userWith('view ready-to-eat-meal-sessions', 'view payments'))->get(route('orders.index'))->assertForbidden();
     }
 
     public function test_the_feed_lists_orders_of_every_session_with_their_session_and_customer(): void
     {
-        $first = OrderSession::factory()->create();
-        $second = OrderSession::factory()->create();
+        $first = ReadyToEatMealSession::factory()->create();
+        $second = ReadyToEatMealSession::factory()->create();
         $a = $this->order(PaymentMethod::CASH_ON_PICKUP, 'pending', $first);
         $b = $this->order('GCash', 'pending', $second);
         $a->delete();
@@ -68,9 +68,9 @@ class OrdersPageTest extends TestCase
 
         $row = $rows->firstWhere('order_id', $b->order_id);
 
-        $this->assertSame($second->session_id, $row['session_id']);
+        $this->assertSame($second->ready_to_eat_meal_session_id, $row['ready_to_eat_meal_session_id']);
         $this->assertNotEmpty($row['session_label']);
-        $this->assertSame(route('order-sessions.show', $second->session_id), $row['session_url']);
+        $this->assertSame(route('ready-to-eat-meal-sessions.show', $second->ready_to_eat_meal_session_id), $row['session_url']);
         $this->assertSame(User::find($b->user_id)->name, $row['customer_name']);
         $this->assertSame('GCash', $row['method_name']);
         $this->assertStringContainsString('data-status="pending"', $row['status_badge']);
@@ -118,9 +118,9 @@ class OrdersPageTest extends TestCase
 
     public function test_the_session_page_and_the_orders_page_share_the_popup(): void
     {
-        $session = OrderSession::factory()->create();
+        $session = ReadyToEatMealSession::factory()->create();
 
-        $this->actingAs($this->superAdmin())->get(route('order-sessions.show', $session->session_id))
+        $this->actingAs($this->superAdmin())->get(route('ready-to-eat-meal-sessions.show', $session->ready_to_eat_meal_session_id))
             ->assertOk()
             ->assertSee('id="order-popup-copy"', false)
             ->assertSee('id="order-details-confirm"', false);

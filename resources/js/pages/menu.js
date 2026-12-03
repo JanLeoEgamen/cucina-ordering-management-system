@@ -20,6 +20,7 @@
  * knows how far along they are.
  */
 import { showToast } from '../ui/toast';
+import { confirmDiscard, forgetChanges } from '../ui/unsaved-guard';
 import { panelIsOpen, setPanel } from '../ui/panel';
 
 const start = () => {
@@ -30,6 +31,10 @@ const start = () => {
     }
 
     const sessionId = root.dataset.sessionId ?? '';
+    const snackId = root.dataset.snackSessionId ?? '';
+    // The running sessions, under the field names the server reads them from.
+    const sessionFields = [['ready_to_eat_meal_session_id', sessionId], ['snack_cart_session_id', snackId]]
+        .filter(([, id]) => id !== '');
     const orderUrl = root.dataset.orderUrl ?? '';
     const stockUrl = root.dataset.stockUrl ?? '';
     const bankMethods = JSON.parse(root.dataset.methods ?? '[]');
@@ -106,11 +111,11 @@ const start = () => {
     const cartFab = document.querySelector('#cart-fab');
     const cartBarCount = document.querySelector('#cart-bar-count');
 
-    // The dishes on this page, by session_dish_id. The cards and the dish modal
+    // The dishes on this page, by ready_to_eat_meal_session_dish_id. The cards and the dish modal
     // both read from here, so opening a dish never costs a request and a card
     // does not have to carry the whole record in its attributes.
     const dishesById = new Map(
-        JSON.parse(root.dataset.dishes ?? '[]').map((dish) => [Number(dish.session_dish_id), dish]),
+        JSON.parse(root.dataset.dishes ?? '[]').map((dish) => [Number(dish.ready_to_eat_meal_session_dish_id), dish]),
     );
 
     if (!cartLines || !nextButton || !confirmSummary || !placedSummary) {
@@ -121,7 +126,7 @@ const start = () => {
 
     /* ---- state ----------------------------------------------------------- */
 
-    // session_dish_id -> { id, name, price, stock, quantity }
+    // ready_to_eat_meal_session_dish_id -> { id, name, price, stock, quantity }
     const lines = new Map();
 
     let step = 'review';
@@ -152,7 +157,7 @@ const start = () => {
 
     /* ---- ala carte (a plate without rice, for less) ----------------------- */
 
-    // { enabled, rice_price, dishes: [session_dish_id that can go without rice] }. The server judges and
+    // { enabled, rice_price, dishes: [ready_to_eat_meal_session_dish_id that can go without rice] }. The server judges and
     // prices it; this only shows the customer what to expect, and follows what the server sends back.
     let alaCarte = JSON.parse(root.dataset.alaCarte ?? '{}');
 
@@ -368,6 +373,11 @@ const start = () => {
     const stepButton = 'flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 text-lg leading-none text-gray-500 transition hover:bg-gray-100 disabled:opacity-40 dark:border-gray-600 hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-300 dark:hover:bg-gray-700 dark:hover:text-white';
     const riceButton = 'flex h-7 w-7 items-center justify-center rounded-full border border-gray-200 text-sm leading-none text-gray-500 transition hover:bg-gray-100 disabled:opacity-40 dark:border-gray-600 hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-300 dark:hover:bg-gray-700 dark:hover:text-white';
 
+    // The session's kind beside a dish name in the cart, the summary and the dish popup.
+    const tagHtml = (tag) => (tag
+        ? ` <span class="inline-block whitespace-nowrap rounded-full px-2 py-0.5 align-middle text-[11px] font-semibold ${tag === 'Snack Cart' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200' : 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200'}">${escapeHtml(tag)}</span>`
+        : '');
+
     const lineTemplate = (line) => {
         // "Beef", or "Beef · ₱165.00 each" once there is more than one at the full price.
         const eachNote = line.quantity > 1 && line.noRice === 0
@@ -386,7 +396,7 @@ const start = () => {
                 </div>
 
                 <div class="min-w-0 flex-1">
-                    <p class="line-clamp-2 text-[15px] font-semibold leading-snug text-gray-900 dark:text-white">${escapeHtml(line.name)}</p>
+                    <p class="line-clamp-2 text-[15px] font-semibold leading-snug text-gray-900 dark:text-white">${escapeHtml(line.name)}${tagHtml(line.tag)}</p>
                     ${meta ? `<p class="mt-0.5 truncate text-xs text-gray-500 dark:text-gray-400">${meta}</p>` : ''}
                 </div>
 
@@ -817,6 +827,7 @@ const start = () => {
             lines.set(id, {
                 id,
                 name: dish.dish_name,
+                tag: dish.session_tag,
                 // Shown under the name on the checkout line.
                 types: (dish.dish_types ?? []).map((type) => type.type_name).join(' · '),
                 image: dish.image ?? '',
@@ -865,6 +876,7 @@ const start = () => {
         dishModalPlaceholder?.classList.toggle('hidden', Boolean(dish.image));
 
         fillText(dishModalName, dish.dish_name);
+        dishModalName?.insertAdjacentHTML('beforeend', tagHtml(dish.session_tag));
         fillText(dishModalPrice, money(dish.price));
         fillText(dishModalStock, soldOut ? (root.dataset.stockNone ?? '') : stock + ' ' + (root.dataset.stockLeft ?? ''));
         fillText(dishModalDescription, dish.description);
@@ -886,7 +898,7 @@ const start = () => {
         if (dishModalAdd) {
             dishModalAdd.disabled = soldOut;
             dishModalAdd.textContent = soldOut ? (root.dataset.stockNone ?? '') : addLabel;
-            dishModalAdd.dataset.sessionDishId = String(dish.session_dish_id);
+            dishModalAdd.dataset.sessionDishId = String(dish.ready_to_eat_meal_session_dish_id);
         }
 
         emit('open-modal', 'dish-modal');
@@ -928,7 +940,7 @@ const start = () => {
 
     // What the kiosk is narrowed down to. An empty box reads as null: ignored.
     // `types` are the ticked category chips (several can be on; none = every dish).
-    const filters = { types: [], search: '', minPrice: null, maxPrice: null, minCalories: null, maxCalories: null, inStock: false, inCart: false };
+    const filters = { session: '', types: [], search: '', minPrice: null, maxPrice: null, minCalories: null, maxCalories: null, inStock: false, inCart: false };
 
     // How the cards are ordered: 'default' is the order the server sent them in.
     let sortKey = 'default';
@@ -957,6 +969,10 @@ const start = () => {
         // Types are matched by name: the rail groups them that way, so two type
         // rows sharing a name stay one category.
         const types = (dish.dish_types ?? []).map((type) => String(type.type_name));
+
+        if (filters.session !== '' && dish.session_type !== filters.session) {
+            return false;
+        }
 
         // A dish shows when it has ANY ticked category.
         if (filters.types.length > 0 && ! filters.types.some((picked) => types.includes(picked))) {
@@ -987,7 +1003,7 @@ const start = () => {
             return false;
         }
 
-        if (filters.inCart && ! lines.has(Number(dish.session_dish_id))) {
+        if (filters.inCart && ! lines.has(Number(dish.ready_to_eat_meal_session_dish_id))) {
             return false;
         }
 
@@ -1158,6 +1174,16 @@ const start = () => {
             }
 
             paintChips();
+            applyFilters();
+        });
+    }
+
+    const sessionTabs = [...root.querySelectorAll('[data-filter-session]')];
+
+    for (const tab of sessionTabs) {
+        tab.addEventListener('click', () => {
+            filters.session = tab.dataset.filterSession ?? '';
+            sessionTabs.forEach((other) => other.setAttribute('aria-pressed', other === tab ? 'true' : 'false'));
             applyFilters();
         });
     }
@@ -1633,6 +1659,10 @@ const start = () => {
     const renderConfirm = () => {
         const rows = [...lines.values()];
 
+        // Dishes of both kinds become two orders: say so before it is sent.
+        const kinds = new Set([...lines.keys()].map((id) => dishesById.get(id)?.session_type));
+        document.querySelector('#checkout-split-note')?.classList.toggle('hidden', kinds.size < 2);
+
         confirmSummary.innerHTML = `
             <div class="rounded-2xl bg-gray-50 dark:bg-gray-700/40">
                 <h5 class="border-b border-gray-200 px-4 py-2 text-sm font-semibold text-gray-900 dark:border-gray-700 dark:text-white">
@@ -1643,7 +1673,7 @@ const start = () => {
                     ${rows.map((line) => `
                         <li class="flex items-center justify-between gap-4 px-4 py-2 text-sm">
                             <span class="min-w-0 flex-1 truncate text-gray-800 dark:text-gray-200">
-                                <span class="tabular-nums text-gray-500 dark:text-gray-400">${line.quantity}×</span> ${escapeHtml(line.name)}
+                                <span class="tabular-nums text-gray-500 dark:text-gray-400">${line.quantity}×</span> ${escapeHtml(line.name)}${tagHtml(line.tag)}
                                 ${line.noRice > 0 ? `<span class="text-xs text-gray-500 dark:text-gray-400">(${line.noRice} ${escapeHtml(root.dataset.riceNoneLabel ?? '')})</span>` : ''}
                             </span>
                             <span class="tabular-nums text-gray-900 dark:text-white">${money(lineTotal(line))}</span>
@@ -1702,6 +1732,8 @@ const start = () => {
 
                 ${receipt.discountStatus === 'pending' ? `<p class="mx-auto mt-3 max-w-sm rounded-xl bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">${escapeHtml(root.dataset.discountWaitingLabel ?? '')}</p>` : ''}
 
+                ${receipt.snack ? `<p class="mx-auto mt-3 max-w-sm rounded-xl bg-gray-50 p-3 text-sm font-medium text-gray-800 dark:bg-gray-700/40 dark:text-gray-100">${escapeHtml(root.dataset.snackPickup ?? '')}</p>` : ''}
+
                 <p class="mx-auto mt-3 max-w-sm text-xs text-gray-500 dark:text-gray-400">${escapeHtml(root.dataset.verifyingLabel ?? '')}</p>
 
                 ${root.dataset.myOrdersUrl ? `
@@ -1715,7 +1747,7 @@ const start = () => {
     /* ---- moving between the steps ---------------------------------------- */
 
     // The stock the server returns (after an order, on a refused order, and on
-    // every live refresh), keyed by session_dish_id. A dish missing from the map
+    // every live refresh), keyed by ready_to_eat_meal_session_dish_id. A dish missing from the map
     // was turned off or left the session: it reads as sold out.
     // Returns what had to change in the customer's cart, so the caller can tell them.
     const applyStock = (stock) => {
@@ -1794,7 +1826,7 @@ const start = () => {
     };
 
     // The prices the server sent (live refresh, or a refused order), keyed by
-    // session_dish_id. A changed price moves the card's pill, the dish data the
+    // ready_to_eat_meal_session_dish_id. A changed price moves the card's pill, the dish data the
     // modal / sort / price filter read, and the cart line. Returns one message per
     // dish that is IN THE CART, so the customer is told before they pay; a dish
     // they are only browsing just shows its new price.
@@ -1883,14 +1915,14 @@ const start = () => {
     const refreshStock = async () => {
         // Not while an order is in flight (its own answer carries the stock), and
         // not when nobody can see the page.
-        if (! stockUrl || ! sessionId || polling || placing || sessionClosed || document.hidden || ! root.isConnected) {
+        if (! stockUrl || ! sessionFields.length || polling || placing || sessionClosed || document.hidden || ! root.isConnected) {
             return;
         }
 
         polling = true;
 
         try {
-            const response = await fetch(stockUrl + '?session_id=' + encodeURIComponent(sessionId), {
+            const response = await fetch(stockUrl + '?' + new URLSearchParams(sessionFields), {
                 headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
                 cache: 'no-store',
             });
@@ -2016,7 +2048,7 @@ const start = () => {
             const data = new FormData();
 
             data.append('_token', csrfToken());
-            data.append('session_id', sessionId);
+            sessionFields.forEach(([field, id]) => data.append(field, id));
             data.append('payment_method_id', String(method.method_id));
             data.append('idempotency_key', orderKeyFor(method.method_id));
 
@@ -2122,6 +2154,8 @@ const start = () => {
                 discountName: payload.discount_name ?? null,
                 discountAmount: Number(payload.discount_amount ?? 0),
                 discountStatus: payload.discount_status ?? 'none',
+                // Read before the cart is emptied below.
+                snack: [...lines.keys()].some((id) => dishesById.get(id)?.session_type === 'snack_cart'),
             };
 
             // Placed: empty the cart, move the stock numbers on, show the receipt.
@@ -2144,6 +2178,7 @@ const start = () => {
             renderMethods();
             renderReceipt();
             showStep('placed');
+            forgetChanges(backButton);
             applyStock(payload.stock ?? {});
 
             checkoutTotal.textContent = money(receipt.total);
@@ -2244,7 +2279,7 @@ const start = () => {
         showErrors([]);
 
         if (step === 'review') {
-            emit('close-modal', 'checkout-modal');
+            confirmDiscard(backButton).then((yes) => yes && emit('close-modal', 'checkout-modal'));
 
             return;
         }
@@ -2288,7 +2323,7 @@ const start = () => {
     applyFilters();
 
     // Last: the page is wired, so the first refresh can safely touch the cards.
-    if (stockUrl && sessionId) {
+    if (stockUrl && sessionFields.length) {
         scheduleRefresh();
     }
 };

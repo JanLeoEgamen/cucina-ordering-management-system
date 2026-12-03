@@ -3,8 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Dish;
-use App\Models\OrderSession;
-use App\Models\SessionDish;
+use App\Models\ReadyToEatMealSession;
+use App\Models\ReadyToEatMealSessionDish;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -14,9 +14,9 @@ class MenuCheckoutTest extends TestCase
 
     public function test_the_menu_bar_offers_search_sort_and_filters(): void
     {
-        $session = OrderSession::factory()->create();
-        SessionDish::factory()->create([
-            'session_id' => $session->session_id,
+        $session = ReadyToEatMealSession::factory()->create();
+        ReadyToEatMealSessionDish::factory()->create([
+            'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
             'dish_id' => Dish::factory()->create()->dish_id,
         ]);
 
@@ -48,11 +48,11 @@ class MenuCheckoutTest extends TestCase
 
     public function test_a_dish_card_is_a_photo_first_card_with_its_stock_state(): void
     {
-        $session = OrderSession::factory()->create();
+        $session = ReadyToEatMealSession::factory()->create();
 
         foreach ([['Plenty', 20], ['Almost gone', 2], ['Finished', 0]] as [$name, $stock]) {
-            SessionDish::factory()->create([
-                'session_id' => $session->session_id,
+            ReadyToEatMealSessionDish::factory()->create([
+                'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
                 'dish_id' => Dish::factory()->create(['dish_name' => $name, 'image' => 'https://example.test/' . $name . '.jpg'])->dish_id,
                 'available_stock' => $stock,
             ]);
@@ -75,9 +75,9 @@ class MenuCheckoutTest extends TestCase
 
     public function test_the_checkout_error_banner_is_pinned_so_it_stays_in_view_while_scrolling(): void
     {
-        $session = OrderSession::factory()->create();
-        SessionDish::factory()->create([
-            'session_id' => $session->session_id,
+        $session = ReadyToEatMealSession::factory()->create();
+        ReadyToEatMealSessionDish::factory()->create([
+            'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
             'dish_id' => Dish::factory()->create()->dish_id,
         ]);
 

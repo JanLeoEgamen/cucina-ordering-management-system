@@ -4,29 +4,37 @@ namespace App\Http\Controllers;
 
 use App\Models\Dish;
 use App\Models\Order;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\Setting;
 use App\Support\OrderNotifier;
+use App\Support\SessionImport;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Yajra\DataTables\Facades\DataTables;
 
-class OrderSessionController extends Controller implements HasMiddleware
+// The staff pages of one kind of session. SnackCartSessionController extends this with its own
+// TYPE: same screens and rules, its own routes and permissions.
+class ReadyToEatMealSessionController extends Controller implements HasMiddleware
 {
+    protected const TYPE = ReadyToEatMealSession::READY_TO_EAT;
+
     // Each method only runs with the matching permission.
     public static function middleware(): array
     {
+        $resource = ReadyToEatMealSession::KINDS[static::TYPE]['resource'];
+
         return [
-            new Middleware('permission:view order-sessions', only: ['index', 'show']),
-            new Middleware('permission:create order-sessions', only: ['store']),
-            new Middleware('permission:edit order-sessions', only: ['edit', 'update']),
-            new Middleware('permission:delete order-sessions', only: ['destroy']),
-            new Middleware('permission:end order-sessions', only: ['end']),
+            new Middleware('permission:view ' . $resource, only: ['index', 'show']),
+            new Middleware('permission:create ' . $resource, only: ['store', 'import', 'importTemplate']),
+            new Middleware('permission:edit ' . $resource, only: ['edit', 'update']),
+            new Middleware('permission:delete ' . $resource, only: ['destroy']),
+            new Middleware('permission:end ' . $resource, only: ['end']),
             // Announcing is part of handing orders over, so it follows the Complete permission
-            // (the session page itself still needs `view order-sessions`).
+            // (the session page itself still needs `view ready-to-eat-meal-sessions`).
             new Middleware('permission:complete orders', only: ['announceReady']),
         ];
     }
@@ -35,7 +43,7 @@ class OrderSessionController extends Controller implements HasMiddleware
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            return DataTables::collection(OrderSession::getAll())
+            return DataTables::collection(ReadyToEatMealSession::getAll()->where('session_type', static::TYPE)->values())
                 ->skipPaging()
                 ->addColumn('status', fn (object $session) => $this->sessionBadge($session->status))
                 ->addColumn('action', function (object $session) {
@@ -45,38 +53,39 @@ class OrderSessionController extends Controller implements HasMiddleware
                     $delete = 'mx-0.5 rounded-full border border-red-200 px-3 py-1.5 font-medium text-red-600 dark:border-red-900 transition hover:bg-red-50 hover:text-red-900 focus:outline-none focus:ring-2 focus:ring-red-300 dark:text-red-400 dark:hover:bg-red-900/30 dark:hover:text-red-200';
 
                     $buttons = '';
+                    $resource = $this->kind('resource');
 
                     // A button only shows when the matching permission lets the click through.
-                    if (auth()->user()->can('view order-sessions')) {
+                    if (auth()->user()->can('view ' . $resource)) {
                         // Read only, on a page of its own: the session, its stock
                         // and its orders (see show()).
-                        $buttons .= '<a href="' . e(route('order-sessions.show', $session->session_id)) . '"'
+                        $buttons .= '<a href="' . e(route($resource . '.show', $session->ready_to_eat_meal_session_id)) . '"'
                             . ' data-row-link="view"'
                             . ' class="' . $view . '">' . e(__('View')) . '</a>';
                     }
 
-                    if (auth()->user()->can('edit order-sessions')) {
+                    if (auth()->user()->can('edit ' . $resource)) {
                         $buttons .= '<button type="button" data-row-action="edit"'
-                            . ' data-id="' . $session->session_id . '"'
+                            . ' data-id="' . $session->ready_to_eat_meal_session_id . '"'
                             . ' data-loading-label="' . e(__('Loading...')) . '"'
-                            . ' data-edit-url="' . e(route('order-sessions.edit', $session->session_id)) . '"'
-                            . ' data-update-url="' . e(route('order-sessions.update', $session->session_id)) . '"'
+                            . ' data-edit-url="' . e(route($resource . '.edit', $session->ready_to_eat_meal_session_id)) . '"'
+                            . ' data-update-url="' . e(route($resource . '.update', $session->ready_to_eat_meal_session_id)) . '"'
                             . ' class="' . $edit . '">' . e(__('Edit')) . '</button>';
                     }
 
                     // Ending is the creator's call, so the button is theirs too.
                     if ($this->canEnd($session)) {
                         $buttons .= '<button type="button" data-row-action="end"'
-                            . ' data-id="' . $session->session_id . '"'
+                            . ' data-id="' . $session->ready_to_eat_meal_session_id . '"'
                             . ' data-subject="' . e($session->order_date) . '"'
-                            . ' data-end-url="' . e(route('order-sessions.end', $session->session_id)) . '"'
+                            . ' data-end-url="' . e(route($resource . '.end', $session->ready_to_eat_meal_session_id)) . '"'
                             . ' class="' . $end . '">' . e(__('End')) . '</button>';
                     }
 
-                    if (auth()->user()->can('delete order-sessions')) {
+                    if (auth()->user()->can('delete ' . $resource)) {
                         $buttons .= '<button type="button" data-row-action="delete"'
-                            . ' data-id="' . $session->session_id . '"'
-                            . ' data-delete-url="' . e(route('order-sessions.destroy', $session->session_id)) . '"'
+                            . ' data-id="' . $session->ready_to_eat_meal_session_id . '"'
+                            . ' data-delete-url="' . e(route($resource . '.destroy', $session->ready_to_eat_meal_session_id)) . '"'
                             . ' class="' . $delete . '">' . e(__('Delete')) . '</button>';
                     }
 
@@ -86,7 +95,8 @@ class OrderSessionController extends Controller implements HasMiddleware
                 ->toJson();
         }
 
-        return view('order-sessions.index', [
+        return view('ready-to-eat-meal-sessions.index', [
+            'kind' => ReadyToEatMealSession::KINDS[static::TYPE],
             // The dish list in the create and edit drawers offers every live dish.
             'dishes' => Dish::getAll(),
             // The times a new session starts with (System Configuration).
@@ -99,11 +109,11 @@ class OrderSessionController extends Controller implements HasMiddleware
     // orders table's AJAX request with its feed.
     public function show(Request $request, $id)
     {
-        $session = OrderSession::findById((int) $id);
+        $session = $this->findSession((int) $id);
 
         if (! $session) {
             return $request->ajax()
-                ? $this->errorResponse('Order session not found.', 404)
+                ? $this->errorResponse($this->kind('label') . ' not found.', 404)
                 : abort(404);
         }
 
@@ -121,14 +131,16 @@ class OrderSessionController extends Controller implements HasMiddleware
         // A cancelled order is not sales.
         $sold = $orders->reject(fn (object $order) => $order->order_status === 'cancelled');
 
-        return view('order-sessions.show', [
+        return view('ready-to-eat-meal-sessions.show', [
+            'kind' => ReadyToEatMealSession::KINDS[static::TYPE],
             'session' => $session,
             'statusBadge' => $this->sessionBadge($session->status),
             'canEnd' => $this->canEnd($session),
             // Orders the "Announce ready" button would tell right now (ready_url is only set for
             // someone who may announce, so this is 0 for everyone else and the button is not drawn).
             'waitingCount' => $orders->filter(fn (object $order) => $order->ready_url !== null)->count(),
-            'canAnnounce' => auth()->user()->can('complete orders'),
+            // A snack cart order is ready from the start, so only meal sessions are announced.
+            'canAnnounce' => static::TYPE === ReadyToEatMealSession::READY_TO_EAT && auth()->user()->can('complete orders'),
             'ordersCount' => $orders->count(),
             'itemsSold' => (int) $sold->sum('items_count'),
             'salesTotal' => (float) $sold->sum('total_amount'),
@@ -141,8 +153,8 @@ class OrderSessionController extends Controller implements HasMiddleware
     // already announced, completed, cancelled) are skipped, not an error.
     public function announceReady($id)
     {
-        if (! OrderSession::findById((int) $id)) {
-            return $this->errorResponse('Order session not found.', 404);
+        if (! $this->findSession((int) $id)) {
+            return $this->errorResponse($this->kind('label') . ' not found.', 404);
         }
 
         $announced = Order::announceReady(array_column(Order::ofSession((int) $id), 'order_id'));
@@ -161,10 +173,10 @@ class OrderSessionController extends Controller implements HasMiddleware
     // Get one session with its dishes, for the edit drawer.
     public function edit($id)
     {
-        $session = OrderSession::findById((int) $id);
+        $session = $this->findSession((int) $id);
 
         if (! $session) {
-            return $this->errorResponse('Order session not found.', 404);
+            return $this->errorResponse($this->kind('label') . ' not found.', 404);
         }
 
         return response()->json($session);
@@ -177,23 +189,75 @@ class OrderSessionController extends Controller implements HasMiddleware
 
         $this->refuseOverlap($validated);
 
-        $sessionId = OrderSession::createSession(
-            $validated + ['created_by' => auth()->id()],
+        $sessionId = ReadyToEatMealSession::createSession(
+            $validated + ['created_by' => auth()->id(), 'session_type' => static::TYPE],
             $this->postedStocks($request, $validated['dish_ids'])
         );
 
         OrderNotifier::sessionOpened($sessionId);
 
-        return $this->successResponse('Order session created successfully.');
+        return $this->successResponse($this->kind('label') . ' created successfully.');
+    }
+
+    // The Excel template: blank, or (`?current=1`) filled with this kind's upcoming sessions.
+    public function importTemplate(Request $request)
+    {
+        $current = $request->boolean('current');
+
+        abort_if($current && ! $request->user()->can('view ' . $this->kind('resource')), 403);
+
+        $book = SessionImport::template(static::TYPE, $current);
+
+        return response()->streamDownload(function () use ($book) {
+            (new Xlsx($book))->save('php://output');
+        }, $this->kind('resource') . ($current ? '' : '-template') . '.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    // Import sessions from an Excel file, all or nothing (422 with one line per row to fix).
+    // `mode` = add (default) or update, which also needs the edit permission; `preview` = only check.
+    public function import(Request $request)
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'extensions:xlsx', 'max:2048'],
+            'mode' => ['nullable', 'in:' . SessionImport::MODE_ADD . ',' . SessionImport::MODE_UPDATE],
+            'preview' => ['nullable', 'boolean'],
+        ], [
+            'file.required' => 'Choose the Excel file to import.',
+            'file.extensions' => 'The file must be an Excel workbook (.xlsx). Download the template to start.',
+            'file.max' => 'The file may not be larger than 2 MB.',
+        ]);
+
+        $mode = $request->input('mode') ?: SessionImport::MODE_ADD;
+
+        abort_if($mode === SessionImport::MODE_UPDATE && ! $request->user()->can('edit ' . $this->kind('resource')), 403);
+
+        $result = SessionImport::read($request->file('file')->getRealPath(), static::TYPE, $mode);
+
+        if ($result['errors']) {
+            throw ValidationException::withMessages(['file' => $result['errors']]);
+        }
+
+        if ($request->boolean('preview')) {
+            $response = $this->successResponse(SessionImport::summary($result, false));
+
+            // The review step also lists each session of the file.
+            return $response->setData($response->getData(true) + ['details' => $result['details']]);
+        }
+
+        SessionImport::store($result, static::TYPE, (int) auth()->id());
+
+        return $this->successResponse(SessionImport::summary($result, true));
     }
 
     // Update a session and replace the dishes it offers.
     public function update(Request $request, $id)
     {
-        $session = OrderSession::findById((int) $id);
+        $session = $this->findSession((int) $id);
 
         if (! $session) {
-            return $this->errorResponse('Order session not found.', 404);
+            return $this->errorResponse($this->kind('label') . ' not found.', 404);
         }
 
         $validated = $this->validateSession($request);
@@ -205,53 +269,53 @@ class OrderSessionController extends Controller implements HasMiddleware
             $this->refuseOverlap($validated, (int) $id);
         }
 
-        OrderSession::updateSession(
+        ReadyToEatMealSession::updateSession(
             (int) $id,
             $validated,
             $this->postedStocks($request, $validated['dish_ids']),
             $this->postedLoadedStocks($request, $validated['dish_ids'])
         );
 
-        return $this->successResponse('Order session updated successfully.');
+        return $this->successResponse($this->kind('label') . ' updated successfully.');
     }
 
     // End a session by hand. Only the user who created it may do this.
     public function end($id)
     {
-        $session = OrderSession::findById((int) $id);
+        $session = $this->findSession((int) $id);
 
         if (! $session) {
-            return $this->errorResponse('Order session not found.', 404);
+            return $this->errorResponse($this->kind('label') . ' not found.', 404);
         }
 
         if ($session->status === 'ended') {
-            return $this->errorResponse('This order session has already ended.', 422);
+            return $this->errorResponse('This ' . $this->kind('label') . ' has already ended.', 422);
         }
 
         if (! $this->canEnd($session)) {
-            return $this->errorResponse('Only the user who created this order session can end it.', 403);
+            return $this->errorResponse('Only the user who created this ' . $this->kind('label') . ' can end it.', 403);
         }
 
-        OrderSession::endSession((int) $id);
+        ReadyToEatMealSession::endSession((int) $id);
 
-        return $this->successResponse('Order session ended successfully.');
+        return $this->successResponse($this->kind('label') . ' ended successfully.');
     }
 
     // Soft delete a session. Refused while it holds orders: they are the record
     // of what was sold, and they point at the session's dishes.
     public function destroy($id)
     {
-        if (! OrderSession::existsById((int) $id)) {
-            return $this->errorResponse('Order session not found.', 404);
+        if (! $this->findSession((int) $id)) {
+            return $this->errorResponse($this->kind('label') . ' not found.', 404);
         }
 
         if (Order::existsForSession((int) $id)) {
-            return $this->errorResponse('Cannot delete this order session because it has orders.', 422);
+            return $this->errorResponse('Cannot delete this ' . $this->kind('label') . ' because it has orders.', 422);
         }
 
-        OrderSession::deleteSession((int) $id);
+        ReadyToEatMealSession::deleteSession((int) $id);
 
-        return $this->successResponse('Order session deleted successfully.');
+        return $this->successResponse($this->kind('label') . ' deleted successfully.');
     }
 
     // Rules and normalisation shared by create and update.
@@ -283,9 +347,9 @@ class OrderSessionController extends Controller implements HasMiddleware
     // open. A validation error, so the drawer prints it like any other field error (422).
     protected function refuseOverlap(array $validated, ?int $ignoreId = null): void
     {
-        if (OrderSession::overlaps($validated['order_date'], $validated['start_time'], $validated['end_time'], $ignoreId)) {
+        if (ReadyToEatMealSession::overlaps($validated['order_date'], $validated['start_time'], $validated['end_time'], $ignoreId, static::TYPE)) {
             throw ValidationException::withMessages([
-                'start_time' => 'Another order session is already open in this time window.',
+                'start_time' => 'Another ' . $this->kind('label') . ' is already open in this time window.',
             ]);
         }
     }
@@ -334,6 +398,20 @@ class OrderSessionController extends Controller implements HasMiddleware
     {
         return $session->status !== 'ended'
             && (int) $session->created_by === (int) auth()->id()
-            && auth()->user()->can('end order-sessions');
+            && auth()->user()->can('end ' . $this->kind('resource'));
+    }
+
+    // A session of THIS controller's kind only: the other kind's id answers "not found", so one
+    // kind's permissions never reach the other's sessions.
+    protected function findSession(int $sessionId): ?object
+    {
+        $session = ReadyToEatMealSession::findById($sessionId);
+
+        return $session && $session->session_type === static::TYPE ? $session : null;
+    }
+
+    protected function kind(string $key): string
+    {
+        return ReadyToEatMealSession::KINDS[static::TYPE][$key];
     }
 }

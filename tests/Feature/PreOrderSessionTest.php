@@ -52,7 +52,7 @@ class PreOrderSessionTest extends TestCase
         $this->assertSame(1, PreOrderSession::query()->count());
     }
 
-    public function test_the_new_session_drawer_starts_from_the_system_minimum(): void
+    public function test_the_new_session_modal_starts_from_the_system_minimum(): void
     {
         Setting::setPreOrderLimits(35, 200);
 
@@ -95,7 +95,7 @@ class PreOrderSessionTest extends TestCase
 
     /* -------- page and feed -------- */
 
-    public function test_the_page_renders_the_table_and_both_drawers(): void
+    public function test_the_page_renders_the_table_and_both_modals(): void
     {
         $this->actingAs($this->userWith('view pre-order-sessions', 'create pre-order-sessions'))
             ->get(route('pre-order-sessions.index'))
@@ -314,7 +314,7 @@ class PreOrderSessionTest extends TestCase
         $this->getJson(route('pre-order-sessions.edit', 999999))->assertNotFound();
     }
 
-    public function test_the_edit_drawer_gets_the_session_with_its_dishes(): void
+    public function test_the_edit_modal_gets_the_session_with_its_dishes(): void
     {
         $session = PreOrderSession::factory()->create(['min_quantity' => 12]);
         $dish = Dish::factory()->create();
@@ -380,10 +380,10 @@ class PreOrderSessionTest extends TestCase
             ->assertDontSee(route('pre-order-sessions.index'));
     }
 
-    public function test_regular_order_sessions_are_untouched_by_a_live_pre_order_session(): void
+    public function test_regular_ready_to_eat_meal_sessions_are_untouched_by_a_live_pre_order_session(): void
     {
         PreOrderSession::factory()->create();
 
-        $this->assertNull(\App\Models\OrderSession::live());
+        $this->assertNull(\App\Models\ReadyToEatMealSession::live());
     }
 }

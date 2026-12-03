@@ -5,9 +5,11 @@ namespace App\Support;
 use App\Jobs\DeliverNotification;
 use App\Jobs\SendGoogleChatMessages;
 use App\Jobs\SendNotificationEmails;
+use App\Models\Announcement;
 use App\Models\Dish;
 use App\Models\Order;
 use App\Models\PaymentMethod;
+use App\Models\ReadyToEatMealSession;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\UserNotification;
@@ -66,6 +68,8 @@ class OrderNotifier
     public const SESSION_OPENED = 'session_opened';
 
     public const DISH_ADDED = 'dish_added';
+
+    public const ANNOUNCEMENT = 'announcement';
 
     // Events the customer does not need a notification about (they just did it,
     // or it is about the kitchen).
@@ -147,12 +151,12 @@ class OrderNotifier
         ], auth()->id())));
     }
 
-    // Staff published an order session: everyone who can see the menu is told (the job
+    // Staff published a Ready-To-Eat Meal Session: everyone who can see the menu is told (the job
     // writes all the rows with one insert, however many customers there are).
     public static function sessionOpened(int $sessionId): void
     {
         rescue(fn () => Bus::dispatch(new DeliverNotification('session-opened', [
-            'session_id' => $sessionId,
+            'ready_to_eat_meal_session_id' => $sessionId,
         ], auth()->id())));
     }
 
@@ -166,6 +170,13 @@ class OrderNotifier
         ], auth()->id())));
     }
 
+    // Staff wrote an announcement: one queued job, held back until it is due. No rescue() on
+    // purpose: sending IS the action here, so a push that fails must not be reported as sent.
+    public static function announcement(int $announcementId, Carbon $sendAt): void
+    {
+        Bus::dispatch((new DeliverNotification('announcement', ['announcement_id' => $announcementId]))->delay($sendAt));
+    }
+
     // An order just took the last plates of these session dishes (watchers only).
     public static function soldOut(array $sessionDishIds, int $sessionId): void
     {
@@ -175,11 +186,11 @@ class OrderNotifier
 
         // Most orders sell nothing out: one indexed read here is far cheaper than a
         // queued job (and a worker run) for every order. The job checks again.
-        $soldOut = DB::table('session_dishes')
-            ->whereIn('session_dish_id', $sessionDishIds)
+        $soldOut = DB::table('ready_to_eat_meal_session_dishes')
+            ->whereIn('ready_to_eat_meal_session_dish_id', $sessionDishIds)
             ->where('available_stock', 0)
             ->whereNull('deleted_at')
-            ->pluck('session_dish_id')
+            ->pluck('ready_to_eat_meal_session_dish_id')
             ->all();
 
         if ($soldOut === []) {
@@ -190,7 +201,7 @@ class OrderNotifier
         // destroyed, which is after rescue() has already returned.
         rescue(fn () => Bus::dispatch(new DeliverNotification('sold-out', [
             'session_dish_ids' => array_map('intval', $soldOut),
-            'session_id' => $sessionId,
+            'ready_to_eat_meal_session_id' => $sessionId,
         ], auth()->id())));
     }
 
@@ -324,7 +335,7 @@ class OrderNotifier
     // and staff who may order) except whoever published it.
     public static function deliverSessionOpened(int $sessionId, ?int $actorId): void
     {
-        $session = DB::table('order_sessions')->where('session_id', $sessionId)->whereNull('deleted_at')->first();
+        $session = DB::table('ready_to_eat_meal_sessions')->where('ready_to_eat_meal_session_id', $sessionId)->whereNull('deleted_at')->first();
 
         if (! $session) {
             return;
@@ -332,16 +343,20 @@ class OrderNotifier
 
         $when = Carbon::parse($session->order_date)->format('D, M j') . ' · '
             . Carbon::parse($session->start_time)->format('g:i A') . ' - ' . Carbon::parse($session->end_time)->format('g:i A');
-        $title = __('A new order session is open');
+        $title = __('A new :kind is open', ['kind' => ReadyToEatMealSession::KINDS[$session->session_type]['label']]);
         $body = __('Order from the menu on :when.', ['when' => $when]);
+
+        if ($session->session_type === ReadyToEatMealSession::SNACK_CART && Setting::snackCartLocation() !== '') {
+            $body .= ' ' . __('The cart is at :location.', ['location' => Setting::snackCartLocation()]);
+        }
 
         // What can be ordered: dishes with plates left, first few by name (the text is stored
         // in 500 characters, and the same words go to email and Google Chat).
-        $dishes = DB::table('session_dishes')
-            ->join('dishes', 'dishes.dish_id', '=', 'session_dishes.dish_id')
-            ->where('session_dishes.session_id', $sessionId)
-            ->where('session_dishes.available_stock', '>', 0)
-            ->whereNull('session_dishes.deleted_at')
+        $dishes = DB::table('ready_to_eat_meal_session_dishes')
+            ->join('dishes', 'dishes.dish_id', '=', 'ready_to_eat_meal_session_dishes.dish_id')
+            ->where('ready_to_eat_meal_session_dishes.ready_to_eat_meal_session_id', $sessionId)
+            ->where('ready_to_eat_meal_session_dishes.available_stock', '>', 0)
+            ->whereNull('ready_to_eat_meal_session_dishes.deleted_at')
             ->whereNull('dishes.deleted_at')
             ->orderBy('dishes.dish_name')
             ->get(['dishes.dish_name', 'dishes.price']);
@@ -416,6 +431,39 @@ class OrderNotifier
         self::copies($mails, fn () => Setting::newDishEmail(), fn () => Setting::newDishGoogleChat());
     }
 
+    // Run by the queue worker for announcement(). Claiming it and writing the rows commit
+    // together, so a retry sends it exactly once; a cancelled one writes nothing.
+    public static function deliverAnnouncement(int $announcementId): void
+    {
+        $mails = [];
+
+        DB::transaction(function () use ($announcementId, &$mails) {
+            if (! Announcement::claim($announcementId)) {
+                return;
+            }
+
+            $announcement = Announcement::findById($announcementId);
+            $rows = [];
+
+            foreach (Announcement::recipients($announcement) as $person) {
+                $rows[] = ['user_id' => $person->id, 'type' => self::ANNOUNCEMENT, 'title' => $announcement->title, 'body' => $announcement->message, 'url' => null, 'order_id' => null];
+                $mails[] = self::mailRow($person, $announcement->title, $announcement->message, null, null, self::ANNOUNCEMENT);
+            }
+
+            // In chunks: one INSERT has a limit on how many values it takes.
+            foreach (array_chunk($rows, 500) as $chunk) {
+                UserNotification::insertMany($chunk);
+            }
+
+            Announcement::setRecipientsCount($announcementId, count($rows));
+        });
+
+        // Email and Chat jobs stop after 120 s and are never retried: keep each one small.
+        foreach (array_chunk($mails, 50) as $batch) {
+            self::copies($batch);
+        }
+    }
+
     public static function deliverSoldOut(array $sessionDishIds, int $sessionId, ?int $actorId): void
     {
         $watchers = Setting::notificationWatchers();
@@ -426,13 +474,13 @@ class OrderNotifier
 
         // Only the dishes that really are at zero now; and one announcement per dish
         // for a couple of minutes (two orders can finish together and both see zero).
-        $names = DB::table('session_dishes')
-            ->join('dishes', 'dishes.dish_id', '=', 'session_dishes.dish_id')
-            ->whereIn('session_dishes.session_dish_id', $sessionDishIds)
-            ->where('session_dishes.available_stock', 0)
-            ->whereNull('session_dishes.deleted_at')
-            ->get(['session_dishes.session_dish_id', 'dishes.dish_name'])
-            ->filter(fn (object $dish) => Cache::add('sold-out-notified:' . $dish->session_dish_id, 1, 120));
+        $names = DB::table('ready_to_eat_meal_session_dishes')
+            ->join('dishes', 'dishes.dish_id', '=', 'ready_to_eat_meal_session_dishes.dish_id')
+            ->whereIn('ready_to_eat_meal_session_dishes.ready_to_eat_meal_session_dish_id', $sessionDishIds)
+            ->where('ready_to_eat_meal_session_dishes.available_stock', 0)
+            ->whereNull('ready_to_eat_meal_session_dishes.deleted_at')
+            ->get(['ready_to_eat_meal_session_dishes.ready_to_eat_meal_session_dish_id', 'dishes.dish_name'])
+            ->filter(fn (object $dish) => Cache::add('sold-out-notified:' . $dish->ready_to_eat_meal_session_dish_id, 1, 120));
 
         if ($names->isEmpty()) {
             return;
@@ -443,7 +491,7 @@ class OrderNotifier
         } catch (\Throwable $e) {
             // The retry must be allowed to announce it again (a failed insert wrote nothing).
             foreach ($names as $dish) {
-                Cache::forget('sold-out-notified:' . $dish->session_dish_id);
+                Cache::forget('sold-out-notified:' . $dish->ready_to_eat_meal_session_dish_id);
             }
 
             throw $e;
@@ -456,8 +504,10 @@ class OrderNotifier
         $rows = [];
         $mails = [];
 
+        $type = DB::table('ready_to_eat_meal_sessions')->where('ready_to_eat_meal_session_id', $sessionId)->value('session_type');
+
         foreach (User::query()->whereIn('id', $watchers)->get() as $person) {
-            $url = $person->can('view order-sessions') ? route('order-sessions.show', $sessionId, false) : null;
+            $url = ReadyToEatMealSession::showUrl($type, $sessionId, $person, false);
 
             foreach ($names as $dish) {
                 $title = __(':dish is sold out', ['dish' => $dish->dish_name]);
@@ -578,12 +628,19 @@ class OrderNotifier
 
         $discount = (string) ($order->discount_name ?? '');
 
+        $snack = ($order->session_type ?? null) === ReadyToEatMealSession::SNACK_CART;
+        $location = $snack ? Setting::snackCartLocation() : '';
+        $cart = $location !== '' ? __('the snack cart (:location)', ['location' => $location]) : __('the snack cart');
+
         $text = match ($event) {
             self::PLACED => [
                 __('Order :number placed', ['number' => $number]),
                 trim(($cash
-                    ? __('Total :total · Cash on Pick up. Pay at the counter when you collect it.', ['total' => self::money($order->total_amount)])
-                    : __('Total :total · :method. We will check your payment and let you know.', ['total' => self::money($order->total_amount), 'method' => $method]))
+                    ? ($snack
+                        ? __('Total :total · Cash on Pick up. Ready now: collect it and pay at :cart any time.', ['total' => self::money($order->total_amount), 'cart' => $cart])
+                        : __('Total :total · Cash on Pick up. Pay at the counter when you collect it.', ['total' => self::money($order->total_amount)]))
+                    : __('Total :total · :method. We will check your payment and let you know.', ['total' => self::money($order->total_amount), 'method' => $method])
+                        . ($snack ? ' ' . __('Then collect it at :cart any time.', ['cart' => $cart]) : ''))
                     // The price is final only once staff looked at the ID.
                     . (($order->discount_status ?? 'none') === 'pending' ? ' ' . __('Staff will check your :discount discount first.', ['discount' => $discount]) : '')),
             ],

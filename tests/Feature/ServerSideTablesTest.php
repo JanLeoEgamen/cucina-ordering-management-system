@@ -5,10 +5,10 @@ namespace Tests\Feature;
 use App\Models\Dish;
 use App\Models\Order;
 use App\Models\OrderItem;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\Payment;
 use App\Models\PaymentMethod;
-use App\Models\SessionDish;
+use App\Models\ReadyToEatMealSessionDish;
 use App\Models\User;
 use App\Support\ServerTable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -29,17 +29,17 @@ class ServerSideTablesTest extends TestCase
     }
 
     // $count orders of $session (a new one by default), each with a payment and one line.
-    private function orders(int $count, ?OrderSession $session = null, array $order = [], ?PaymentMethod $method = null, ?SessionDish $dish = null): array
+    private function orders(int $count, ?ReadyToEatMealSession $session = null, array $order = [], ?PaymentMethod $method = null, ?ReadyToEatMealSessionDish $dish = null): array
     {
-        $session ??= OrderSession::factory()->create();
+        $session ??= ReadyToEatMealSession::factory()->create();
         $method ??= PaymentMethod::factory()->create();
-        $dish ??= SessionDish::factory()->create(['session_id' => $session->session_id]);
+        $dish ??= ReadyToEatMealSessionDish::factory()->create(['ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id]);
         $made = [];
 
         for ($i = 0; $i < $count; $i++) {
-            $made[] = $row = Order::factory()->create(['session_id' => $session->session_id] + $order);
+            $made[] = $row = Order::factory()->create(['ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id] + $order);
             Payment::factory()->create(['order_id' => $row->order_id, 'payment_method_id' => $method->method_id, 'reference_number' => 'REF-' . $row->order_id]);
-            OrderItem::factory()->create(['order_id' => $row->order_id, 'session_dish_id' => $dish->session_dish_id]);
+            OrderItem::factory()->create(['order_id' => $row->order_id, 'ready_to_eat_meal_session_dish_id' => $dish->ready_to_eat_meal_session_dish_id]);
         }
 
         return $made;
@@ -94,7 +94,7 @@ class ServerSideTablesTest extends TestCase
     public function test_the_search_needs_every_word_and_finds_a_customer_a_dish_or_a_number(): void
     {
         $maria = User::factory()->create(['first_name' => 'Maria', 'last_name' => 'Santos']);
-        $adobo = SessionDish::factory()->create(['dish_id' => Dish::factory()->create(['dish_name' => 'Chicken Adobo'])->dish_id]);
+        $adobo = ReadyToEatMealSessionDish::factory()->create(['dish_id' => Dish::factory()->create(['dish_name' => 'Chicken Adobo'])->dish_id]);
         $this->orders(1, null, ['user_id' => $maria->id], null, $adobo);
         $this->orders(4); // other customers, other dishes
 
@@ -112,7 +112,7 @@ class ServerSideTablesTest extends TestCase
 
     public function test_the_page_filters_narrow_the_list(): void
     {
-        $morning = OrderSession::factory()->create();
+        $morning = ReadyToEatMealSession::factory()->create();
         $cash = PaymentMethod::factory()->create();
         $this->orders(2, $morning, ['order_status' => 'completed', 'payment_status' => 'verified', 'order_date' => '2026-11-01 10:00:00'], $cash);
         $this->orders(3, null, ['order_status' => 'pending', 'payment_status' => 'pending', 'order_date' => '2026-11-20 10:00:00']);
@@ -123,7 +123,7 @@ class ServerSideTablesTest extends TestCase
         $this->assertSame(3, $count(['status' => 'pending']));
         $this->assertSame(2, $count(['payment' => 'verified']));
         $this->assertSame(2, $count(['method' => $cash->method_id]));
-        $this->assertSame(2, $count(['session' => $morning->session_id]));
+        $this->assertSame(2, $count(['session' => $morning->ready_to_eat_meal_session_id]));
         $this->assertSame(3, $count(['from' => '2026-11-10']));
         $this->assertSame(2, $count(['to' => '2026-11-10']));
         $this->assertSame(0, $count(['status' => 'completed', 'from' => '2026-11-10']), 'filters add up');
@@ -142,6 +142,17 @@ class ServerSideTablesTest extends TestCase
         $this->assertSame([300.0, 200.0, 100.0], $totals('desc'));
     }
 
+    public function test_the_payment_and_status_columns_sort_by_their_own_index(): void
+    {
+        $this->orders(1, null, ['order_status' => 'pending', 'payment_status' => 'verified']);
+        $this->orders(1, null, ['order_status' => 'completed', 'payment_status' => 'pending']);
+
+        $first = fn (int $column, string $key) => $this->feed('orders.index', ['order' => [['column' => $column, 'dir' => 'asc']], 'length' => 10])->json('data.0.' . $key);
+
+        $this->assertSame('pending', $first(7, 'payment_status'));
+        $this->assertSame('completed', $first(8, 'order_status'));
+    }
+
     public function test_text_in_a_row_is_still_escaped(): void
     {
         $evil = User::factory()->create(['first_name' => '<b>Mia</b>', 'last_name' => 'Cruz']);
@@ -155,7 +166,7 @@ class ServerSideTablesTest extends TestCase
 
     public function test_the_payments_table_pages_searches_and_filters_too(): void
     {
-        $session = OrderSession::factory()->create();
+        $session = ReadyToEatMealSession::factory()->create();
         $gcash = PaymentMethod::factory()->create(['method_name' => 'GCash']);
         $this->orders(12, $session, [], $gcash);
         $verified = Payment::query()->first();
@@ -169,7 +180,7 @@ class ServerSideTablesTest extends TestCase
         $this->assertSame(1, $this->feed('payments.index', ['status' => 'verified', 'length' => 50])->json('recordsFiltered'));
         $this->assertSame(12, $this->feed('payments.index', ['search' => ['value' => 'gcash'], 'length' => 50])->json('recordsFiltered'));
         $this->assertSame(1, $this->feed('payments.index', ['search' => ['value' => 'unique-777'], 'length' => 50])->json('recordsFiltered'));
-        $this->assertSame(12, $this->feed('payments.index', ['session' => $session->session_id, 'length' => 50])->json('recordsFiltered'));
+        $this->assertSame(12, $this->feed('payments.index', ['session' => $session->ready_to_eat_meal_session_id, 'length' => 50])->json('recordsFiltered'));
     }
 
     public function test_the_paged_feed_keeps_its_permission(): void

@@ -5,8 +5,8 @@ namespace Tests\Feature;
 use App\Models\Dish;
 use App\Models\Order;
 use App\Models\OrderItem;
-use App\Models\OrderSession;
-use App\Models\SessionDish;
+use App\Models\ReadyToEatMealSession;
+use App\Models\ReadyToEatMealSessionDish;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -24,11 +24,11 @@ class MyOrdersSearchAndFilterTest extends TestCase
 
     private function order(User $user, string $number, array $attributes = []): Order
     {
-        $session = OrderSession::factory()->create();
+        $session = ReadyToEatMealSession::factory()->create();
 
         return Order::factory()->create(array_merge([
             'user_id' => $user->id,
-            'session_id' => $session->session_id,
+            'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
             'order_number' => $number,
         ], $attributes));
     }
@@ -49,11 +49,11 @@ class MyOrdersSearchAndFilterTest extends TestCase
         $withDish = $this->order($customer, 'ORD-HAS-DISH');
         $this->order($customer, 'ORD-NO-DISH');
 
-        $line = SessionDish::factory()->create([
-            'session_id' => $withDish->session_id,
+        $line = ReadyToEatMealSessionDish::factory()->create([
+            'ready_to_eat_meal_session_id' => $withDish->ready_to_eat_meal_session_id,
             'dish_id' => Dish::factory()->create(['dish_name' => 'Sizzling Sisig'])->dish_id,
         ]);
-        OrderItem::factory()->create(['order_id' => $withDish->order_id, 'session_dish_id' => $line->session_dish_id]);
+        OrderItem::factory()->create(['order_id' => $withDish->order_id, 'ready_to_eat_meal_session_dish_id' => $line->ready_to_eat_meal_session_dish_id]);
 
         $this->actingAs($customer)->get(route('my-orders.index', ['q' => 'sisig']))
             ->assertOk()->assertSee('ORD-HAS-DISH')->assertDontSee('ORD-NO-DISH');

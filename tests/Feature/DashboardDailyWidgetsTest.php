@@ -6,11 +6,11 @@ use App\Models\Discount;
 use App\Models\Dish;
 use App\Models\Order;
 use App\Models\OrderItem;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\Payment;
 use App\Models\PaymentMethod;
 use App\Models\Role;
-use App\Models\SessionDish;
+use App\Models\ReadyToEatMealSessionDish;
 use App\Models\Setting;
 use App\Models\User;
 use App\Support\Dashboard;
@@ -28,7 +28,7 @@ class DashboardDailyWidgetsTest extends TestCase
 {
     use RefreshDatabase;
 
-    private ?OrderSession $session = null;
+    private ?ReadyToEatMealSession $session = null;
 
     private array $lines = [];
 
@@ -44,16 +44,16 @@ class DashboardDailyWidgetsTest extends TestCase
         $this->travelTo(Carbon::parse('2026-11-26 12:00:00'));
     }
 
-    private function window(): OrderSession
+    private function window(): ReadyToEatMealSession
     {
-        return $this->session ??= OrderSession::factory()->create();
+        return $this->session ??= ReadyToEatMealSession::factory()->create();
     }
 
     // The live session's line for a dish of this name (created once per name).
-    private function dish(string $name, int $available = 20, int $reserved = 0): SessionDish
+    private function dish(string $name, int $available = 20, int $reserved = 0): ReadyToEatMealSessionDish
     {
-        return $this->lines[$name] ??= SessionDish::factory()->create([
-            'session_id' => $this->window()->session_id,
+        return $this->lines[$name] ??= ReadyToEatMealSessionDish::factory()->create([
+            'ready_to_eat_meal_session_id' => $this->window()->ready_to_eat_meal_session_id,
             'dish_id' => Dish::factory()->create(['dish_name' => $name, 'is_active' => true])->dish_id,
             'available_stock' => $available,
             'reserved_stock' => $reserved,
@@ -71,7 +71,7 @@ class DashboardDailyWidgetsTest extends TestCase
     private function order(User $user, array $dishes = ['Adobo' => 1], array $order = [], string $method = 'GCash', array $payment = []): Order
     {
         $placed = Order::factory()->create($order + [
-            'session_id' => $this->window()->session_id,
+            'ready_to_eat_meal_session_id' => $this->window()->ready_to_eat_meal_session_id,
             'user_id' => $user->id,
             'order_number' => 'ORD-TEST-' . str_pad((string) ++$this->number, 4, '0', STR_PAD_LEFT),
             'order_date' => now(),
@@ -81,7 +81,7 @@ class DashboardDailyWidgetsTest extends TestCase
         foreach ($dishes as $name => $quantity) {
             OrderItem::factory()->create([
                 'order_id' => $placed->order_id,
-                'session_dish_id' => $this->dish($name)->session_dish_id,
+                'ready_to_eat_meal_session_dish_id' => $this->dish($name)->ready_to_eat_meal_session_dish_id,
                 'quantity' => $quantity,
             ]);
         }
@@ -119,10 +119,10 @@ class DashboardDailyWidgetsTest extends TestCase
         // a dish on today's menu they never had, and a discount to pick.
         foreach ([3, 2, 1] as $ago) {
             $day = now()->subDays($ago)->toDateString();
-            $past = OrderSession::factory()->create(['order_date' => $day]);
-            $line = SessionDish::factory()->create(['session_id' => $past->session_id, 'dish_id' => $this->dish('Adobo')->dish_id, 'available_stock' => 0, 'reserved_stock' => 5]);
-            $done = Order::factory()->create(['session_id' => $past->session_id, 'user_id' => $user->id, 'order_date' => $day . ' 10:00:00', 'order_status' => 'completed', 'order_number' => 'ORD-PAST-' . ++$this->number]);
-            OrderItem::factory()->create(['order_id' => $done->order_id, 'session_dish_id' => $line->session_dish_id, 'quantity' => 1]);
+            $past = ReadyToEatMealSession::factory()->create(['order_date' => $day]);
+            $line = ReadyToEatMealSessionDish::factory()->create(['ready_to_eat_meal_session_id' => $past->ready_to_eat_meal_session_id, 'dish_id' => $this->dish('Adobo')->dish_id, 'available_stock' => 0, 'reserved_stock' => 5]);
+            $done = Order::factory()->create(['ready_to_eat_meal_session_id' => $past->ready_to_eat_meal_session_id, 'user_id' => $user->id, 'order_date' => $day . ' 10:00:00', 'order_status' => 'completed', 'order_number' => 'ORD-PAST-' . ++$this->number]);
+            OrderItem::factory()->create(['order_id' => $done->order_id, 'ready_to_eat_meal_session_dish_id' => $line->ready_to_eat_meal_session_dish_id, 'quantity' => 1]);
         }
 
         $this->dish('Never tried');
@@ -295,7 +295,7 @@ class DashboardDailyWidgetsTest extends TestCase
 
         $first = $this->order($me, ['Adobo' => 2, 'Sisig' => 1], ['order_status' => 'completed']);
         // The same order has a second Adobo line: without rice.
-        OrderItem::factory()->create(['order_id' => $first->order_id, 'session_dish_id' => $this->dish('Adobo')->session_dish_id, 'quantity' => 3, 'no_rice' => true]);
+        OrderItem::factory()->create(['order_id' => $first->order_id, 'ready_to_eat_meal_session_dish_id' => $this->dish('Adobo')->ready_to_eat_meal_session_dish_id, 'quantity' => 3, 'no_rice' => true]);
         $this->order($me, ['Sisig' => 1]);
         $this->order($me, ['Kare-kare' => 9], ['order_status' => 'cancelled']);
 
@@ -387,8 +387,8 @@ class DashboardDailyWidgetsTest extends TestCase
         $this->order($someone, method: PaymentMethod::CASH_ON_PICKUP);
         $this->order($someone, order: ['discount_status' => 'pending'], method: PaymentMethod::CASH_ON_PICKUP);
         $this->order($someone, ['Adobo' => 4], ['payment_status' => 'rejected']);
-        $ended = OrderSession::factory()->ended()->create();
-        $this->order($someone, ['Adobo' => 2], ['session_id' => $ended->session_id], PaymentMethod::CASH_ON_PICKUP);
+        $ended = ReadyToEatMealSession::factory()->ended()->create();
+        $this->order($someone, ['Adobo' => 2], ['ready_to_eat_meal_session_id' => $ended->ready_to_eat_meal_session_id], PaymentMethod::CASH_ON_PICKUP);
 
         $lines = CounterWidgets::attention($staff)['lines'];
 
@@ -488,7 +488,7 @@ class DashboardDailyWidgetsTest extends TestCase
         $this->dish('Almost', 5, 1);
         $hidden = $this->dish('Hidden', 9, 0);
         $held = $this->dish('Pulled', 3, 2);
-        DB::table('session_dishes')->whereIn('session_dish_id', [$hidden->session_dish_id, $held->session_dish_id])->update(['is_available' => false]);
+        DB::table('ready_to_eat_meal_session_dishes')->whereIn('ready_to_eat_meal_session_dish_id', [$hidden->ready_to_eat_meal_session_dish_id, $held->ready_to_eat_meal_session_dish_id])->update(['is_available' => false]);
 
         $data = CounterWidgets::liveSession($this->userWith());
 

@@ -3,9 +3,9 @@
  *
  * Self contained, like the other page modules. The feed is this page's own AJAX
  * response (OrderController::all); copy comes from the Blade view through `data-*`
- * attributes. A row's View button opens the shared order popup
+ * attributes. A row or card opens the shared order popup
  * (resources/js/ui/order-popup.js), where an order is completed, cancelled, or its
- * payment verified / rejected - the same popup the order session page uses.
+ * payment verified / rejected - the same popup the Ready-To-Eat Meal Session page uses.
  *
  * Flow:
  *   #orders-table      -> DataTable in serverSide mode: each draw asks the feed for ONE page, and
@@ -14,13 +14,13 @@
  *   [data-view-mode]   -> swap the table for the card grid (and back); the cards are the current page
  *   #orders-*-filter   -> narrow the rows: order status, payment status, method,
  *                         session, and a date range (sent with every request)
- *   [data-order-view]  -> the order popup
+ *   a row or card      -> the order popup (the order number is the keyboard way in)
  */
 import DataTable from 'datatables.net-dt';
 import { initTableToolbar } from '../ui/table-toolbar';
 import { showToast } from '../ui/toast';
 import { escapeHtml, initOrderPopup, money, prettyDateTime } from '../ui/order-popup';
-import { proofLink } from '../ui/proof-link';
+import { onOrderOpen, openButton, paymentMethodHtml, placedHtml, stacked, sessionTag } from '../ui/order-cells';
 
 const start = () => {
     const tableElement = document.querySelector('#orders-table');
@@ -46,18 +46,14 @@ const start = () => {
             + '<span class="tabular-nums text-gray-500 dark:text-gray-400">' + Number(item.quantity) + '×</span> '
             + escapeHtml(item.dish_name) + '</span>').join('');
 
-    // Method, the customer's reference, the proof link and the payment badge.
-    const paymentHtml = (order) => '<span class="block text-sm text-gray-700 dark:text-gray-300">' + escapeHtml(order.method_name ?? '—') + '</span>'
-        + (order.reference_number ? '<span class="mt-0.5 block text-xs tabular-nums text-gray-500 dark:text-gray-400">' + escapeHtml(order.reference_number) + '</span>' : '')
-        + (order.proof_url
-            ? '<span class="mt-1 block">' + proofLink(order.proof_url, copy.proofLabel, copy.proofCaption) + '</span>'
-            : '')
-        + '<span class="mt-1 block">' + (order.payment_badge ?? '') + '</span>';
+    // The session the order was placed in, the hours under the date; a link to its page when allowed.
+    const sessionHtml = (order) => {
+        const [day, hours] = String(order.session_label ?? '—').split(' · ');
 
-    // The session the order was placed in, as a link to its page when allowed.
-    const sessionHtml = (order) => order.session_url
-        ? '<a href="' + escapeHtml(order.session_url) + '" class="text-sm text-indigo-600 underline-offset-2 hover:underline dark:text-indigo-400">' + escapeHtml(order.session_label ?? '—') + '</a>'
-        : '<span class="text-sm text-gray-700 dark:text-gray-300">' + escapeHtml(order.session_label ?? '—') + '</span>';
+        return order.session_url
+            ? '<a href="' + escapeHtml(order.session_url) + '" class="inline-block underline-offset-2 hover:underline">' + stacked(day, hours) + '</a>'
+            : stacked(day, hours);
+    };
 
     // The running number continues over the pages: row 11 is the first of page 2.
     const indexCell = (data, type, row, meta) => {
@@ -66,8 +62,11 @@ const start = () => {
         return type === 'display' ? '<span class="tabular-nums text-gray-400 dark:text-gray-500">' + number + '</span>' : number;
     };
 
-    const numberCell = (value, type) => (type === 'display'
-        ? '<span class="font-medium text-gray-900 dark:text-white">' + escapeHtml(value) + '</span>'
+    const numberCell = (value, type, row) => (type === 'display'
+        // From 2xl the Session column shows the day and hours, so only the badge stays here. The
+        // export has that column too, so it skips the whole indicator.
+        ? openButton(row, copy, 'whitespace-nowrap font-medium text-gray-900 dark:text-white')
+            + '<span data-export-skip>' + sessionTag(row, '2xl:hidden') + '</span>'
         : value ?? '');
 
     const sessionCell = (data, type, row) => (type === 'display' ? sessionHtml(row) : row.session_label ?? '');
@@ -78,21 +77,10 @@ const start = () => {
         ? '<span class="block text-right font-medium tabular-nums text-gray-900 dark:text-white">' + money(value) + '</span>'
         : Number(value ?? 0));
 
-    const paymentCell = (data, type, row) => (type === 'display'
-        ? paymentHtml(row)
-        : [row.method_name, row.reference_number].filter(Boolean).join(' '));
+    // The reference number is part of the cell, so the export carries it.
+    const methodCell = (data, type, row) => (type === 'display' ? paymentMethodHtml(row, copy) : row.method_name ?? '');
 
-    const placedCell = (value, type) => (type === 'display'
-        ? '<span class="whitespace-nowrap text-sm text-gray-600 dark:text-gray-300">' + escapeHtml(prettyDateTime(value)) + '</span>'
-        : value ?? '');
-
-    // The row's one action: the popup, which holds the order's own actions. The
-    // button carries the order id; the click below finds the row in the table.
-    const viewButton = (order) => '<button type="button" data-order-view="' + Number(order.order_id) + '"'
-        + ' class="mx-0.5 rounded-full border border-gray-200 px-3 py-1.5 font-medium text-slate-600 dark:border-gray-600 transition hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-300 dark:text-slate-400 dark:hover:bg-slate-700/40 dark:hover:text-slate-200">'
-        + escapeHtml(copy.viewLabel ?? 'View') + '</button>';
-
-    const actionCell = (data, type, row) => (type === 'display' ? viewButton(row) : '');
+    const placedCell = (value, type) => (type === 'display' ? placedHtml(value) : value ?? '');
 
     /* ---- table ----------------------------------------------------------- */
 
@@ -111,7 +99,7 @@ const start = () => {
         pageLength: 10,
         lengthMenu: [10, 25, 50, 100],
         // Newest order first (column 0, the running number, is not orderable).
-        order: [[8, 'desc']],
+        order: [[9, 'desc']],
         layout: {
             topStart: null,
             // The toolbar above the table (resources/js/ui/table-toolbar.js) searches instead.
@@ -145,14 +133,16 @@ const start = () => {
             { data: null, orderable: false, searchable: false, className: 'hidden w-12 sm:table-cell', render: indexCell },
             { data: 'order_number', render: numberCell },
             { data: 'customer_name' },
-            { data: null, className: 'hidden lg:table-cell', render: sessionCell },
+            { data: null, className: 'hidden 2xl:table-cell', render: sessionCell },
             { data: null, orderable: false, className: 'hidden md:table-cell', render: itemsCell },
             { data: 'total_amount', render: totalCell },
-            { data: null, orderable: false, className: 'hidden sm:table-cell', render: paymentCell },
+            { data: null, className: 'hidden sm:table-cell', render: methodCell },
+            { data: 'payment_badge', className: 'hidden sm:table-cell' },
             { data: 'status_badge' },
             { data: 'order_date', className: 'hidden lg:table-cell', render: placedCell },
-            { data: null, orderable: false, searchable: false, className: 'whitespace-nowrap text-right', render: actionCell },
         ],
+        // The whole row opens its order (ui/order-cells.js).
+        createdRow: (row) => row.classList.add('row-clickable'),
     });
 
     // Search, sort and the filter dropdown above the table.
@@ -268,26 +258,24 @@ const start = () => {
     const label = (text) => '<dt class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">' + escapeHtml(text ?? '') + '</dt>';
 
     const cardTemplate = (order) => `
-        <article class="flex flex-col justify-between overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
+        <article data-order-card="${Number(order.order_id)}" class="flex cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition hover:border-gray-300 hover:shadow-card-lift dark:border-gray-700 dark:bg-gray-800 dark:hover:border-gray-500">
             <div class="flex items-start justify-between gap-2 border-b border-gray-100 p-4 dark:border-gray-700/60">
                 <div class="min-w-0">
-                    <p class="truncate text-sm font-semibold text-gray-900 dark:text-white">${escapeHtml(order.order_number)}</p>
+                    <p class="truncate text-sm font-semibold text-gray-900 dark:text-white">${openButton(order, copy, 'max-w-full truncate')}</p>
                     <p class="text-xs text-gray-500 dark:text-gray-400">${escapeHtml(prettyDateTime(order.order_date))}</p>
                 </div>
                 ${order.status_badge ?? ''}
             </div>
             <dl class="flex flex-1 flex-col gap-3 p-4 text-sm">
                 <div>${label(copy.customerLabel)}<dd class="text-gray-900 dark:text-white">${escapeHtml(order.customer_name ?? '—')}</dd></div>
-                <div>${label(copy.sessionLabel)}<dd>${sessionHtml(order)}</dd></div>
+                <div>${label(copy.sessionLabel)}<dd>${sessionHtml(order)}${sessionTag(order, 'hidden')}</dd></div>
                 <div>${label(copy.itemsLabel)}<dd class="text-gray-700 dark:text-gray-300">${itemLines(order)}</dd></div>
-                <div>${label(copy.paymentLabel)}<dd>${paymentHtml(order)}</dd></div>
+                <div>${label(copy.methodLabel)}<dd>${paymentMethodHtml(order, copy)}</dd></div>
+                <div>${label(copy.paymentStatusLabel)}<dd class="mt-1">${order.payment_badge ?? ''}</dd></div>
             </dl>
             <div class="flex items-center justify-between border-t border-gray-100 px-4 py-3 dark:border-gray-700/60">
                 <span class="text-xs text-gray-500 dark:text-gray-400">${Number(order.items_count ?? 0)} ${escapeHtml(copy.itemsLabel ?? '')}</span>
                 <span class="text-base font-semibold tabular-nums text-indigo-600 dark:text-indigo-400">${money(order.total_amount)}</span>
-            </div>
-            <div class="flex flex-wrap justify-end gap-2 border-t border-gray-100 px-4 py-2 dark:border-gray-700/60">
-                ${viewButton(order)}
             </div>
         </article>`;
 
@@ -356,12 +344,11 @@ const start = () => {
     // not show, so no page reload is needed here.
     const popup = initOrderPopup({ onChange: () => table.ajax.reload(null, false) });
 
-    // Rows and cards are drawn by script, so the button is handled by delegation.
-    document.addEventListener('click', (event) => {
-        const button = event.target.closest('[data-order-view]');
+    onOrderOpen(tableElement, table, (orderId) => {
+        const order = table.rows().data().toArray().find((row) => Number(row.order_id) === Number(orderId));
 
-        if (button) {
-            popup.open(table.rows().data().toArray().find((row) => Number(row.order_id) === Number(button.dataset.orderView)));
+        if (order) {
+            popup.open(order);
         }
     });
 };

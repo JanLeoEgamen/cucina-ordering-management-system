@@ -3,21 +3,21 @@
 namespace Database\Factories;
 
 use App\Models\Dish;
-use App\Models\OrderSession;
-use App\Models\SessionDish;
+use App\Models\ReadyToEatMealSession;
+use App\Models\ReadyToEatMealSessionDish;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\SessionDish>
+ * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\ReadyToEatMealSessionDish>
  */
-class SessionDishFactory extends Factory
+class ReadyToEatMealSessionDishFactory extends Factory
 {
     /**
      * The name of the factory's corresponding model.
      *
      * @var string
      */
-    protected $model = SessionDish::class;
+    protected $model = ReadyToEatMealSessionDish::class;
 
     /**
      * Define the model's default state.
@@ -27,7 +27,7 @@ class SessionDishFactory extends Factory
     public function definition(): array
     {
         return [
-            'session_id' => OrderSession::factory(),
+            'ready_to_eat_meal_session_id' => ReadyToEatMealSession::factory(),
             'dish_id' => Dish::factory(),
             'available_stock' => fake()->numberBetween(5, 50),
             'reserved_stock' => 0,
