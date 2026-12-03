@@ -251,6 +251,14 @@ A person's own in-app notifications; see [architecture.md](architecture.md) for 
 | `` `GET /notifications/{id}/open` `` | — (own) | Marks the notification read (only the first time) and **redirects** to its `url`; a notification without a link, or whose url is not a local path (anything not starting with a single `/`), goes back to the list. **404** for an id that is not the caller's. |
 | `` `POST /notifications/read-all` `` | — (own) | Marks all of the caller's unread notifications read with one UPDATE. Redirects to the list; `{status,message}` for an AJAX request. |
 
+## Announcements — permission `send announcements`
+
+| Endpoint | Permission | Notes |
+|---|---|---|
+| `` `GET /announcements` `` | `send announcements` | Page: the form and the history (newest first, 10 a page, `?page=N`) with each one's recipients, sender and status; waiting ones have a cancel button. |
+| `` `POST /announcements` `` | `send announcements` | Form post, throttled 6 a minute. `title` (required, at most 160), `message` (required, at most 500; CRLF is stored as one line break), `audience` (`all` / `roles` / `companies`), `role_ids[]` or `company_ids[]` (required for that audience, existing ids), `send_date` (`Y-m-d`) and `send_time` (`H:i`): both or neither, app timezone, together in the future; neither = now. Saves the announcement and queues **one** job (delayed until that time). Recipients are worked out when it is sent; never the sender. Redirects back with a success message or the validation errors. |
+| `` `DELETE /announcements/{id}` `` | `send announcements` | Cancel a waiting announcement (soft delete; the queued job then does nothing). Already sent: redirect with an error. **404** if missing or already cancelled. |
+
 ## Roles
 
 | Endpoint | Permission | Notes |

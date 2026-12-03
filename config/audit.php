@@ -57,6 +57,7 @@ return [
      *   hide         columns never copied into a log row
      */
     'subjects' => [
+        'announcements' => ['table' => 'announcements', 'key' => 'announcement_id', 'label' => ['title'], 'hide' => []],
         'users' => ['table' => 'users', 'key' => 'id', 'label' => ['first_name', 'last_name'], 'hide' => ['password', 'remember_token', 'google_id']],
         'roles' => ['table' => 'roles', 'key' => 'id', 'label' => ['name'], 'hide' => []],
         'invitations' => ['table' => 'invitations', 'key' => 'invitation_id', 'label' => ['email'], 'hide' => ['token_hash']],
@@ -136,6 +137,8 @@ return [
         'my-orders.cancel' => 'Cancelled their own order',
         'notifications.read-all' => 'Marked every notification as read',
         'settings.update' => 'Changed the system configuration',
+        'announcements.store' => 'Sent or scheduled an announcement',
+        'announcements.destroy' => 'Cancelled a scheduled announcement',
         'profile.update' => 'Updated their profile',
         'profile.destroy' => 'Deleted their own account',
         'profile.complete.store' => 'Completed their profile',

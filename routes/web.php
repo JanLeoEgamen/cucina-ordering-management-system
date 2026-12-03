@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AnalyticsController;
+use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PreOrderController;
@@ -198,6 +199,12 @@ Route::middleware(['auth', 'profile.complete'])->group(function () {
     Route::post('/notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
     Route::get('/notifications/{id}/open', [NotificationController::class, 'open'])
         ->whereNumber('id')->name('notifications.open');
+
+    // Announcements: a message to every account. Permission: send announcements.
+    Route::get('/announcements', [AnnouncementController::class, 'index'])->name('announcements.index');
+    Route::post('/announcements', [AnnouncementController::class, 'store'])->middleware('throttle:6,1')->name('announcements.store');
+    Route::delete('/announcements/{id}', [AnnouncementController::class, 'destroy'])
+        ->whereNumber('id')->name('announcements.destroy');
 
     // System configuration (the default Ready-To-Eat Meal Session window, ...): view settings / edit settings.
     Route::get('/settings', [SettingController::class, 'index'])->name('settings.index');
