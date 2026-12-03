@@ -106,11 +106,11 @@ const start = () => {
     const cartFab = document.querySelector('#cart-fab');
     const cartBarCount = document.querySelector('#cart-bar-count');
 
-    // The dishes on this page, by session_dish_id. The cards and the dish modal
+    // The dishes on this page, by ready_to_eat_meal_session_dish_id. The cards and the dish modal
     // both read from here, so opening a dish never costs a request and a card
     // does not have to carry the whole record in its attributes.
     const dishesById = new Map(
-        JSON.parse(root.dataset.dishes ?? '[]').map((dish) => [Number(dish.session_dish_id), dish]),
+        JSON.parse(root.dataset.dishes ?? '[]').map((dish) => [Number(dish.ready_to_eat_meal_session_dish_id), dish]),
     );
 
     if (!cartLines || !nextButton || !confirmSummary || !placedSummary) {
@@ -121,7 +121,7 @@ const start = () => {
 
     /* ---- state ----------------------------------------------------------- */
 
-    // session_dish_id -> { id, name, price, stock, quantity }
+    // ready_to_eat_meal_session_dish_id -> { id, name, price, stock, quantity }
     const lines = new Map();
 
     let step = 'review';
@@ -152,7 +152,7 @@ const start = () => {
 
     /* ---- ala carte (a plate without rice, for less) ----------------------- */
 
-    // { enabled, rice_price, dishes: [session_dish_id that can go without rice] }. The server judges and
+    // { enabled, rice_price, dishes: [ready_to_eat_meal_session_dish_id that can go without rice] }. The server judges and
     // prices it; this only shows the customer what to expect, and follows what the server sends back.
     let alaCarte = JSON.parse(root.dataset.alaCarte ?? '{}');
 
@@ -886,7 +886,7 @@ const start = () => {
         if (dishModalAdd) {
             dishModalAdd.disabled = soldOut;
             dishModalAdd.textContent = soldOut ? (root.dataset.stockNone ?? '') : addLabel;
-            dishModalAdd.dataset.sessionDishId = String(dish.session_dish_id);
+            dishModalAdd.dataset.sessionDishId = String(dish.ready_to_eat_meal_session_dish_id);
         }
 
         emit('open-modal', 'dish-modal');
@@ -987,7 +987,7 @@ const start = () => {
             return false;
         }
 
-        if (filters.inCart && ! lines.has(Number(dish.session_dish_id))) {
+        if (filters.inCart && ! lines.has(Number(dish.ready_to_eat_meal_session_dish_id))) {
             return false;
         }
 
@@ -1715,7 +1715,7 @@ const start = () => {
     /* ---- moving between the steps ---------------------------------------- */
 
     // The stock the server returns (after an order, on a refused order, and on
-    // every live refresh), keyed by session_dish_id. A dish missing from the map
+    // every live refresh), keyed by ready_to_eat_meal_session_dish_id. A dish missing from the map
     // was turned off or left the session: it reads as sold out.
     // Returns what had to change in the customer's cart, so the caller can tell them.
     const applyStock = (stock) => {
@@ -1794,7 +1794,7 @@ const start = () => {
     };
 
     // The prices the server sent (live refresh, or a refused order), keyed by
-    // session_dish_id. A changed price moves the card's pill, the dish data the
+    // ready_to_eat_meal_session_dish_id. A changed price moves the card's pill, the dish data the
     // modal / sort / price filter read, and the cart line. Returns one message per
     // dish that is IN THE CART, so the customer is told before they pay; a dish
     // they are only browsing just shows its new price.
@@ -1890,7 +1890,7 @@ const start = () => {
         polling = true;
 
         try {
-            const response = await fetch(stockUrl + '?session_id=' + encodeURIComponent(sessionId), {
+            const response = await fetch(stockUrl + '?ready_to_eat_meal_session_id=' + encodeURIComponent(sessionId), {
                 headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
                 cache: 'no-store',
             });
@@ -2016,7 +2016,7 @@ const start = () => {
             const data = new FormData();
 
             data.append('_token', csrfToken());
-            data.append('session_id', sessionId);
+            data.append('ready_to_eat_meal_session_id', sessionId);
             data.append('payment_method_id', String(method.method_id));
             data.append('idempotency_key', orderKeyFor(method.method_id));
 

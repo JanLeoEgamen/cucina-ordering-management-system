@@ -4,9 +4,9 @@ namespace Tests\Feature;
 
 use App\Jobs\DeliverNotification;
 use App\Models\Dish;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\PaymentMethod;
-use App\Models\SessionDish;
+use App\Models\ReadyToEatMealSessionDish;
 use App\Models\Setting;
 use App\Models\User;
 use App\Support\OrderNotifier;
@@ -39,21 +39,31 @@ class NotificationQueueTest extends TestCase
 
     private function placeCashOrder(User $customer): int
     {
-        $session = OrderSession::factory()->create();
-        $line = SessionDish::factory()->create([
-            'session_id' => $session->session_id,
+        $session = ReadyToEatMealSession::factory()->create();
+        $line = ReadyToEatMealSessionDish::factory()->create([
+            'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
             'dish_id' => Dish::factory()->create(['dish_name' => 'Adobo', 'price' => 50])->dish_id,
             'available_stock' => 10,
         ]);
         $cash = PaymentMethod::factory()->create(['method_name' => PaymentMethod::CASH_ON_PICKUP]);
 
         $this->actingAs($customer)->postJson(route('orders.store'), [
-            'session_id' => $session->session_id,
+            'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
             'payment_method_id' => $cash->method_id,
-            'items' => [$line->session_dish_id => 1],
+            'items' => [$line->ready_to_eat_meal_session_dish_id => 1],
         ])->assertOk();
 
         return (int) DB::table('orders')->orderByDesc('order_id')->value('order_id');
+    }
+
+    public function test_a_job_queued_before_the_rename_is_still_delivered(): void
+    {
+        $this->userWith('view menu');
+        $session = ReadyToEatMealSession::factory()->create();
+
+        (new DeliverNotification('session-opened', ['session_id' => $session->ready_to_eat_meal_session_id]))->handle();
+
+        $this->assertSame(1, DB::table('user_notifications')->count());
     }
 
     /* ---- the request only pushes a job ---------------------------------- */
@@ -127,22 +137,22 @@ class NotificationQueueTest extends TestCase
         Queue::fake();
         $this->watcher();
         $customer = $this->customer();
-        $session = OrderSession::factory()->create();
-        $line = SessionDish::factory()->create([
-            'session_id' => $session->session_id,
+        $session = ReadyToEatMealSession::factory()->create();
+        $line = ReadyToEatMealSessionDish::factory()->create([
+            'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
             'dish_id' => Dish::factory()->create(['dish_name' => 'Adobo', 'price' => 50])->dish_id,
             'available_stock' => 1,
         ]);
         $cash = PaymentMethod::factory()->create(['method_name' => PaymentMethod::CASH_ON_PICKUP]);
 
         $this->actingAs($customer)->postJson(route('orders.store'), [
-            'session_id' => $session->session_id,
+            'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
             'payment_method_id' => $cash->method_id,
-            'items' => [$line->session_dish_id => 1],
+            'items' => [$line->ready_to_eat_meal_session_dish_id => 1],
         ])->assertOk();
 
         Queue::assertPushed(DeliverNotification::class, 2); // placed + sold out
-        Queue::assertPushed(DeliverNotification::class, fn (DeliverNotification $job) => $job->kind === 'sold-out' && $job->data['session_dish_ids'] === [$line->session_dish_id]);
+        Queue::assertPushed(DeliverNotification::class, fn (DeliverNotification $job) => $job->kind === 'sold-out' && $job->data['session_dish_ids'] === [$line->ready_to_eat_meal_session_dish_id]);
     }
 
     /* ---- retries -------------------------------------------------------- */
@@ -150,9 +160,9 @@ class NotificationQueueTest extends TestCase
     public function test_a_failed_sold_out_run_can_be_retried(): void
     {
         $this->watcher();
-        $session = OrderSession::factory()->create();
-        $line = SessionDish::factory()->create([
-            'session_id' => $session->session_id,
+        $session = ReadyToEatMealSession::factory()->create();
+        $line = ReadyToEatMealSessionDish::factory()->create([
+            'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
             'dish_id' => Dish::factory()->create(['dish_name' => 'Adobo'])->dish_id,
             'available_stock' => 0,
         ]);
@@ -160,12 +170,12 @@ class NotificationQueueTest extends TestCase
         Schema::drop('user_notifications');
 
         try {
-            OrderNotifier::deliverSoldOut([$line->session_dish_id], $session->session_id, null);
+            OrderNotifier::deliverSoldOut([$line->ready_to_eat_meal_session_dish_id], $session->ready_to_eat_meal_session_id, null);
             $this->fail('the insert should have failed');
         } catch (\Throwable) {
             // expected: the queue would now retry the job
         }
 
-        $this->assertFalse(Cache::has('sold-out-notified:' . $line->session_dish_id), 'the retry must be able to announce it');
+        $this->assertFalse(Cache::has('sold-out-notified:' . $line->ready_to_eat_meal_session_dish_id), 'the retry must be able to announce it');
     }
 }

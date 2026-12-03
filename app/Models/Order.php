@@ -15,7 +15,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-// Orders placed inside an order session. Same shape as DishType: query builder
+// Orders placed inside a Ready-To-Eat Meal Session. Same shape as DishType: query builder
 // reads and writes below, with the soft delete filter written in every method.
 class Order extends Model
 {
@@ -31,7 +31,7 @@ class Order extends Model
 
     // Insertable and updatable columns.
     protected const COLUMNS = [
-        'session_id',
+        'ready_to_eat_meal_session_id',
         'user_id',
         'order_number',
         'order_date',
@@ -69,7 +69,7 @@ class Order extends Model
     // the clock (has the session ended?) is worked out by the caller, never in here.
     public static function openForDashboard(): Collection
     {
-        return Memo::get('order.open_for_dashboard', fn () => TableCache::remember(['orders', 'users', 'order_sessions', 'payments', 'payment_methods', 'order_items'], 'dashboard.open_orders', function () {
+        return Memo::get('order.open_for_dashboard', fn () => TableCache::remember(['orders', 'users', 'ready_to_eat_meal_sessions', 'payments', 'payment_methods', 'order_items'], 'dashboard.open_orders', function () {
             $plates = DB::table('order_items')
                 ->selectRaw('coalesce(sum(quantity), 0)')
                 ->whereColumn('order_items.order_id', self::TABLE . '.order_id')
@@ -81,7 +81,7 @@ class Order extends Model
                 ->orderBy(self::TABLE . '.order_id')
                 ->select([
                     self::TABLE . '.order_id',
-                    self::TABLE . '.session_id',
+                    self::TABLE . '.ready_to_eat_meal_session_id',
                     self::TABLE . '.order_number',
                     self::TABLE . '.order_date as placed_at',
                     self::TABLE . '.total_amount',
@@ -90,11 +90,11 @@ class Order extends Model
                     DB::raw(User::fullNameSql('users') . ' as customer_name'),
                     'payments.payment_status as payment_state',
                     'payment_methods.method_name',
-                    'order_sessions.order_date as session_date',
-                    'order_sessions.start_time as session_start',
-                    'order_sessions.end_time as session_end',
-                    'order_sessions.ended_at as session_ended_at',
-                    'order_sessions.is_active as session_is_active',
+                    'ready_to_eat_meal_sessions.order_date as session_date',
+                    'ready_to_eat_meal_sessions.start_time as session_start',
+                    'ready_to_eat_meal_sessions.end_time as session_end',
+                    'ready_to_eat_meal_sessions.ended_at as session_ended_at',
+                    'ready_to_eat_meal_sessions.is_active as session_is_active',
                 ])
                 ->selectSub($plates, 'plates')
                 ->get();
@@ -120,7 +120,7 @@ class Order extends Model
     // as dish ids. ONE query for the active orders, pickup, favourites, usual order and spending.
     public static function dashboardHistoryOfUser(int $userId, string $since): Collection
     {
-        $tables = ['orders', 'order_items', 'session_dishes', 'dishes', 'payments', 'payment_methods'];
+        $tables = ['orders', 'order_items', 'ready_to_eat_meal_session_dishes', 'dishes', 'payments', 'payment_methods'];
 
         return TableCache::remember($tables, 'dashboard.history.' . $userId . '.' . $since, fn () => self::loadHistoryOfUser($userId, $since));
     }
@@ -131,8 +131,8 @@ class Order extends Model
         return DB::table(self::TABLE)
             ->leftJoin('order_items', fn ($join) => $join->on('order_items.order_id', '=', self::TABLE . '.order_id')
                 ->whereNull('order_items.deleted_at'))
-            ->leftJoin('session_dishes', 'session_dishes.session_dish_id', '=', 'order_items.session_dish_id')
-            ->leftJoin('dishes', 'dishes.dish_id', '=', 'session_dishes.dish_id')
+            ->leftJoin('ready_to_eat_meal_session_dishes', 'ready_to_eat_meal_session_dishes.ready_to_eat_meal_session_dish_id', '=', 'order_items.ready_to_eat_meal_session_dish_id')
+            ->leftJoin('dishes', 'dishes.dish_id', '=', 'ready_to_eat_meal_session_dishes.dish_id')
             ->leftJoin('payments', 'payments.order_id', '=', self::TABLE . '.order_id')
             ->leftJoin('payment_methods', 'payment_methods.method_id', '=', 'payments.payment_method_id')
             ->where(self::TABLE . '.user_id', $userId)
@@ -251,20 +251,20 @@ class Order extends Model
             ->get();
     }
 
-    // Per order session held between two days: orders (cancelled left out) and completed sales.
+    // Per Ready-To-Eat Meal Session held between two days: orders (cancelled left out) and completed sales.
     public static function totalsBySession(string $fromDate, string $toDate): Collection
     {
         return DB::table(self::TABLE)
-            ->join('order_sessions', 'order_sessions.session_id', '=', self::TABLE . '.session_id')
+            ->join('ready_to_eat_meal_sessions', 'ready_to_eat_meal_sessions.ready_to_eat_meal_session_id', '=', self::TABLE . '.ready_to_eat_meal_session_id')
             ->whereNull(self::TABLE . '.deleted_at')
-            ->whereNull('order_sessions.deleted_at')
-            ->whereDate('order_sessions.order_date', '>=', $fromDate)
-            ->whereDate('order_sessions.order_date', '<=', $toDate)
+            ->whereNull('ready_to_eat_meal_sessions.deleted_at')
+            ->whereDate('ready_to_eat_meal_sessions.order_date', '>=', $fromDate)
+            ->whereDate('ready_to_eat_meal_sessions.order_date', '<=', $toDate)
             ->where(self::TABLE . '.order_status', '!=', 'cancelled')
-            ->selectRaw("orders.session_id, COUNT(*) as order_count, SUM(CASE WHEN orders.order_status = 'completed' THEN orders.total_amount ELSE 0 END) as sales")
-            ->groupBy(self::TABLE . '.session_id')
+            ->selectRaw("orders.ready_to_eat_meal_session_id, COUNT(*) as order_count, SUM(CASE WHEN orders.order_status = 'completed' THEN orders.total_amount ELSE 0 END) as sales")
+            ->groupBy(self::TABLE . '.ready_to_eat_meal_session_id')
             ->get()
-            ->keyBy('session_id');
+            ->keyBy('ready_to_eat_meal_session_id');
     }
 
     // Orders (cancelled left out) per day and hour of the day they were placed.
@@ -420,14 +420,14 @@ class Order extends Model
     // they were placed in, the payment and the lines.
     protected static function list(?int $sessionId = null): array
     {
-        return TableCache::remember(['orders', 'users', 'order_sessions', 'payments', 'payment_methods', 'order_items', 'session_dishes', 'dishes'], 'order.list.' . ($sessionId ?? 'all'), fn () => self::loadList($sessionId));
+        return TableCache::remember(['orders', 'users', 'ready_to_eat_meal_sessions', 'payments', 'payment_methods', 'order_items', 'ready_to_eat_meal_session_dishes', 'dishes'], 'order.list.' . ($sessionId ?? 'all'), fn () => self::loadList($sessionId));
     }
 
     // The queries behind list().
     protected static function loadList(?int $sessionId): array
     {
         $orders = self::listQuery()
-            ->when($sessionId !== null, fn ($query) => $query->where(self::TABLE . '.session_id', $sessionId))
+            ->when($sessionId !== null, fn ($query) => $query->where(self::TABLE . '.ready_to_eat_meal_session_id', $sessionId))
             ->orderByDesc(self::TABLE . '.order_id')
             ->get(self::listColumns());
 
@@ -439,7 +439,7 @@ class Order extends Model
     {
         return DB::table(self::TABLE)
             ->join('users', 'users.id', '=', self::TABLE . '.user_id')
-            ->leftJoin('order_sessions', 'order_sessions.session_id', '=', self::TABLE . '.session_id')
+            ->leftJoin('ready_to_eat_meal_sessions', 'ready_to_eat_meal_sessions.ready_to_eat_meal_session_id', '=', self::TABLE . '.ready_to_eat_meal_session_id')
             ->leftJoin('payments', 'payments.order_id', '=', self::TABLE . '.order_id')
             ->leftJoin('payment_methods', 'payment_methods.method_id', '=', 'payments.payment_method_id')
             ->leftJoin('users as verifiers', 'verifiers.id', '=', 'payments.verified_by')
@@ -451,10 +451,10 @@ class Order extends Model
     {
         return [
             self::TABLE . '.order_id',
-            self::TABLE . '.session_id',
-            'order_sessions.order_date as session_date',
-            'order_sessions.start_time as session_start',
-            'order_sessions.end_time as session_end',
+            self::TABLE . '.ready_to_eat_meal_session_id',
+            'ready_to_eat_meal_sessions.order_date as session_date',
+            'ready_to_eat_meal_sessions.start_time as session_start',
+            'ready_to_eat_meal_sessions.end_time as session_end',
             self::TABLE . '.order_number',
             self::TABLE . '.order_date',
             self::TABLE . '.total_amount',
@@ -493,10 +493,12 @@ class Order extends Model
         $sorts = [
             1 => [self::TABLE . '.order_number'],
             2 => [User::fullNameSql('users')],
-            3 => ['order_sessions.order_date', 'order_sessions.start_time'],
+            3 => ['ready_to_eat_meal_sessions.order_date', 'ready_to_eat_meal_sessions.start_time'],
             5 => [self::TABLE . '.total_amount'],
-            7 => [self::TABLE . '.order_status'],
-            8 => [self::TABLE . '.order_date'],
+            6 => ['payment_methods.method_name'],
+            7 => [self::TABLE . '.payment_status'],
+            8 => [self::TABLE . '.order_status'],
+            9 => [self::TABLE . '.order_date'],
         ];
 
         $query = $narrowed();
@@ -521,14 +523,14 @@ class Order extends Model
             ->when($filters['status'] !== '', fn ($q) => $q->where(self::TABLE . '.order_status', $filters['status']))
             ->when($filters['payment'] !== '', fn ($q) => $q->where(self::TABLE . '.payment_status', $filters['payment']))
             ->when($filters['method'] > 0, fn ($q) => $q->where('payments.payment_method_id', $filters['method']))
-            ->when($filters['session'] > 0, fn ($q) => $q->where(self::TABLE . '.session_id', $filters['session']))
+            ->when($filters['session'] > 0, fn ($q) => $q->where(self::TABLE . '.ready_to_eat_meal_session_id', $filters['session']))
             ->when($filters['from'] !== '', fn ($q) => $q->whereDate(self::TABLE . '.order_date', '>=', $filters['from']))
             ->when($filters['to'] !== '', fn ($q) => $q->whereDate(self::TABLE . '.order_date', '<=', $filters['to']));
 
         ServerTable::search($query, $words, [
             self::TABLE . '.order_number',
             User::fullNameSql('users'),
-            'order_sessions.order_date',
+            'ready_to_eat_meal_sessions.order_date',
             'payment_methods.method_name',
             'payments.reference_number',
             self::TABLE . '.order_status',
@@ -537,8 +539,8 @@ class Order extends Model
             // A dish in the order's lines.
             fn ($any, $like) => $any->orWhereExists(fn ($lines) => $lines->selectRaw('1')
                 ->from('order_items')
-                ->join('session_dishes', 'session_dishes.session_dish_id', '=', 'order_items.session_dish_id')
-                ->join('dishes', 'dishes.dish_id', '=', 'session_dishes.dish_id')
+                ->join('ready_to_eat_meal_session_dishes', 'ready_to_eat_meal_session_dishes.ready_to_eat_meal_session_dish_id', '=', 'order_items.ready_to_eat_meal_session_dish_id')
+                ->join('dishes', 'dishes.dish_id', '=', 'ready_to_eat_meal_session_dishes.dish_id')
                 ->whereColumn('order_items.order_id', self::TABLE . '.order_id')
                 ->whereNull('order_items.deleted_at')
                 ->whereRaw("LOWER(dishes.dish_name) LIKE ? ESCAPE '!'", [$like])),
@@ -552,13 +554,13 @@ class Order extends Model
     // sessions. Cached with its tables (no clock, no user in it).
     public static function staffFilterOptions(): array
     {
-        return TableCache::remember(['payment_methods', 'order_sessions'], 'staff.filter_options', fn () => [
+        return TableCache::remember(['payment_methods', 'ready_to_eat_meal_sessions'], 'staff.filter_options', fn () => [
             'methods' => DB::table('payment_methods')->whereNull('deleted_at')->orderBy('method_name')->get(['method_id', 'method_name'])
                 ->map(fn (object $method) => ['id' => (int) $method->method_id, 'name' => $method->method_name])->all(),
-            'sessions' => DB::table('order_sessions')->whereNull('deleted_at')->orderByDesc('order_date')->orderByDesc('start_time')->limit(200)
-                ->get(['session_id', 'order_date', 'start_time', 'end_time'])
+            'sessions' => DB::table('ready_to_eat_meal_sessions')->whereNull('deleted_at')->orderByDesc('order_date')->orderByDesc('start_time')->limit(200)
+                ->get(['ready_to_eat_meal_session_id', 'order_date', 'start_time', 'end_time'])
                 ->map(fn (object $session) => [
-                    'id' => (int) $session->session_id,
+                    'id' => (int) $session->ready_to_eat_meal_session_id,
                     'date' => substr((string) $session->order_date, 0, 10),
                     'start' => substr((string) $session->start_time, 0, 5),
                     'end' => substr((string) $session->end_time, 0, 5),
@@ -587,7 +589,7 @@ class Order extends Model
     protected static function userListQuery(int $userId): Builder
     {
         return DB::table(self::TABLE)
-            ->join('order_sessions', 'order_sessions.session_id', '=', self::TABLE . '.session_id')
+            ->join('ready_to_eat_meal_sessions', 'ready_to_eat_meal_sessions.ready_to_eat_meal_session_id', '=', self::TABLE . '.ready_to_eat_meal_session_id')
             ->leftJoin('payments', 'payments.order_id', '=', self::TABLE . '.order_id')
             ->leftJoin('payment_methods', 'payment_methods.method_id', '=', 'payments.payment_method_id')
             ->where(self::TABLE . '.user_id', $userId)
@@ -602,9 +604,9 @@ class Order extends Model
                 self::TABLE . '.payment_status',
                 self::TABLE . '.ready_at',
                 ...self::DISCOUNT_COLUMNS,
-                'order_sessions.order_date as session_date',
-                'order_sessions.start_time',
-                'order_sessions.end_time',
+                'ready_to_eat_meal_sessions.order_date as session_date',
+                'ready_to_eat_meal_sessions.start_time',
+                'ready_to_eat_meal_sessions.end_time',
                 'payments.reference_number',
                 'payments.proof_of_payment',
                 'payments.rejection_reason',
@@ -659,7 +661,7 @@ class Order extends Model
         }
 
         return TableCache::remember(
-            ['orders', 'order_sessions', 'payments', 'payment_methods', 'order_items', 'session_dishes', 'dishes',
+            ['orders', 'ready_to_eat_meal_sessions', 'payments', 'payment_methods', 'order_items', 'ready_to_eat_meal_session_dishes', 'dishes',
                 'pre_orders', 'pre_order_sessions', 'pre_order_items', 'pre_order_session_dishes'],
             'order.user.' . $userId . '.' . implode('+', $types) . '.' . $status . '.' . $payment . '.' . $perPage . '.' . $page,
             fn () => self::loadPageOfUser($userId, $filters, $perPage, $types)
@@ -736,8 +738,8 @@ class Order extends Model
         string $reference = 'payments.reference_number',
         string $lines = 'order_items',
         string $orderKey = 'order_id',
-        string $sessionDishes = 'session_dishes',
-        string $dishKey = 'session_dish_id'
+        string $sessionDishes = 'ready_to_eat_meal_session_dishes',
+        string $dishKey = 'ready_to_eat_meal_session_dish_id'
     ): void {
         $text = trim((string) ($filters['q'] ?? ''));
 
@@ -861,7 +863,7 @@ class Order extends Model
             ->where(self::TABLE . '.order_id', $orderId)
             ->first([
                 self::TABLE . '.order_id',
-                self::TABLE . '.session_id',
+                self::TABLE . '.ready_to_eat_meal_session_id',
                 self::TABLE . '.user_id',
                 self::TABLE . '.order_number',
                 self::TABLE . '.total_amount',
@@ -887,7 +889,7 @@ class Order extends Model
             ->whereIn(self::TABLE . '.order_id', $orderIds)
             ->get([
                 self::TABLE . '.order_id',
-                self::TABLE . '.session_id',
+                self::TABLE . '.ready_to_eat_meal_session_id',
                 self::TABLE . '.user_id',
                 self::TABLE . '.order_number',
                 self::TABLE . '.total_amount',
@@ -1020,7 +1022,7 @@ class Order extends Model
     public static function existsForSession(int $sessionId): bool
     {
         return DB::table(self::TABLE)
-            ->where('session_id', $sessionId)
+            ->where('ready_to_eat_meal_session_id', $sessionId)
             ->whereNull('deleted_at')
             ->exists();
     }

@@ -4,10 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\Order;
 use App\Models\OrderItem;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\Payment;
 use App\Models\PaymentMethod;
-use App\Models\SessionDish;
+use App\Models\ReadyToEatMealSessionDish;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -23,20 +23,20 @@ class OrderCancelTest extends TestCase
     /**
      * A pending order of 3 plates whose stock is reserved (7 left, 3 reserved).
      *
-     * @return array{0: Order, 1: SessionDish}
+     * @return array{0: Order, 1: ReadyToEatMealSessionDish}
      */
     private function order(string $method = 'GCash', string $paymentStatus = 'pending', string $orderStatus = 'pending'): array
     {
-        $session = OrderSession::factory()->create();
-        $line = SessionDish::factory()->create(['session_id' => $session->session_id, 'available_stock' => 7, 'reserved_stock' => 3]);
+        $session = ReadyToEatMealSession::factory()->create();
+        $line = ReadyToEatMealSessionDish::factory()->create(['ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id, 'available_stock' => 7, 'reserved_stock' => 3]);
 
         $order = Order::factory()->create([
-            'session_id' => $session->session_id,
+            'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
             'order_status' => $orderStatus,
             'payment_status' => $paymentStatus,
         ]);
 
-        OrderItem::factory()->create(['order_id' => $order->order_id, 'session_dish_id' => $line->session_dish_id, 'quantity' => 3]);
+        OrderItem::factory()->create(['order_id' => $order->order_id, 'ready_to_eat_meal_session_dish_id' => $line->ready_to_eat_meal_session_dish_id, 'quantity' => 3]);
 
         Payment::factory()->create([
             'order_id' => $order->order_id,
@@ -65,7 +65,7 @@ class OrderCancelTest extends TestCase
             'rejection_reason' => 'The order was cancelled.',
         ]);
         // The 3 plates are back on the menu and no longer reserved.
-        $this->assertDatabaseHas('session_dishes', ['session_dish_id' => $line->session_dish_id, 'available_stock' => 10, 'reserved_stock' => 0]);
+        $this->assertDatabaseHas('ready_to_eat_meal_session_dishes', ['ready_to_eat_meal_session_dish_id' => $line->ready_to_eat_meal_session_dish_id, 'available_stock' => 10, 'reserved_stock' => 0]);
     }
 
     public function test_a_cash_order_can_be_cancelled_too(): void
@@ -75,7 +75,7 @@ class OrderCancelTest extends TestCase
         $this->actingAs($this->superAdmin())->postJson(route('orders.cancel', $order->order_id))->assertOk();
 
         $this->assertDatabaseHas('orders', ['order_id' => $order->order_id, 'order_status' => 'cancelled']);
-        $this->assertDatabaseHas('session_dishes', ['session_dish_id' => $line->session_dish_id, 'available_stock' => 10]);
+        $this->assertDatabaseHas('ready_to_eat_meal_session_dishes', ['ready_to_eat_meal_session_dish_id' => $line->ready_to_eat_meal_session_dish_id, 'available_stock' => 10]);
     }
 
     public function test_an_order_with_a_verified_payment_is_not_cancelled_until_the_verification_is_undone(): void
@@ -86,7 +86,7 @@ class OrderCancelTest extends TestCase
         $this->actingAs($admin)->postJson(route('orders.cancel', $order->order_id))->assertStatus(422)->assertJsonPath('status', 'failed');
 
         $this->assertDatabaseHas('orders', ['order_id' => $order->order_id, 'order_status' => 'pending']);
-        $this->assertDatabaseHas('session_dishes', ['session_dish_id' => $line->session_dish_id, 'available_stock' => 7, 'reserved_stock' => 3]);
+        $this->assertDatabaseHas('ready_to_eat_meal_session_dishes', ['ready_to_eat_meal_session_dish_id' => $line->ready_to_eat_meal_session_dish_id, 'available_stock' => 7, 'reserved_stock' => 3]);
 
         $this->actingAs($admin)->postJson(route('payments.undo', $order->order_id))->assertOk();
         $this->actingAs($admin)->postJson(route('orders.cancel', $order->order_id))->assertOk();
@@ -103,7 +103,7 @@ class OrderCancelTest extends TestCase
 
             $this->actingAs($admin)->postJson(route('orders.cancel', $order->order_id))->assertStatus(422);
             // Nothing was given back for an order that was not pending.
-            $this->assertDatabaseHas('session_dishes', ['session_dish_id' => $line->session_dish_id, 'available_stock' => 7, 'reserved_stock' => 3]);
+            $this->assertDatabaseHas('ready_to_eat_meal_session_dishes', ['ready_to_eat_meal_session_dish_id' => $line->ready_to_eat_meal_session_dish_id, 'available_stock' => 7, 'reserved_stock' => 3]);
         }
 
         $this->actingAs($admin)->postJson(route('orders.cancel', 9999))->assertNotFound();
@@ -114,7 +114,7 @@ class OrderCancelTest extends TestCase
         [$order] = $this->order();
 
         $this->postJson(route('orders.cancel', $order->order_id))->assertUnauthorized();
-        $this->actingAs($this->userWith('complete orders', 'view order-sessions'))
+        $this->actingAs($this->userWith('complete orders', 'view ready-to-eat-meal-sessions'))
             ->postJson(route('orders.cancel', $order->order_id))
             ->assertForbidden();
 
@@ -151,15 +151,15 @@ class OrderCancelTest extends TestCase
         $this->actingAs($admin)->postJson(route('orders.cancel', $order->order_id))->assertOk();
         $this->actingAs($admin)->postJson(route('orders.cancel', $order->order_id))->assertStatus(422);
 
-        $this->assertDatabaseHas('session_dishes', ['session_dish_id' => $line->session_dish_id, 'available_stock' => 10, 'reserved_stock' => 0]);
+        $this->assertDatabaseHas('ready_to_eat_meal_session_dishes', ['ready_to_eat_meal_session_dish_id' => $line->ready_to_eat_meal_session_dish_id, 'available_stock' => 10, 'reserved_stock' => 0]);
     }
 
     public function test_the_session_feed_offers_cancel_only_where_it_can_succeed(): void
     {
-        $session = OrderSession::factory()->create();
+        $session = ReadyToEatMealSession::factory()->create();
 
         $make = function (string $paymentStatus, string $orderStatus) use ($session): Order {
-            $order = Order::factory()->create(['session_id' => $session->session_id, 'order_status' => $orderStatus, 'payment_status' => $paymentStatus]);
+            $order = Order::factory()->create(['ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id, 'order_status' => $orderStatus, 'payment_status' => $paymentStatus]);
 
             Payment::factory()->create([
                 'order_id' => $order->order_id,
@@ -177,31 +177,31 @@ class OrderCancelTest extends TestCase
 
         $rows = fn ($user) => collect(
             $this->actingAs($user)
-                ->getJson(route('order-sessions.show', $session->session_id), $this->ajax())
+                ->getJson(route('ready-to-eat-meal-sessions.show', $session->ready_to_eat_meal_session_id), $this->ajax())
                 ->assertOk()
                 ->json('data')
         )->keyBy('order_id');
 
-        $admin = $rows($this->userWith('view order-sessions', 'cancel orders'));
+        $admin = $rows($this->userWith('view ready-to-eat-meal-sessions', 'cancel orders'));
 
         $this->assertSame(route('orders.cancel', $pending->order_id), $admin[$pending->order_id]['cancel_url']);
         $this->assertNull($admin[$verified->order_id]['cancel_url']);
         $this->assertNull($admin[$completed->order_id]['cancel_url']);
         $this->assertNull($admin[$cancelled->order_id]['cancel_url']);
 
-        $this->assertNull($rows($this->userWith('view order-sessions'))[$pending->order_id]['cancel_url']);
+        $this->assertNull($rows($this->userWith('view ready-to-eat-meal-sessions'))[$pending->order_id]['cancel_url']);
     }
 
     public function test_the_order_details_have_the_cancel_button_only_for_those_who_may_cancel(): void
     {
-        $session = OrderSession::factory()->create();
-        $url = route('order-sessions.show', $session->session_id);
+        $session = ReadyToEatMealSession::factory()->create();
+        $url = route('ready-to-eat-meal-sessions.show', $session->ready_to_eat_meal_session_id);
 
-        $this->actingAs($this->userWith('view order-sessions', 'cancel orders'))
+        $this->actingAs($this->userWith('view ready-to-eat-meal-sessions', 'cancel orders'))
             ->get($url)
             ->assertSee('id="order-details-cancel"', false);
 
-        $this->actingAs($this->userWith('view order-sessions'))
+        $this->actingAs($this->userWith('view ready-to-eat-meal-sessions'))
             ->get($url)
             ->assertDontSee('id="order-details-cancel"', false);
     }

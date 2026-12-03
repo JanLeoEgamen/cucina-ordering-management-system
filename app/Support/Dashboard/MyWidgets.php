@@ -5,9 +5,9 @@ namespace App\Support\Dashboard;
 use App\Models\Discount;
 use App\Models\Order;
 use App\Models\OrderItem;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\PaymentMethod;
-use App\Models\SessionDish;
+use App\Models\ReadyToEatMealSessionDish;
 use App\Models\Setting;
 use App\Models\User;
 use App\Support\Analytics\KitchenWidgets;
@@ -271,13 +271,13 @@ class MyWidgets
     public static function newDishes(User $user): ?array
     {
         $tried = self::history($user)->flatMap(fn (object $order) => $order->lines)->pluck('dish_id')->flip();
-        $live = $tried->isNotEmpty() && $user->can('view menu') ? OrderSession::live() : null;
+        $live = $tried->isNotEmpty() && $user->can('view menu') ? ReadyToEatMealSession::live() : null;
 
         if (! $live) {
             return null;
         }
 
-        $new = SessionDish::stockForDashboard((int) $live->session_id)
+        $new = ReadyToEatMealSessionDish::stockForDashboard((int) $live->ready_to_eat_meal_session_id)
             ->filter(fn (object $dish) => $dish->offered && $dish->available > 0 && ! $tried->has($dish->dish_id));
 
         if ($new->isEmpty()) {
@@ -371,13 +371,13 @@ class MyWidgets
 
     private static function loadLiveStock(User $user): ?array
     {
-        $live = $user->can('view menu') ? OrderSession::live() : null;
+        $live = $user->can('view menu') ? ReadyToEatMealSession::live() : null;
 
         if (! $live) {
             return null;
         }
 
-        return SessionDish::stockForDashboard((int) $live->session_id)
+        return ReadyToEatMealSessionDish::stockForDashboard((int) $live->ready_to_eat_meal_session_id)
             ->where('offered', true)
             ->pluck('available', 'dish_id')
             ->all();

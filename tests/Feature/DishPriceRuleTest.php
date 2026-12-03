@@ -4,11 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\Dish;
 use App\Models\DishType;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\PaymentMethod;
 use App\Models\PreOrderSession;
 use App\Models\PreOrderSessionDish;
-use App\Models\SessionDish;
+use App\Models\ReadyToEatMealSessionDish;
 use App\Support\DishImport;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -110,23 +110,23 @@ class DishPriceRuleTest extends TestCase
 
     public function test_a_dish_saved_free_before_the_rule_cannot_be_ordered(): void
     {
-        $session = OrderSession::factory()->create();
-        $line = SessionDish::factory()->create([
-            'session_id' => $session->session_id,
+        $session = ReadyToEatMealSession::factory()->create();
+        $line = ReadyToEatMealSessionDish::factory()->create([
+            'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
             'dish_id' => Dish::factory()->create(['dish_name' => 'Old Freebie', 'price' => 0])->dish_id,
             'available_stock' => 5,
         ]);
         $cash = PaymentMethod::factory()->create(['method_name' => PaymentMethod::CASH_ON_PICKUP]);
 
         $response = $this->actingAs($this->userWith('view menu', 'create orders'))->postJson(route('orders.store'), [
-            'session_id' => $session->session_id,
+            'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
             'payment_method_id' => $cash->method_id,
-            'items' => [$line->session_dish_id => 1],
+            'items' => [$line->ready_to_eat_meal_session_dish_id => 1],
         ])->assertStatus(422);
 
         $this->assertStringContainsString('Old Freebie has no price yet', $response->json('message'));
         $this->assertDatabaseCount('orders', 0);
-        $this->assertSame(5, (int) DB::table('session_dishes')->where('session_dish_id', $line->session_dish_id)->value('available_stock'));
+        $this->assertSame(5, (int) DB::table('ready_to_eat_meal_session_dishes')->where('ready_to_eat_meal_session_dish_id', $line->ready_to_eat_meal_session_dish_id)->value('available_stock'));
     }
 
     public function test_a_dish_saved_free_before_the_rule_cannot_be_pre_ordered(): void

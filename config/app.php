@@ -65,7 +65,7 @@ return [
     |
     | Here you may specify the default timezone for your application, which
     | will be used by the PHP date and date-time functions. It has to match the
-    | wall clock the sessions are set in: an order session is live between its
+    | wall clock the sessions are set in: a Ready-To-Eat Meal Session is live between its
     | own start and end time, and those are read against this clock.
     |
     */

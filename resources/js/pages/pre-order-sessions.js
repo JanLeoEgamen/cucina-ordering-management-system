@@ -1,19 +1,19 @@
 /**
  * Pre-order sessions list page (staff).
  *
- * One self contained script: table, drawer wiring, confirmations, requests. The
- * same flow as resources/js/pages/order-sessions.js without the card and calendar
+ * One self contained script: table, modal wiring, confirmations, requests. The
+ * same flow as resources/js/pages/ready-to-eat-meal-sessions.js without the card and calendar
  * views, and without stock boxes (a pre-order session has no stock). Everything the
  * page needs - copy, URLs - comes from the Blade view through `data-*`.
  *
  * Flow:
- *   #create-pre-order-session         -> reset the create form, open its drawer
+ *   #create-pre-order-session         -> reset the create form, open its modal
  *   View                         -> a plain link to the pre-order session page
  *   [data-row-action=edit]       -> GET the session, fill the edit form, open it
  *   [data-row-action=end]        -> confirmation, then POST .../end
  *   [data-row-action=delete]     -> delete form points at the record, open modal
  *   form submit                  -> confirmation modal (copy from the form's data-*)
- *   confirm                      -> send the form, toast, reload; failures keep the drawer open
+ *   confirm                      -> send the form, toast, reload; failures keep the modal open
  */
 import DataTable from 'datatables.net-dt';
 import { initTableToolbar } from '../ui/table-toolbar';
@@ -327,7 +327,7 @@ const start = () => {
         }
 
         showErrors(createErrors, []);
-        emit('open-drawer', createForm.dataset.drawer);
+        emit('open-modal', createForm.dataset.modal);
     });
 
     // One click = one action: a button ignores further clicks for this long, so
@@ -376,7 +376,7 @@ const start = () => {
                 editForm.action = button.dataset.updateUrl;
                 fillForm(editForm, await response.json());
                 showErrors(editErrors, []);
-                emit('open-drawer', editForm.dataset.drawer);
+                emit('open-modal', editForm.dataset.modal);
             } finally {
                 done();
             }
@@ -463,7 +463,7 @@ const start = () => {
 
             if (!ok) {
                 // A form keeps the user's input and shows the errors in its
-                // drawer; the end action has no form open to show them in.
+                // modal; the end action has no form open to show them in.
                 if (errors) {
                     showErrors(errors, messages(payload));
                 } else {
@@ -473,8 +473,8 @@ const start = () => {
                 return;
             }
 
-            emit('close-drawer', createForm.dataset.drawer);
-            emit('close-drawer', editForm.dataset.drawer);
+            emit('close-modal', createForm.dataset.modal);
+            emit('close-modal', editForm.dataset.modal);
             showToast(payload.message);
             reload();
         } finally {

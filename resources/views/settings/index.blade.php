@@ -29,7 +29,7 @@
              settings.js checks the fields itself on submit, opens the tab of the first wrong one, and the server validates anyway. --}}
         <form id="settings-form" method="POST" action="{{ route('settings.update') }}" enctype="multipart/form-data" novalidate
               data-confirm-title="{{ __('Confirm Save') }}"
-              data-confirm-message="{{ __('Are you sure you want to save the system configuration? The app name and logo change on every page, new order sessions will start from these times, the pre-order limits apply to every new pre-order, and the public privacy policy and terms of service pages change.') }}"
+              data-confirm-message="{{ __('Are you sure you want to save the system configuration? The app name and logo change on every page, new Ready-To-Eat Meal Sessions will start from these times, the pre-order limits apply to every new pre-order, and the public privacy policy and terms of service pages change.') }}"
               data-confirm-label="{{ __('Save Configuration') }}"
               data-label-edited="{{ __('Edited') }}"
               data-label-was="{{ __('Was') }}"
@@ -141,9 +141,9 @@
                     </x-settings.panel>
 
                     <x-settings.panel id="ordering" :title="__('Ordering')"
-                        :description="__('How order sessions, orders and pre-orders behave.')">
-                        <x-settings.section :title="__('Order sessions')"
-                            :description="__('The times a new order session starts with.')"
+                        :description="__('How Ready-To-Eat Meal Sessions, orders and pre-orders behave.')">
+                        <x-settings.section :title="__('Ready-To-Eat Meal Sessions')"
+                            :description="__('The times a new Ready-To-Eat Meal Session starts with.')"
                             :detail="__('Only a starting point: each session can still be given its own times.')">
                             <x-settings.field :label="__('Default Start Time')" for="session-start-time">
                                 <input type="time" name="session_start_time" id="session-start-time" required

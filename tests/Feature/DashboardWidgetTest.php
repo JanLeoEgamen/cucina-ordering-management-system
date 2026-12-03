@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Order;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\Payment;
 use App\Models\Role;
 use App\Support\Dashboard;
@@ -19,7 +19,7 @@ class DashboardWidgetTest extends TestCase
 
     private function pendingPayment(): void
     {
-        $order = Order::factory()->create(['session_id' => OrderSession::factory()->create()->session_id]);
+        $order = Order::factory()->create(['ready_to_eat_meal_session_id' => ReadyToEatMealSession::factory()->create()->ready_to_eat_meal_session_id]);
         Payment::factory()->create(['order_id' => $order->order_id, 'payment_status' => 'pending']);
     }
 

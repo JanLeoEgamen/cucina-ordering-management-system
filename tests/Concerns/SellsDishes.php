@@ -5,10 +5,10 @@ namespace Tests\Concerns;
 use App\Models\Dish;
 use App\Models\Order;
 use App\Models\OrderItem;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\Payment;
 use App\Models\PaymentMethod;
-use App\Models\SessionDish;
+use App\Models\ReadyToEatMealSessionDish;
 use App\Models\User;
 use App\Support\Analytics\Period;
 
@@ -25,18 +25,18 @@ trait SellsDishes
     private int $number = 0;
 
     // The 09:00-17:00 session of a day (made once per day).
-    private function window(string $day): OrderSession
+    private function window(string $day): ReadyToEatMealSession
     {
-        return $this->sessions[$day] ??= OrderSession::factory()->create(['order_date' => $day, 'start_time' => '09:00:00', 'end_time' => '17:00:00']);
+        return $this->sessions[$day] ??= ReadyToEatMealSession::factory()->create(['order_date' => $day, 'start_time' => '09:00:00', 'end_time' => '17:00:00']);
     }
 
-    private function dish(string $name, string $day = '2026-11-25', int $available = 10, int $reserved = 0, array $attributes = []): SessionDish
+    private function dish(string $name, string $day = '2026-11-25', int $available = 10, int $reserved = 0, array $attributes = []): ReadyToEatMealSessionDish
     {
         $dishId = Dish::query()->where('dish_name', $name)->value('dish_id')
             ?? Dish::factory()->create($attributes + ['dish_name' => $name, 'is_active' => true])->dish_id;
 
-        return $this->lines[$day][$name] ??= SessionDish::factory()->create([
-            'session_id' => $this->window($day)->session_id,
+        return $this->lines[$day][$name] ??= ReadyToEatMealSessionDish::factory()->create([
+            'ready_to_eat_meal_session_id' => $this->window($day)->ready_to_eat_meal_session_id,
             'dish_id' => $dishId,
             'available_stock' => $available,
             'reserved_stock' => $reserved,
@@ -57,7 +57,7 @@ trait SellsDishes
         $paid = $payment['payment_status'] ?? ($status === 'completed' ? 'verified' : ($status === 'cancelled' ? 'rejected' : 'pending'));
 
         $placed = Order::factory()->create($order + [
-            'session_id' => $this->window($day)->session_id,
+            'ready_to_eat_meal_session_id' => $this->window($day)->ready_to_eat_meal_session_id,
             'user_id' => User::factory(),
             'order_number' => 'ORD-T-' . str_pad((string) ++$this->number, 4, '0', STR_PAD_LEFT),
             'order_date' => $at,
@@ -69,7 +69,7 @@ trait SellsDishes
         foreach ($lines as $line) {
             OrderItem::factory()->create([
                 'order_id' => $placed->order_id,
-                'session_dish_id' => $this->dish($line[0], $day)->session_dish_id,
+                'ready_to_eat_meal_session_dish_id' => $this->dish($line[0], $day)->ready_to_eat_meal_session_dish_id,
                 'quantity' => $line[1],
                 'no_rice' => $line[2] ?? false,
                 'sub_total' => $line[3] ?? $line[1] * 50,

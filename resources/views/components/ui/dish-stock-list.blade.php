@@ -4,7 +4,7 @@
     The checkboxes ARE the form field: they post as `dish_ids[]`, and each row's
     number input posts as `stocks[<dish_id>]`, so the selection and the stocks
     travel with the form like any other field. The DOM stays the source of
-    truth: the component only re-reads it, and resources/js/pages/order-sessions.js
+    truth: the component only re-reads it, and resources/js/pages/ready-to-eat-meal-sessions.js
     ticks the boxes of the record it is editing before dispatching ONE change
     event on this root.
 
@@ -21,7 +21,7 @@
     Filters (all in the browser, none of them touch what is ticked): the name search,
     a dish type and Offered / Not offered. Select all / Clear only act on the rows
     the filters leave visible. They go back to empty when the drawer fills or clears
-    the list (resources/js/pages/order-sessions.js dispatches `dish-list-reset`).
+    the list (resources/js/pages/ready-to-eat-meal-sessions.js dispatches `dish-list-reset`).
 --}}
 @props([
     'prefix',
@@ -190,7 +190,7 @@
                            name="stocks[{{ $dish->dish_id }}]"
                            min="0" step="1" value="0"
                            class="{{ $stockInput }}">
-                    {{-- What the box showed when the edit drawer was opened (order-sessions.js fills it; empty on create).
+                    {{-- What the box showed when the edit drawer was opened (ready-to-eat-meal-sessions.js fills it; empty on create).
                          The server applies only the CHANGE from it, so orders placed while the drawer is open are not undone. --}}
                     <input type="hidden" name="loaded_stocks[{{ $dish->dish_id }}]" value="">
                 @endif

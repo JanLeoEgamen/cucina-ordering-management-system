@@ -16,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 use Throwable;
 
 // System configuration: the values the rest of the app starts from: the app's name and logo, its colour theme,
-// the default start and end time of a new order session (the create drawer is pre-filled with
+// the default start and end time of a new Ready-To-Eat Meal Session (the create drawer is pre-filled with
 // them), the pre-order limits, the public support page, the privacy policy and terms of service and who is notified. The page is laid out in sections so more
 // settings can be added beside them.
 class SettingController extends Controller implements HasMiddleware

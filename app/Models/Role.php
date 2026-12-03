@@ -20,8 +20,8 @@ class Role extends SpatieRole
         'view dish-types', 'create dish-types', 'edit dish-types', 'delete dish-types',
         'view payment-methods', 'create payment-methods', 'edit payment-methods', 'delete payment-methods',
         'view payments', 'verify payments', 'reject payments', 'undo payments', 'delete payments',
-        'view order-sessions', 'create order-sessions', 'edit order-sessions',
-        'delete order-sessions', 'end order-sessions',
+        'view ready-to-eat-meal-sessions', 'create ready-to-eat-meal-sessions', 'edit ready-to-eat-meal-sessions',
+        'delete ready-to-eat-meal-sessions', 'end ready-to-eat-meal-sessions',
         'view menu', 'create orders', 'view my orders', 'view orders', 'complete orders', 'cancel orders',
         'view pre-order-sessions', 'create pre-order-sessions', 'edit pre-order-sessions',
         'delete pre-order-sessions', 'end pre-order-sessions',
@@ -67,7 +67,7 @@ class Role extends SpatieRole
     // nothing is checked against it.
     public const PERMISSION_SECTIONS = [
         'Dish masterlist' => ['dishes', 'dish-types'],
-        'Order sessions and orders' => ['order-sessions', 'menu', 'orders', 'my orders'],
+        'Ready-To-Eat Meal Sessions and orders' => ['ready-to-eat-meal-sessions', 'menu', 'orders', 'my orders'],
         'Payments and discounts' => ['payments', 'payment-methods', 'discounts'],
         'Pre-orders' => [
             'pre-order-sessions', 'pre-order-menu', 'pre-orders', 'my pre-orders', 'pre-order-payments',
@@ -279,7 +279,7 @@ class Role extends SpatieRole
             ->where(self::PIVOT_ROLE . '.role_id', $roleId)
             ->orderBy(self::TABLE_PERMISSION . '.name')
             ->pluck(self::TABLE_PERMISSION . '.name')
-            ->map(fn (string $name) => Str::headline($name))
+            ->map(fn (string $name) => self::headline($name))
             ->all();
     }
 
@@ -292,6 +292,12 @@ class Role extends SpatieRole
             ->where(self::PIVOT_USER . '.model_type', User::class)
             ->whereNull('users.deleted_at')
             ->count();
+    }
+
+    // Str::headline drops the hyphens of "Ready-To-Eat".
+    public static function headline(string $value): string
+    {
+        return str_replace('Ready To Eat', 'Ready-To-Eat', Str::headline($value));
     }
 
     // The permission picker's layout: sections (the areas of the app) holding one
@@ -340,8 +346,8 @@ class Role extends SpatieRole
 
             $tree[$section][$resource][] = [
                 'id' => $permission['id'],
-                'action' => $action === '' ? Str::headline($resource) : Str::headline($action),
-                'name' => Str::headline($permission['name']),
+                'action' => $action === '' ? self::headline($resource) : Str::headline($action),
+                'name' => self::headline($permission['name']),
             ];
         }
 
@@ -362,7 +368,7 @@ class Role extends SpatieRole
 
             foreach ($names as $resource) {
                 $resources[] = [
-                    'label' => Str::headline($resource),
+                    'label' => self::headline($resource),
                     'permissions' => $tree[$section][$resource],
                 ];
             }

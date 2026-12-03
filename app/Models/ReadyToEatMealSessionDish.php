@@ -15,23 +15,23 @@ use Illuminate\Support\Facades\Storage;
 // The dishes a session offers, and the stock left of each one. Same shape as
 // DishType: query builder reads and writes below, with the soft delete filter
 // written in every method.
-class SessionDish extends Model
+class ReadyToEatMealSessionDish extends Model
 {
     use HasFactory, SoftDeletes;
 
     // Table names, used by the query builder methods and by Eloquent.
-    protected const TABLE = 'session_dishes';
+    protected const TABLE = 'ready_to_eat_meal_session_dishes';
 
     protected const TABLE_DISH = 'dishes';
 
     protected $table = self::TABLE;
 
     // Primary key of the table.
-    protected $primaryKey = 'session_dish_id';
+    protected $primaryKey = 'ready_to_eat_meal_session_dish_id';
 
     // Insertable and updatable columns.
     protected const COLUMNS = [
-        'session_id',
+        'ready_to_eat_meal_session_id',
         'dish_id',
         'available_stock',
         'reserved_stock',
@@ -63,7 +63,7 @@ class SessionDish extends Model
 
         return DB::table(self::TABLE)
             ->join(self::TABLE_DISH, self::TABLE_DISH . '.dish_id', '=', self::TABLE . '.dish_id')
-            ->where(self::TABLE . '.session_id', $sessionId)
+            ->where(self::TABLE . '.ready_to_eat_meal_session_id', $sessionId)
             ->whereNull(self::TABLE . '.deleted_at')
             ->where(self::TABLE . '.is_available', true)
             ->where(self::TABLE . '.is_active', true)
@@ -71,7 +71,7 @@ class SessionDish extends Model
             ->where(self::TABLE_DISH . '.is_active', true)
             ->orderBy(self::TABLE_DISH . '.dish_name')
             ->get([
-                self::TABLE . '.session_dish_id',
+                self::TABLE . '.ready_to_eat_meal_session_dish_id',
                 self::TABLE . '.available_stock',
                 self::TABLE_DISH . '.dish_id',
                 self::TABLE_DISH . '.dish_name',
@@ -89,7 +89,7 @@ class SessionDish extends Model
                 }
 
                 $dish->includes_rice = (bool) $dish->includes_rice;
-                $dish->session_dish_id = (int) $dish->session_dish_id;
+                $dish->ready_to_eat_meal_session_dish_id = (int) $dish->ready_to_eat_meal_session_dish_id;
                 $dish->dish_id = (int) $dish->dish_id;
                 $dish->available_stock = (int) $dish->available_stock;
                 $dish->dish_types = ($types[$dish->dish_id] ?? collect())
@@ -108,24 +108,24 @@ class SessionDish extends Model
     public static function findById(int $sessionDishId): ?object
     {
         return DB::table(self::TABLE)
-            ->where('session_dish_id', $sessionDishId)
+            ->where('ready_to_eat_meal_session_dish_id', $sessionDishId)
             ->whereNull('deleted_at')
             ->first();
     }
 
-    // Stock left for every dish the session offers, keyed by session_dish_id.
+    // Stock left for every dish the session offers, keyed by ready_to_eat_meal_session_dish_id.
     // The menu reads it after an order and on every live refresh
     // (GET /menu/stock). A dish that was turned off or left the session is not
     // in the map, and the menu treats a missing dish as sold out.
     public static function stockOfSession(int $sessionId): array
     {
         return DB::table(self::TABLE)
-            ->where('session_id', $sessionId)
+            ->where('ready_to_eat_meal_session_id', $sessionId)
             ->whereNull('deleted_at')
             ->where('is_available', true)
             ->where('is_active', true)
-            ->get(['session_dish_id', 'available_stock'])
-            ->mapWithKeys(fn (object $dish) => [(int) $dish->session_dish_id => (int) $dish->available_stock])
+            ->get(['ready_to_eat_meal_session_dish_id', 'available_stock'])
+            ->mapWithKeys(fn (object $dish) => [(int) $dish->ready_to_eat_meal_session_dish_id => (int) $dish->available_stock])
             ->all();
     }
 
@@ -136,7 +136,7 @@ class SessionDish extends Model
     {
         return Memo::get('session_dish.stock.' . $sessionId, fn () => TableCache::remember([self::TABLE, self::TABLE_DISH], 'dashboard.stock.' . $sessionId, fn () => DB::table(self::TABLE)
             ->join(self::TABLE_DISH, self::TABLE_DISH . '.dish_id', '=', self::TABLE . '.dish_id')
-            ->where(self::TABLE . '.session_id', $sessionId)
+            ->where(self::TABLE . '.ready_to_eat_meal_session_id', $sessionId)
             ->whereNull(self::TABLE . '.deleted_at')
             ->orderBy(self::TABLE_DISH . '.dish_name')
             ->get([
@@ -158,21 +158,21 @@ class SessionDish extends Model
             ])));
     }
 
-    // For the analytics: every dish of every order session held between two days, with its stock
+    // For the analytics: every dish of every Ready-To-Eat Meal Session held between two days, with its stock
     // and the session's window. `offered` = still on that session's menu (a dish taken off is kept
     // here, because its ordered plates are real). Whether a session has ended depends on the clock,
     // so that is the caller's to work out.
     public static function ofSessionsBetween(string $fromDate, string $toDate): Collection
     {
         return DB::table(self::TABLE)
-            ->join('order_sessions', 'order_sessions.session_id', '=', self::TABLE . '.session_id')
+            ->join('ready_to_eat_meal_sessions', 'ready_to_eat_meal_sessions.ready_to_eat_meal_session_id', '=', self::TABLE . '.ready_to_eat_meal_session_id')
             ->join(self::TABLE_DISH, self::TABLE_DISH . '.dish_id', '=', self::TABLE . '.dish_id')
-            ->whereNull('order_sessions.deleted_at')
-            ->whereDate('order_sessions.order_date', '>=', $fromDate)
-            ->whereDate('order_sessions.order_date', '<=', $toDate)
+            ->whereNull('ready_to_eat_meal_sessions.deleted_at')
+            ->whereDate('ready_to_eat_meal_sessions.order_date', '>=', $fromDate)
+            ->whereDate('ready_to_eat_meal_sessions.order_date', '<=', $toDate)
             ->get([
-                self::TABLE . '.session_dish_id',
-                self::TABLE . '.session_id',
+                self::TABLE . '.ready_to_eat_meal_session_dish_id',
+                self::TABLE . '.ready_to_eat_meal_session_id',
                 self::TABLE . '.dish_id',
                 self::TABLE . '.available_stock',
                 self::TABLE . '.reserved_stock',
@@ -183,33 +183,33 @@ class SessionDish extends Model
                 self::TABLE_DISH . '.created_at as dish_created_at',
                 self::TABLE_DISH . '.is_active as dish_is_active',
                 self::TABLE_DISH . '.deleted_at as dish_deleted_at',
-                'order_sessions.order_date',
-                'order_sessions.start_time',
-                'order_sessions.end_time',
-                'order_sessions.ended_at',
-                'order_sessions.is_active as session_is_active',
+                'ready_to_eat_meal_sessions.order_date',
+                'ready_to_eat_meal_sessions.start_time',
+                'ready_to_eat_meal_sessions.end_time',
+                'ready_to_eat_meal_sessions.ended_at',
+                'ready_to_eat_meal_sessions.is_active as session_is_active',
             ]);
     }
 
     // When each dish of those sessions was last ordered (cancelled orders left out), keyed by
-    // session_dish_id: for a dish with no stock left, about when it sold out.
+    // ready_to_eat_meal_session_dish_id: for a dish with no stock left, about when it sold out.
     public static function lastOrderedBetween(string $fromDate, string $toDate): Collection
     {
         return DB::table('order_items')
             ->join('orders', 'orders.order_id', '=', 'order_items.order_id')
-            ->join('order_sessions', 'order_sessions.session_id', '=', 'orders.session_id')
+            ->join('ready_to_eat_meal_sessions', 'ready_to_eat_meal_sessions.ready_to_eat_meal_session_id', '=', 'orders.ready_to_eat_meal_session_id')
             ->whereNull('order_items.deleted_at')
             ->whereNull('orders.deleted_at')
-            ->whereNull('order_sessions.deleted_at')
+            ->whereNull('ready_to_eat_meal_sessions.deleted_at')
             ->where('orders.order_status', '!=', 'cancelled')
-            ->whereDate('order_sessions.order_date', '>=', $fromDate)
-            ->whereDate('order_sessions.order_date', '<=', $toDate)
-            ->selectRaw('order_items.session_dish_id, MAX(orders.order_date) as last_at')
-            ->groupBy('order_items.session_dish_id')
-            ->pluck('last_at', 'session_dish_id');
+            ->whereDate('ready_to_eat_meal_sessions.order_date', '>=', $fromDate)
+            ->whereDate('ready_to_eat_meal_sessions.order_date', '<=', $toDate)
+            ->selectRaw('order_items.ready_to_eat_meal_session_dish_id, MAX(orders.order_date) as last_at')
+            ->groupBy('order_items.ready_to_eat_meal_session_dish_id')
+            ->pluck('last_at', 'ready_to_eat_meal_session_dish_id');
     }
 
-    // The current price of every dish the session offers, keyed by session_dish_id
+    // The current price of every dish the session offers, keyed by ready_to_eat_meal_session_dish_id
     // (the same dishes as offeredForSession). The menu reads it on every live
     // refresh, so a price an admin changed shows up while customers browse, and
     // the order is checked against the prices the customer saw.
@@ -217,14 +217,14 @@ class SessionDish extends Model
     {
         return DB::table(self::TABLE)
             ->join(self::TABLE_DISH, self::TABLE_DISH . '.dish_id', '=', self::TABLE . '.dish_id')
-            ->where(self::TABLE . '.session_id', $sessionId)
+            ->where(self::TABLE . '.ready_to_eat_meal_session_id', $sessionId)
             ->whereNull(self::TABLE . '.deleted_at')
             ->where(self::TABLE . '.is_available', true)
             ->where(self::TABLE . '.is_active', true)
             ->whereNull(self::TABLE_DISH . '.deleted_at')
             ->where(self::TABLE_DISH . '.is_active', true)
-            ->get([self::TABLE . '.session_dish_id', self::TABLE_DISH . '.price'])
-            ->mapWithKeys(fn (object $dish) => [(int) $dish->session_dish_id => round((float) $dish->price, 2)])
+            ->get([self::TABLE . '.ready_to_eat_meal_session_dish_id', self::TABLE_DISH . '.price'])
+            ->mapWithKeys(fn (object $dish) => [(int) $dish->ready_to_eat_meal_session_dish_id => round((float) $dish->price, 2)])
             ->all();
     }
 
@@ -238,7 +238,7 @@ class SessionDish extends Model
     public static function reserve(int $sessionDishId, int $quantity): bool
     {
         return DB::table(self::TABLE)
-            ->where('session_dish_id', $sessionDishId)
+            ->where('ready_to_eat_meal_session_dish_id', $sessionDishId)
             ->whereNull('deleted_at')
             ->where('is_available', true)
             ->where('is_active', true)
@@ -258,7 +258,7 @@ class SessionDish extends Model
         $taken = (int) $quantity;
 
         DB::table(self::TABLE)
-            ->where('session_dish_id', $sessionDishId)
+            ->where('ready_to_eat_meal_session_dish_id', $sessionDishId)
             ->update([
                 'available_stock' => DB::raw('available_stock + ' . $taken),
                 'reserved_stock' => DB::raw('CASE WHEN reserved_stock - ' . $taken . ' < 0 THEN 0 ELSE reserved_stock - ' . $taken . ' END'),

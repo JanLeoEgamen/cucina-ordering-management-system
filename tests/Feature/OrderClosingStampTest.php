@@ -4,10 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\Order;
 use App\Models\OrderItem;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\Payment;
 use App\Models\PaymentMethod;
-use App\Models\SessionDish;
+use App\Models\ReadyToEatMealSessionDish;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -24,21 +24,21 @@ class OrderClosingStampTest extends TestCase
     /**
      * A pending order of 3 plates (7 left, 3 reserved) with a pending payment.
      *
-     * @return array{0: Order, 1: SessionDish}
+     * @return array{0: Order, 1: ReadyToEatMealSessionDish}
      */
     private function order(?User $customer = null, string $paymentStatus = 'pending', string $method = 'GCash'): array
     {
-        $session = OrderSession::factory()->create();
-        $line = SessionDish::factory()->create(['session_id' => $session->session_id, 'available_stock' => 7, 'reserved_stock' => 3]);
+        $session = ReadyToEatMealSession::factory()->create();
+        $line = ReadyToEatMealSessionDish::factory()->create(['ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id, 'available_stock' => 7, 'reserved_stock' => 3]);
 
         $order = Order::factory()->create([
             'user_id' => ($customer ?? User::factory()->create())->id,
-            'session_id' => $session->session_id,
+            'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
             'order_status' => 'pending',
             'payment_status' => $paymentStatus,
         ]);
 
-        OrderItem::factory()->create(['order_id' => $order->order_id, 'session_dish_id' => $line->session_dish_id, 'quantity' => 3]);
+        OrderItem::factory()->create(['order_id' => $order->order_id, 'ready_to_eat_meal_session_dish_id' => $line->ready_to_eat_meal_session_dish_id, 'quantity' => 3]);
 
         Payment::factory()->create([
             'order_id' => $order->order_id,
@@ -126,7 +126,7 @@ class OrderClosingStampTest extends TestCase
             ->assertJsonValidationErrors('reason');
 
         $this->assertStillOpen($order);
-        $this->assertSame(7, (int) DB::table('session_dishes')->where('session_dish_id', $line->session_dish_id)->value('available_stock'));
+        $this->assertSame(7, (int) DB::table('ready_to_eat_meal_session_dishes')->where('ready_to_eat_meal_session_dish_id', $line->ready_to_eat_meal_session_dish_id)->value('available_stock'));
     }
 
     public function test_a_customers_cancel_names_the_customer_and_takes_no_reason(): void

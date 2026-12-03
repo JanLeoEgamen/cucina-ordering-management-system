@@ -1,5 +1,5 @@
 /**
- * The "Add Session" modal of the Order Sessions page, in three steps:
+ * The "Add Session" modal of the Ready-To-Eat Meal Sessions page, in three steps:
  *
  *   1 When     the date and the window. An end before the start, or a window that overlaps another
  *              open session, is said here, not after saving.
@@ -11,7 +11,7 @@
  * The server judges everything again; these checks only say it earlier. A refused save goes back to
  * the step that holds the wrong field. All copy comes from the form's data-* (see the view).
  *
- * Imported by pages/order-sessions.js, which owns the requests and the dish list helpers. Everything
+ * Imported by pages/ready-to-eat-meal-sessions.js, which owns the requests and the dish list helpers. Everything
  * is wired on elements inside the page, so it leaves with the page.
  */
 const LAST_STEP = 3;
