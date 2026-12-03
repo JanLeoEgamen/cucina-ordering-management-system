@@ -455,6 +455,189 @@ const start = () => {
         }
     });
 
+    // Invite by email. The button and drawer are only there with `create users`.
+    const inviteForm = document.querySelector('#invite-users-form');
+    const inviteErrors = document.querySelector('#invite-users-errors');
+    const inviteSubmit = document.querySelector('#invite-users-submit');
+
+    const pending = document.querySelector('#pending-invites');
+    const pendingList = document.querySelector('#pending-invites-list');
+    const pendingStatus = document.querySelector('#pending-invites-status');
+    const pendingRow = document.querySelector('#pending-invite-row');
+
+    // The invites nobody has used yet, listed under the form.
+    const loadPending = async () => {
+        pendingStatus.textContent = pendingStatus.dataset.loading;
+
+        try {
+            const response = await fetch(pending.dataset.url, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
+            });
+
+            if (!response.ok) {
+                throw new Error('HTTP ' + response.status);
+            }
+
+            const { invitations } = await response.json();
+
+            pendingList.replaceChildren(...invitations.map((invite) => {
+                const row = pendingRow.content.firstElementChild.cloneNode(true);
+
+                row.querySelector('[data-field="email"]').textContent = invite.email;
+                row.querySelector('[data-field="details"]').textContent = invite.details;
+
+                row.querySelectorAll('[data-invite-action]').forEach((button) => {
+                    const url = button.dataset.inviteAction === 'resend' ? invite.resend_url : invite.cancel_url;
+
+                    if (url) {
+                        button.dataset.url = url;
+                    } else {
+                        button.remove();
+                    }
+                });
+
+                return row;
+            }));
+            pendingStatus.textContent = invitations.length ? '' : pendingStatus.dataset.empty;
+        } catch (error) {
+            console.warn('The pending invites could not be loaded.', error);
+            pendingList.replaceChildren();
+            pendingStatus.textContent = pending.dataset.loadError;
+        }
+    };
+
+    pendingList?.addEventListener('click', async (event) => {
+        const button = event.target.closest('[data-invite-action]');
+
+        if (!button || button.disabled) {
+            return;
+        }
+
+        const cancel = button.dataset.inviteAction === 'cancel';
+
+        // Cancelling takes a second click on the same button.
+        if (cancel && !button.dataset.armed) {
+            button.dataset.armed = '1';
+            button.textContent = button.dataset.confirmLabel;
+
+            return;
+        }
+
+        const body = new FormData();
+
+        body.append('_token', inviteForm.elements._token.value);
+        body.append('_method', cancel ? 'DELETE' : 'POST');
+
+        const done = busy(button);
+
+        try {
+            const response = await fetch(button.dataset.url, {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
+                body,
+            });
+            const payload = await response.json().catch(() => ({}));
+
+            // Reload either way (a refusal usually means the list is out of date), and say so only
+            // afterwards: a reload would wipe a "Confirm cancel" clicked in between.
+            await loadPending();
+            showToast(payload.message, response.ok ? 'success' : 'error');
+        } catch (error) {
+            console.warn('The request could not be sent.', error);
+        } finally {
+            done();
+        }
+    });
+
+    /* One row (email + role) per person, cloned from the template. */
+    const inviteRows = document.querySelector('#invite-rows');
+    const inviteRow = document.querySelector('#invite-row');
+
+    // The last row cannot be removed.
+    const lockLastRow = () => inviteRows.querySelectorAll('[data-remove-row]').forEach((button) => {
+        button.disabled = inviteRows.children.length === 1;
+    });
+
+    const addInviteRow = () => {
+        const row = inviteRow.content.firstElementChild.cloneNode(true);
+
+        inviteRows.append(row);
+        lockLastRow();
+
+        return row.querySelector('[data-field="email"]');
+    };
+
+    document.querySelector('#add-invite-row')?.addEventListener('click', () => addInviteRow().focus());
+
+    inviteRows?.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-remove-row]');
+
+        if (!button || button.disabled) {
+            return;
+        }
+
+        button.closest('#invite-rows > *').remove();
+        lockLastRow();
+    });
+
+    // Enter in an email box starts the next person instead of sending.
+    inviteRows?.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && event.target.matches('[data-field="email"]')) {
+            event.preventDefault();
+            addInviteRow().focus();
+        }
+    });
+
+    document.querySelector('#invite-users')?.addEventListener('click', () => {
+        inviteRows.replaceChildren();
+        const first = addInviteRow();
+        showErrors(inviteErrors, []);
+        emit('open-modal', 'invite-users-modal');
+        // After Alpine has made the panel visible.
+        requestAnimationFrame(() => first.focus());
+        loadPending();
+    });
+
+    inviteForm?.addEventListener('submit', async (event) => {
+        event.preventDefault();
+
+        if (inviteSubmit.disabled) {
+            return;
+        }
+
+        showErrors(inviteErrors, []);
+
+        const done = busy(inviteSubmit);
+
+        try {
+            const response = await fetch(inviteForm.action, {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json', 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    _token: inviteForm.elements._token.value,
+                    invites: [...inviteRows.children].map((row) => ({
+                        email: row.querySelector('[data-field="email"]').value,
+                        role_id: row.querySelector('[data-field="role_id"]').value,
+                    })),
+                }),
+            });
+            const payload = await response.json().catch(() => ({}));
+
+            if (!response.ok) {
+                showErrors(inviteErrors, messages(payload));
+
+                return;
+            }
+
+            emit('close-modal', 'invite-users-modal');
+            showToast(payload.message);
+        } catch (error) {
+            console.warn('The invites could not be sent.', error);
+        } finally {
+            done();
+        }
+    });
+
     // Delete (a soft delete on the server, then the row leaves the table).
     let deleting = false;
 

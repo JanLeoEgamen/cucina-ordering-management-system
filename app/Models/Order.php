@@ -632,10 +632,17 @@ class Order extends Model
         return self::withItems(self::userListQuery($userId)->get())->all();
     }
 
-    // The same list, one page at a time, for the customer's own page: only the orders
-    // of the page get their lines read. $filters narrow it (see applyUserFilters()).
-    public static function pageOfUser(int $userId, array $filters = [], int $perPage = self::USER_PAGE_SIZE): LengthAwarePaginator
+    // The customer's own page (My Orders): orders and pre-orders in ONE list, newest first, one
+    // page at a time. $types = the kinds the viewer may see; $filters narrow it (see
+    // applyUserFilters(), plus 'type'). Every row carries `is_pre`.
+    public static function pageOfUser(int $userId, array $filters = [], int $perPage = self::USER_PAGE_SIZE, array $types = ['order']): LengthAwarePaginator
     {
+        $type = (string) ($filters['type'] ?? '');
+
+        if (in_array($type, $types, true)) {
+            $types = [$type];
+        }
+
         $status = (string) ($filters['status'] ?? '');
         $payment = (string) ($filters['payment'] ?? '');
         $page = \Illuminate\Pagination\Paginator::resolveCurrentPage();
@@ -648,25 +655,69 @@ class Order extends Model
             && $page <= 10;
 
         if (! $cacheable) {
-            return self::loadPageOfUser($userId, $filters, $perPage);
+            return self::loadPageOfUser($userId, $filters, $perPage, $types);
         }
 
         return TableCache::remember(
-            ['orders', 'order_sessions', 'payments', 'payment_methods', 'order_items', 'session_dishes', 'dishes'],
-            'order.user.' . $userId . '.' . $status . '.' . $payment . '.' . $perPage . '.' . $page,
-            fn () => self::loadPageOfUser($userId, $filters, $perPage)
+            ['orders', 'order_sessions', 'payments', 'payment_methods', 'order_items', 'session_dishes', 'dishes',
+                'pre_orders', 'pre_order_sessions', 'pre_order_items', 'pre_order_session_dishes'],
+            'order.user.' . $userId . '.' . implode('+', $types) . '.' . $status . '.' . $payment . '.' . $perPage . '.' . $page,
+            fn () => self::loadPageOfUser($userId, $filters, $perPage, $types)
         );
     }
 
-    // The queries behind pageOfUser().
-    protected static function loadPageOfUser(int $userId, array $filters, int $perPage): LengthAwarePaginator
+    // The queries behind pageOfUser(): page over (id, date) of both tables, then read only
+    // the orders that landed on the page.
+    protected static function loadPageOfUser(int $userId, array $filters, int $perPage, array $types): LengthAwarePaginator
     {
-        $query = self::userListQuery($userId);
-        self::applyUserFilters($query, $filters);
+        $page = DB::query()->fromSub(self::userKeys($userId, $filters, $types), 'mine')
+            ->orderByDesc('placed_at')
+            ->orderBy('is_pre')
+            ->orderByDesc('id')
+            ->paginate($perPage);
 
-        $page = $query->paginate($perPage);
+        $ids = $page->getCollection()->groupBy(fn (object $key) => (int) $key->is_pre)
+            ->map(fn (Collection $keys) => $keys->pluck('id')->all());
 
-        return $page->setCollection(self::withItems($page->getCollection()));
+        $orders = isset($ids[0])
+            ? self::withItems(self::userListQuery($userId)->whereIn(self::TABLE . '.order_id', $ids[0])->get())->keyBy('order_id')
+            : collect();
+        $preOrders = isset($ids[1]) ? PreOrder::rowsOfUser($userId, $ids[1]) : collect();
+
+        return $page->setCollection($page->getCollection()->map(function (object $key) use ($orders, $preOrders) {
+            $order = (int) $key->is_pre ? $preOrders[$key->id] : $orders[$key->id];
+            $order->is_pre = (bool) $key->is_pre;
+
+            return $order;
+        }));
+    }
+
+    // One (id, placed_at, is_pre) row per order of the kinds asked for.
+    protected static function userKeys(int $userId, array $filters, array $types): Builder
+    {
+        $parts = [];
+
+        if (in_array('order', $types, true)) {
+            $query = self::userListQuery($userId);
+            self::applyUserFilters($query, $filters);
+            $parts[] = $query->reorder()->select([
+                self::TABLE . '.order_id as id',
+                self::TABLE . '.order_date as placed_at',
+                DB::raw('0 as is_pre'),
+            ]);
+        }
+
+        if (in_array('pre-order', $types, true)) {
+            $parts[] = PreOrder::keysOfUser($userId, $filters);
+        }
+
+        $keys = array_shift($parts);
+
+        foreach ($parts as $part) {
+            $keys->unionAll($part);
+        }
+
+        return $keys;
     }
 
     // What the My Orders filter bar can ask for. Anything else in a filter is ignored, so a
@@ -677,8 +728,17 @@ class Order extends Model
     public const USER_ORDER_STATUSES = ['pending', 'completed', 'cancelled'];
     public const USER_PAYMENT_STATUSES = ['pending', 'verified', 'rejected'];
 
-    protected static function applyUserFilters(Builder $query, array $filters): void
-    {
+    // The last arguments name the tables, so pre-orders are filtered by the very same rules.
+    public static function applyUserFilters(
+        Builder $query,
+        array $filters,
+        string $table = self::TABLE,
+        string $reference = 'payments.reference_number',
+        string $lines = 'order_items',
+        string $orderKey = 'order_id',
+        string $sessionDishes = 'session_dishes',
+        string $dishKey = 'session_dish_id'
+    ): void {
         $text = trim((string) ($filters['q'] ?? ''));
 
         if ($text !== '') {
@@ -687,17 +747,17 @@ class Order extends Model
             // SQLite and MySQL.
             $like = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $text) . '%';
 
-            $query->where(function (Builder $match) use ($like) {
-                $match->whereRaw(self::TABLE . ".order_number LIKE ? ESCAPE '!'", [$like])
-                    ->orWhereRaw("payments.reference_number LIKE ? ESCAPE '!'", [$like])
+            $query->where(function (Builder $match) use ($like, $table, $reference, $lines, $orderKey, $sessionDishes, $dishKey) {
+                $match->whereRaw($table . ".order_number LIKE ? ESCAPE '!'", [$like])
+                    ->orWhereRaw($reference . " LIKE ? ESCAPE '!'", [$like])
                     ->orWhereRaw("payment_methods.method_name LIKE ? ESCAPE '!'", [$like])
-                    ->orWhereExists(function (Builder $dish) use ($like) {
+                    ->orWhereExists(function (Builder $dish) use ($like, $table, $lines, $orderKey, $sessionDishes, $dishKey) {
                         $dish->selectRaw('1')
-                            ->from('order_items')
-                            ->join('session_dishes', 'session_dishes.session_dish_id', '=', 'order_items.session_dish_id')
-                            ->join('dishes', 'dishes.dish_id', '=', 'session_dishes.dish_id')
-                            ->whereColumn('order_items.order_id', self::TABLE . '.order_id')
-                            ->whereNull('order_items.deleted_at')
+                            ->from($lines)
+                            ->join($sessionDishes, $sessionDishes . '.' . $dishKey, '=', $lines . '.' . $dishKey)
+                            ->join('dishes', 'dishes.dish_id', '=', $sessionDishes . '.dish_id')
+                            ->whereColumn($lines . '.' . $orderKey, $table . '.' . $orderKey)
+                            ->whereNull($lines . '.deleted_at')
                             ->whereRaw("dishes.dish_name LIKE ? ESCAPE '!'", [$like]);
                     });
             });
@@ -706,13 +766,13 @@ class Order extends Model
         $status = (string) ($filters['status'] ?? '');
 
         if (in_array($status, self::USER_ORDER_STATUSES, true)) {
-            $query->where(self::TABLE . '.order_status', $status);
+            $query->where($table . '.order_status', $status);
         }
 
         $payment = (string) ($filters['payment'] ?? '');
 
         if (in_array($payment, self::USER_PAYMENT_STATUSES, true)) {
-            $query->where(self::TABLE . '.payment_status', $payment);
+            $query->where($table . '.payment_status', $payment);
         }
 
         // A date that is not a real Y-m-d day is dropped rather than failing the page.
@@ -720,11 +780,11 @@ class Order extends Model
         $to = self::dayOrNull($filters['to'] ?? null);
 
         if ($from !== null) {
-            $query->where(self::TABLE . '.order_date', '>=', $from . ' 00:00:00');
+            $query->where($table . '.order_date', '>=', $from . ' 00:00:00');
         }
 
         if ($to !== null) {
-            $query->where(self::TABLE . '.order_date', '<=', $to . ' 23:59:59');
+            $query->where($table . '.order_date', '<=', $to . ' 23:59:59');
         }
     }
 
@@ -741,27 +801,28 @@ class Order extends Model
     // The page of the customer's list that holds this order (1 = the newest), or null when it
     // is not theirs / does not exist. A notification links to "?order=ID" and this finds
     // the page, because an anchor alone cannot reach a card that is on another page.
-    public static function pageNumberOf(int $userId, int $orderId, int $perPage = self::USER_PAGE_SIZE): ?int
+    public static function pageNumberOf(int $userId, int $orderId, int $perPage = self::USER_PAGE_SIZE, array $types = ['order'], bool $isPre = false): ?int
     {
-        $mine = DB::table(self::TABLE)
-            ->where('order_id', $orderId)
-            ->where('user_id', $userId)
-            ->whereNull('deleted_at')
-            ->exists();
+        $keys = self::userKeys($userId, [], $types);
+        $isPre = (int) $isPre;
 
-        if (! $mine) {
+        $target = DB::query()->fromSub($keys, 'mine')->where('id', $orderId)->where('is_pre', $isPre)->first();
+
+        if (! $target) {
             return null;
         }
 
-        // Newest first by id: the orders above this one are the newer ones.
-        $newer = DB::table(self::TABLE)
-            ->where('user_id', $userId)
-            ->whereNull('deleted_at')
-            ->where('order_id', '>', $orderId)
+        // The rows above it, in the order loadPageOfUser() sorts them.
+        $above = DB::query()->fromSub($keys, 'mine')
+            ->where(fn (Builder $newer) => $newer->where('placed_at', '>', $target->placed_at)
+                ->orWhere(fn (Builder $same) => $same->where('placed_at', $target->placed_at)
+                    ->where(fn (Builder $tie) => $tie->where('is_pre', '<', $isPre)
+                        ->orWhere(fn (Builder $kind) => $kind->where('is_pre', $isPre)->where('id', '>', $orderId)))))
             ->count();
 
-        return intdiv($newer, $perPage) + 1;
+        return intdiv($above, $perPage) + 1;
     }
+
     // Get one order, for the drawer that shows it.
     public static function findById(int $orderId): ?object
     {

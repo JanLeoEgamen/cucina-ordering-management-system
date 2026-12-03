@@ -181,4 +181,37 @@ class AuditLogPagingTest extends TestCase
 
         $this->actingAs($this->userWith('view users'))->get(route('audit-logs.export'))->assertForbidden();
     }
+
+    public function test_an_ajax_request_gets_only_the_list_and_the_full_page_starts_the_script(): void
+    {
+        $this->entries(30);
+
+        // The page: the filter bar, the results container and the page module marker.
+        $this->viewer()->get(route('audit-logs.index'))
+            ->assertOk()
+            ->assertSee('data-page-module="audit-logs"', false)
+            ->assertSee('id="audit-results"', false)
+            ->assertSee('data-filter-form', false)
+            ->assertHeader('Vary', 'X-Requested-With');
+
+        // AJAX: the list and pager of the same filters, no layout, and the matching export link.
+        $response = $this->viewer()
+            ->get(route('audit-logs.index', ['q' => 'Entry-02']), ['X-Requested-With' => 'XMLHttpRequest'])
+            ->assertOk()
+            ->assertSee('Showing 1–10 of 10')
+            ->assertSee('Entry-029')
+            ->assertDontSee('Entry-030')
+            ->assertDontSee('<html', false)
+            ->assertDontSee('Export CSV')
+            ->assertHeader('Vary', 'X-Requested-With');
+
+        $this->assertStringContainsString(e(route('audit-logs.export', ['q' => 'Entry-02'])), $response->getContent());
+    }
+
+    public function test_an_ajax_request_needs_the_permission_too(): void
+    {
+        $this->actingAs($this->userWith('view users'))
+            ->get(route('audit-logs.index'), ['X-Requested-With' => 'XMLHttpRequest'])
+            ->assertForbidden();
+    }
 }

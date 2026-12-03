@@ -654,7 +654,7 @@ class PreOrderCheckoutTest extends TestCase
         ]);
 
         $this->actingAs($me)
-            ->get(route('my-pre-orders.index'))
+            ->get(route('my-orders.index'))
             ->assertOk()
             ->assertSeeInOrder(['PRE-NEW', 'PRE-OLD'])
             ->assertDontSee('PRE-NOT-MINE')
@@ -669,9 +669,9 @@ class PreOrderCheckoutTest extends TestCase
     public function test_my_pre_orders_is_empty_for_a_new_customer(): void
     {
         $this->actingAs($this->customer())
-            ->get(route('my-pre-orders.index'))
+            ->get(route('my-orders.index'))
             ->assertOk()
-            ->assertSee('No pre-orders yet');
+            ->assertSee('No orders yet');
     }
 
     public function test_a_pre_order_is_not_listed_in_my_regular_orders_or_the_orders_page(): void
@@ -698,13 +698,12 @@ class PreOrderCheckoutTest extends TestCase
             ->get(route('dashboard'))
             ->assertOk()
             ->assertSee(route('pre-order-menu.index'))
-            ->assertSee(route('my-pre-orders.index'));
+            ->assertSee(route('my-orders.index'));
 
         $this->actingAs($this->userWith('view menu', 'view my orders'))
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertDontSee(route('pre-order-menu.index'))
-            ->assertDontSee(route('my-pre-orders.index'));
+            ->assertDontSee(route('pre-order-menu.index'));
     }
 
     public function test_the_customer_role_can_use_pre_ordering_out_of_the_box(): void
@@ -715,7 +714,7 @@ class PreOrderCheckoutTest extends TestCase
         $customer->assignRole(\App\Models\Role::CUSTOMER);
 
         $this->actingAs($customer)->get(route('pre-order-menu.index'))->assertOk();
-        $this->get(route('my-pre-orders.index'))->assertOk();
+        $this->get(route('my-orders.index'))->assertOk();
         // ...but nothing behind the counter.
         $this->get(route('pre-order-sessions.index'))->assertForbidden();
     }

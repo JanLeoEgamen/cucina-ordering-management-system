@@ -19,8 +19,21 @@
     matching `[x-data]`/`[x-init]`, so `x-on:*` handlers declared without an
     `x-data` ancestor would never be registered.
 --}}
+@php
+    // Someone whose only role is Customer has little else: the ordering links sit straight in the
+    // sidebar (no group), and a phone gets them in a bar at the bottom.
+    $flatOrdering = auth()->user()?->getRoleNames()->all() === [\App\Models\Role::CUSTOMER];
+
+    // [permission, route, active pattern, label, icon path]
+    $orderingLinks = [
+        ['view menu', 'menu.index', 'menu.*', __('Menu'), 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253'],
+        [['view my orders', 'view my pre-orders'], 'my-orders.index', 'my-orders.*', __('My Orders'), 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01'],
+        ['view pre-order-menu', 'pre-order-menu.index', 'pre-order-menu.*', __('Pre-Orders'), 'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4'],
+    ];
+@endphp
 <header class="fixed inset-x-0 top-0 z-30 flex h-16 items-center gap-3 border-b border-gray-200 bg-white/90 px-4 backdrop-blur dark:border-gray-700 dark:bg-gray-900/90 lg:hidden">
     <button type="button"
+            id="nav-hamburger"
             @click="open = ! open"
             :aria-expanded="open ? 'true' : 'false'"
             aria-controls="app-sidebar"
@@ -106,6 +119,10 @@
 
         {{-- Links, in one white rounded panel --}}
         <div class="mt-1 flex min-h-0 flex-1 flex-col rounded-2xl bg-white shadow-card dark:bg-gray-800">
+        {{-- Phones: the top bar has no room for it (layouts/app draws it from lg up). --}}
+        @can('view quick-links')
+            <x-ui.quick-links id="drawer" class="px-3 pt-3 lg:hidden" />
+        @endcan
         <nav data-soft-nav class="sidebar-scroll flex-1 space-y-1 overflow-y-auto overflow-x-hidden px-3 py-4" aria-label="{{ __('Main navigation') }}">
             <a href="{{ route('dashboard') }}"
                @click="open = false"
@@ -130,9 +147,11 @@
                 @endif
             @endcanany
 
-            {{-- Ordering --}}
+            {{-- Ordering. Someone whose only role is Customer has little else, so their links sit
+                 straight in the list, without the group around them. --}}
             @canany(['view menu', 'view my orders', 'view pre-order-menu', 'view my pre-orders'])
-                <div class="pt-3" data-nav-group="ordering" @if (request()->routeIs('menu.*', 'my-orders.*', 'pre-order-menu.*', 'my-pre-orders.*')) data-has-active @endif>
+                @unless ($flatOrdering)
+                <div class="pt-3" data-nav-group="ordering" @if (request()->routeIs('menu.*', 'my-orders.*', 'pre-order-menu.*')) data-has-active @endif>
                     <div class="nav-group-panel space-y-1">
                     {{-- The title is a button: it folds the group (state: html[data-nav-closed], kept in
                          localStorage, see layouts/app.blade.php). The icon rail has no room for it, so a
@@ -148,53 +167,25 @@
                     <hr class="sidebar-rule mx-3 hidden border-gray-100 dark:border-gray-700">
                     <div id="nav-group-ordering" class="nav-group-items">
                     <div class="nav-group-inner nav-tree space-y-1" data-title="{{ __('Ordering') }}">
-                @can('view menu')
-                    <a href="{{ route('menu.index') }}"
-                       @click="open = false"
-                       title="{{ __('Menu') }}"
-                       @if (request()->routeIs('menu.*')) aria-current="page" @endif
-                       class="sidebar-link flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('menu.*') ? 'bg-accent text-accent-on shadow-sm' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white' }}">
-                        <svg class="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
-                        <span class="sidebar-label">{{ __('Menu') }}</span>
-                    </a>
-                @endcan
-
-                @can('view my orders')
-                    <a href="{{ route('my-orders.index') }}"
-                       @click="open = false"
-                       title="{{ __('My Orders') }}"
-                       @if (request()->routeIs('my-orders.*')) aria-current="page" @endif
-                       class="sidebar-link flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('my-orders.*') ? 'bg-accent text-accent-on shadow-sm' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white' }}">
-                        <svg class="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" /></svg>
-                        <span class="sidebar-label">{{ __('My Orders') }}</span>
-                    </a>
-                @endcan
-
-                @can('view pre-order-menu')
-                    <a href="{{ route('pre-order-menu.index') }}"
-                       @click="open = false"
-                       title="{{ __('Pre-Orders') }}"
-                       @if (request()->routeIs('pre-order-menu.*')) aria-current="page" @endif
-                       class="sidebar-link flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('pre-order-menu.*') ? 'bg-accent text-accent-on shadow-sm' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white' }}">
-                        <svg class="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>
-                        <span class="sidebar-label">{{ __('Pre-Orders') }}</span>
-                    </a>
-                @endcan
-
-                @can('view my pre-orders')
-                    <a href="{{ route('my-pre-orders.index') }}"
-                       @click="open = false"
-                       title="{{ __('My Pre-Orders') }}"
-                       @if (request()->routeIs('my-pre-orders.*')) aria-current="page" @endif
-                       class="sidebar-link flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('my-pre-orders.*') ? 'bg-accent text-accent-on shadow-sm' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white' }}">
-                        <svg class="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-                        <span class="sidebar-label">{{ __('My Pre-Orders') }}</span>
-                    </a>
-                @endcan
+                @endunless
+                @foreach ($orderingLinks as [$permission, $route, $pattern, $label, $icon])
+                    @canany((array) $permission)
+                        <a href="{{ route($route) }}"
+                           @click="open = false"
+                           title="{{ $label }}"
+                           @if (request()->routeIs($pattern)) aria-current="page" @endif
+                           class="sidebar-link flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs($pattern) ? 'bg-accent text-accent-on shadow-sm' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white' }}">
+                            <svg class="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $icon }}" /></svg>
+                            <span class="sidebar-label">{{ $label }}</span>
+                        </a>
+                    @endcanany
+                @endforeach
+                @unless ($flatOrdering)
                     </div>
                     </div>
                     </div>
                 </div>
+                @endunless
             @endcanany
 
             {{-- Service --}}
@@ -434,3 +425,21 @@
         </div>
     </div>
 </aside>
+
+{{-- Phones, Customer only: the same pages one thumb away. app.css makes room for the bar and drops
+     the hamburger when the drawer would hold nothing more. soft-nav.js keeps the highlight right. --}}
+@if ($flatOrdering)
+    <nav id="bottom-nav" data-soft-nav aria-label="{{ __('Quick navigation') }}"
+         class="fixed inset-x-0 bottom-0 z-30 flex h-[calc(4rem+env(safe-area-inset-bottom))] items-stretch gap-0.5 border-t border-gray-200 bg-white px-1 pb-[env(safe-area-inset-bottom)] dark:border-gray-700 dark:bg-gray-900 lg:hidden">
+        @foreach (array_merge([[null, 'dashboard', 'dashboard', __('Dashboard'), 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 011 1m-6 0h6']], $orderingLinks) as [$permission, $route, $pattern, $label, $icon])
+            @if ($permission === null || auth()->user()->canAny((array) $permission))
+                <a href="{{ route($route) }}"
+                   @if (request()->routeIs($pattern)) aria-current="page" @endif
+                   class="my-1 flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg text-center text-[length:clamp(0.5625rem,2.8vw,0.6875rem)] font-medium leading-tight tracking-tight transition {{ request()->routeIs($pattern) ? 'bg-accent text-accent-on shadow-sm' : 'text-gray-600 dark:text-gray-300' }}">
+                    <svg class="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $icon }}" /></svg>
+                    <span class="whitespace-nowrap">{{ $label }}</span>
+                </a>
+            @endif
+        @endforeach
+    </nav>
+@endif

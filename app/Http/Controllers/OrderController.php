@@ -44,7 +44,7 @@ class OrderController extends Controller implements HasMiddleware
             // Fixing the payment of your own order is part of ordering, so it
             // needs no permission of its own (and the Customer role already has it).
             new Middleware('permission:create orders', only: ['store', 'resubmitProof', 'switchToCash', 'cancelMine', 'resubmitDiscountProof']),
-            new Middleware('permission:view my orders', only: ['mine']),
+            new Middleware('permission:view my orders|view my pre-orders', only: ['mine']),
             new Middleware('permission:view orders', only: ['all']),
             // Announcing "ready for pick up" is part of handing an order over: same permission.
             new Middleware('permission:complete orders', only: ['complete', 'ready']),
@@ -85,20 +85,29 @@ class OrderController extends Controller implements HasMiddleware
             ->toJson();
     }
 
-    // The orders the signed-in customer placed, newest first.
+    // The orders and pre-orders the signed-in customer placed, in one list, newest first.
     public function mine(Request $request)
     {
         $userId = (int) auth()->id();
+        // Each kind only for who may see it.
+        $types = array_keys(array_filter([
+            'order' => auth()->user()->can('view my orders'),
+            'pre-order' => auth()->user()->can('view my pre-orders'),
+        ]));
 
-        // A notification links to "?order=ID": go to the page that holds that order, at its
-        // card (an anchor alone cannot reach a card on another page). An id that is not the
-        // customer's is ignored, so the list simply opens at its first page.
-        if ($request->filled('order')) {
-            $orderId = (int) $request->query('order');
-            $page = Order::pageNumberOf($userId, $orderId);
+        // A notification links to "?order=ID" ("?pre_order=ID"): go to the page that holds that
+        // order, at its card (an anchor alone cannot reach a card on another page). An id that
+        // is not the customer's is ignored, so the list simply opens at its first page.
+        foreach (['order' => 'order-', 'pre_order' => 'pre-order-'] as $param => $anchor) {
+            if (! $request->filled($param)) {
+                continue;
+            }
+
+            $orderId = (int) $request->query($param);
+            $page = Order::pageNumberOf($userId, $orderId, Order::USER_PAGE_SIZE, $types, $param === 'pre_order');
 
             if ($page !== null) {
-                return redirect(route('my-orders.index', $page > 1 ? ['page' => $page] : []) . '#order-' . $orderId);
+                return redirect(route('my-orders.index', $page > 1 ? ['page' => $page] : []) . '#' . $anchor . $orderId);
             }
         }
 
@@ -106,13 +115,14 @@ class OrderController extends Controller implements HasMiddleware
         // Bad values are not errors, they just filter nothing (see Order::applyUserFilters()).
         $filters = [
             'q' => mb_substr(trim((string) $request->query('q', '')), 0, 100),
+            'type' => in_array($request->query('type'), $types, true) ? $request->query('type') : '',
             'status' => (string) $request->query('status', ''),
             'payment' => (string) $request->query('payment', ''),
             'from' => (string) $request->query('from', ''),
             'to' => (string) $request->query('to', ''),
         ];
 
-        $orders = Order::pageOfUser($userId, $filters)->withQueryString();
+        $orders = Order::pageOfUser($userId, $filters, Order::USER_PAGE_SIZE, $types)->withQueryString();
 
         // A page past the end (an old link, orders deleted): the last one.
         if ($orders->currentPage() > $orders->lastPage() && $orders->lastPage() > 0) {
@@ -129,13 +139,27 @@ class OrderController extends Controller implements HasMiddleware
         $discountsOn = Setting::discountsFor('orders');
 
         foreach ($orders as $order) {
+            // A pre-order carries its payment itself and is never announced ready.
+            if ($order->is_pre) {
+                $order->ready_at = null;
+                $order->payment_state = $order->payment_status;
+            }
+
             $order->status_badge = $this->orderStatusBadge($order->order_status, $order->ready_at !== null);
             $order->payment_badge = $this->paymentStatusBadge($order->payment_status);
             $order->proof_url = Payment::proofUrl($order->proof_of_payment);
 
             // What a click on the card opens (the order popup).
-            $order->popup = $this->customerOrderPopup($order, Carbon::parse($order->session_date)->format('M j, Y')
+            $order->popup = $this->customerOrderPopup($order, ($order->is_pre ? ($order->session_title ?: __('Pre-order session')) . ' · ' : '')
+                . Carbon::parse($order->session_date)->format('M j, Y')
                 . ' · ' . substr((string) $order->start_time, 0, 5) . ' – ' . substr((string) $order->end_time, 0, 5));
+
+            // A pre-order has no customer actions yet.
+            if ($order->is_pre) {
+                $order->reupload_url = $order->cash_url = $order->discount_reupload_url = $order->cancel_url = null;
+
+                continue;
+            }
 
             // A rejected payment on an order still waiting can be fixed by its
             // customer: a new proof (bank / e-wallet), or cash on pickup. Each
@@ -161,6 +185,7 @@ class OrderController extends Controller implements HasMiddleware
         return view('my-orders.index', [
             'orders' => $orders,
             'filters' => $filters,
+            'types' => $types,
             // Any filter on: an empty list then means "nothing matches", not "no orders yet".
             'filtered' => collect($filters)->contains(fn ($value) => $value !== ''),
         ]);

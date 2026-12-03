@@ -1,4 +1,5 @@
 import { enhanceSelects } from './select-menu.js';
+import { panelIsOpen, setPanel } from './panel.js';
 
 /**
  * The toolbar above a table: search, Sort and Filter.
@@ -154,7 +155,7 @@ export function initTableToolbar(table, root = document.querySelector('[data-tab
                 continue;
             }
 
-            panel.classList.add('hidden');
+            setPanel(panel, false);
             root.querySelector('[aria-controls="' + panel.id + '"]')?.setAttribute('aria-expanded', 'false');
         }
     }
@@ -169,9 +170,9 @@ export function initTableToolbar(table, root = document.querySelector('[data-tab
 
             closePopovers(panel);
 
-            // toggle() answers whether the class went on, so it is now hidden.
-            const open = panel.classList.toggle('hidden') === false;
+            const open = !panelIsOpen(panel);
 
+            setPanel(panel, open);
             toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
         });
     }

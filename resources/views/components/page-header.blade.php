@@ -21,7 +21,10 @@
 ])
 
 <div class="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-    <h2 class="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">{{ $title }}</h2>
+    <div class="flex items-center gap-2">
+        <h2 class="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">{{ $title }}</h2>
+        <x-module-guide />
+    </div>
 
     {{-- Optional secondary actions (e.g. the masterlist's "Manage Types"); they are
          not the page's primary action, so they must not carry `data-fab`. --}}
