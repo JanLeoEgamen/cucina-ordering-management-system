@@ -13,7 +13,10 @@
 <x-app-layout>
     <x-slot name="header">
         <div>
-            <h2 class="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">{{ __('Analytics') }}</h2>
+            <div class="flex items-center gap-2">
+                <h2 class="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">{{ __('Analytics') }}</h2>
+                <x-module-guide />
+            </div>
             <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ $period->label() }}</p>
         </div>
     </x-slot>

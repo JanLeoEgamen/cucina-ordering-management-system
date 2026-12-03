@@ -160,8 +160,10 @@ const syncNav = (doc) => {
         return false;
     }
 
-    const from = [...current.querySelectorAll('a[href]')];
-    const to = [...next.querySelectorAll('a[href]')];
+    // The sidebar and, for a customer, the phone's bottom bar.
+    const links = '#app-sidebar nav a[href], #bottom-nav a[href]';
+    const from = [...document.querySelectorAll(links)];
+    const to = [...doc.querySelectorAll(links)];
 
     // Another set of links (the person's permissions changed): do not guess, load the page.
     if (from.length !== to.length || from.some((link, index) => link.getAttribute('href') !== to[index].getAttribute('href'))) {

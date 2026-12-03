@@ -16,10 +16,13 @@
                     {{ __('Pre-Order Sessions') }}
                 </a>
 
-                <h2 class="mt-1 flex flex-wrap items-center gap-2 text-xl font-semibold text-gray-900 dark:text-white">
-                    {{ $session->title ?: __('Pre-Order Session') }} · {{ $date }}
-                    {!! $statusBadge !!}
-                </h2>
+                <div class="flex items-center gap-2 mt-1">
+                    <h2 class="flex flex-wrap items-center gap-2 text-xl font-semibold text-gray-900 dark:text-white">
+                        {{ $session->title ?: __('Pre-Order Session') }} · {{ $date }}
+                        {!! $statusBadge !!}
+                    </h2>
+                    <x-module-guide />
+                </div>
             </div>
 
             {{-- Ending is the creator's call, so the button is only rendered for

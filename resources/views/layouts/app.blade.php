@@ -149,6 +149,9 @@
                 --}}
                 <div class="sticky top-0 z-30 hidden bg-gray-50/80 backdrop-blur dark:bg-gray-900/80 lg:block">
                     <div class="mx-auto flex h-16 max-w-7xl items-center justify-end px-4 sm:px-6 lg:px-8">
+                        @can('view quick-links')
+                            <x-ui.quick-links id="desktop" class="mr-auto w-full max-w-sm" />
+                        @endcan
                         <x-ui.account-bar id="desktop" />
                     </div>
                 </div>

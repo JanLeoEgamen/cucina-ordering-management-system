@@ -68,44 +68,12 @@ class PreOrderController extends Controller implements HasMiddleware
         ]);
     }
 
-    // The orders the signed-in customer placed in pre-order sessions, newest first.
+    // My Pre-Orders is now part of My Orders; old links and bookmarks land there.
     public function mine(Request $request)
     {
-        $userId = (int) auth()->id();
-
-        // "?order=ID" goes to the page that holds that order, at its card (the way a
-        // notification links to one; an id that is not the customer's is ignored).
-        if ($request->filled('order')) {
-            $orderId = (int) $request->query('order');
-            $page = PreOrder::pageNumberOf($userId, $orderId);
-
-            if ($page !== null) {
-                return redirect(route('my-pre-orders.index', $page > 1 ? ['page' => $page] : []) . '#pre-order-' . $orderId);
-            }
-        }
-
-        $orders = PreOrder::pageOfUser($userId);
-
-        // A page past the end (an old link, orders deleted): the last one.
-        if ($orders->currentPage() > $orders->lastPage()) {
-            return redirect($orders->url($orders->lastPage()));
-        }
-
-        foreach ($orders as $order) {
-            $order->status_badge = $this->orderStatusBadge($order->order_status);
-            $order->payment_badge = $this->paymentStatusBadge($order->payment_status);
-            $order->proof_url = Payment::proofUrl($order->proof_of_payment);
-            $order->plates = array_sum(array_column($order->items, 'quantity'));
-
-            // What a click on the card opens (the order popup).
-            $order->popup = $this->customerOrderPopup($order, ($order->session_title ?: __('Pre-order session'))
-                . ' · ' . Carbon::parse($order->session_date)->format('M j, Y')
-                . ' · ' . substr((string) $order->start_time, 0, 5) . ' – ' . substr((string) $order->end_time, 0, 5));
-        }
-
-        return view('my-pre-orders.index', [
-            'orders' => $orders,
-        ]);
+        return redirect()->route('my-orders.index', $request->filled('order')
+            ? ['pre_order' => (int) $request->query('order')]
+            : []);
     }
 
     // Place a pre-order on the running pre-order session. The lines arrive as

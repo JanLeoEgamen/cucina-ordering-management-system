@@ -20,6 +20,7 @@
  * knows how far along they are.
  */
 import { showToast } from '../ui/toast';
+import { panelIsOpen, setPanel } from '../ui/panel';
 
 const start = () => {
     const root = document.querySelector('#menu-root');
@@ -1069,12 +1070,18 @@ const start = () => {
                 continue;
             }
 
-            panel.classList.add('hidden');
+            setPanel(panel, false);
             document.querySelector('[aria-controls="' + panel.id + '"]')?.setAttribute('aria-expanded', 'false');
         }
     };
 
-    for (const toggle of document.querySelectorAll('[aria-haspopup="true"][aria-controls]')) {
+    // Only the buttons of THESE dropdowns: the bell and the account menu in the shell have popups
+    // too, are not swapped on navigation, and must never get a listener from a page.
+    const popoverToggles = popovers
+        .map((panel) => document.querySelector('[aria-controls="' + panel.id + '"]'))
+        .filter(Boolean);
+
+    for (const toggle of popoverToggles) {
         toggle.addEventListener('click', () => {
             const panel = document.getElementById(toggle.getAttribute('aria-controls'));
 
@@ -1084,16 +1091,16 @@ const start = () => {
 
             closePopovers(panel);
 
-            // toggle() answers whether the class went on, so it is now hidden.
-            const open = panel.classList.toggle('hidden') === false;
+            const open = ! panelIsOpen(panel);
 
+            setPanel(panel, open);
             toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
         });
     }
 
     // A click anywhere else (or Escape) puts the dropdowns away.
     document.addEventListener('click', (event) => {
-        if (! event.target.closest('[data-popover], [aria-haspopup="true"][aria-controls]')) {
+        if (! event.target.closest('[data-popover]') && ! popoverToggles.some((toggle) => toggle.contains(event.target))) {
             closePopovers();
         }
     });

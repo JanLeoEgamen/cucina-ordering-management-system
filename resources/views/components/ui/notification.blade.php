@@ -56,7 +56,7 @@
          x-transition:leave="transition ease-in duration-300"
          x-transition:leave-start="opacity-100 translate-x-0"
          x-transition:leave-end="opacity-0 translate-x-6"
-         class="fixed bottom-4 right-4 z-[100] w-[calc(100%-2rem)] max-w-sm">
+         class="app-toast fixed bottom-4 right-4 z-[100] w-[calc(100%-2rem)] max-w-sm">
 
         <div class="{{ $color }} flex items-start gap-3 rounded-lg border-l-4 p-4 shadow-lg">
             <div class="flex-shrink-0">{!! $icon !!}</div>

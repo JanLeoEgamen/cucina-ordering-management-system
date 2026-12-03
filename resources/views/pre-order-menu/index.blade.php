@@ -28,7 +28,10 @@
     <x-slot name="header">
         <div class="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <div>
-                <h2 class="text-xl font-semibold text-gray-900 dark:text-white">{{ __('Pre-Orders') }}</h2>
+                <div class="flex items-center gap-2">
+                    <h2 class="text-xl font-semibold text-gray-900 dark:text-white">{{ __('Pre-Orders') }}</h2>
+                    <x-module-guide />
+                </div>
 
                 @if ($session)
                     <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
@@ -44,7 +47,7 @@
             </div>
 
             @can('view my pre-orders')
-                <a href="{{ route('my-pre-orders.index') }}" class="{{ $secondaryLink }}">{{ __('My Pre-Orders') }}</a>
+                <a href="{{ route('my-orders.index') }}" class="{{ $secondaryLink }}">{{ __('My Orders') }}</a>
             @endcan
         </div>
     </x-slot>
@@ -96,7 +99,7 @@
          data-zoom-hint="{{ __('Click to enlarge') }}"
          data-order-label="{{ __('Order Number') }}"
          data-verifying-label="{{ __('Your payment is waiting to be verified. Keep your reference number.') }}"
-         data-my-orders-url="{{ auth()->user()->can('view my pre-orders') ? route('my-pre-orders.index') : '' }}"
+         data-my-orders-url="{{ auth()->user()->can('view my pre-orders') ? route('my-orders.index') : '' }}"
          data-my-orders-label="{{ __('See my pre-orders') }}"
          data-done-label="{{ __('Done') }}">
 

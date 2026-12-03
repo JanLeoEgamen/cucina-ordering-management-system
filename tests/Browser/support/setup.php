@@ -36,6 +36,7 @@ $permissionIds = fn (array $names) => DB::table('permissions')->whereIn('name', 
 Role::createRole(['name' => 'User manager'], $permissionIds([
     'view users', 'create users', 'edit users', 'delete users',
     'view roles', 'create roles', 'edit roles', 'delete roles',
+    'view quick-links',
 ]));
 Role::createRole(['name' => 'Cashier'], $permissionIds(['verify payments']));
 
