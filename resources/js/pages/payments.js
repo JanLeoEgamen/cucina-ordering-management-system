@@ -13,6 +13,7 @@
  *   [data-row-action=view]      -> open the shared payment popup with the row the table holds
  *   [data-row-action=delete]    -> delete form points at the record, open modal
  */
+import { sessionTag } from '../ui/order-cells';
 import DataTable from 'datatables.net-dt';
 import { initTableToolbar } from '../ui/table-toolbar';
 import { showToast } from '../ui/toast';
@@ -121,9 +122,9 @@ const start = () => {
         return type === 'display' ? '<span class="tabular-nums text-gray-400 dark:text-gray-500">' + number + '</span>' : number;
     };
 
-    const orderCell = (value, type) => (type === 'display'
+    const orderCell = (value, type, row) => (type === 'display'
         // nowrap: ORD-20261119-0002 must not break at its hyphens.
-        ? '<span class="whitespace-nowrap font-medium text-gray-900 dark:text-white">' + escapeHtml(value) + '</span>'
+        ? '<span class="whitespace-nowrap font-medium text-gray-900 dark:text-white">' + escapeHtml(value) + '</span>' + sessionTag(row)
         : value ?? '');
 
     const amountCell = (value, type) => (type === 'display'
@@ -320,6 +321,7 @@ const start = () => {
             <div class="flex items-start justify-between gap-2 border-b border-gray-100 p-4 dark:border-gray-700/60">
                 <div class="min-w-0">
                     <p class="truncate text-sm font-semibold text-gray-900 dark:text-white">${escapeHtml(payment.order_number)}</p>
+                    ${sessionTag(payment)}
                     <p class="text-xs text-gray-500 dark:text-gray-400">${escapeHtml(prettyDateTime(payment.created_at))}</p>
                 </div>
                 ${payment.status ?? ''}

@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -21,7 +21,7 @@ class TableExportTest extends TestCase
     {
         return [
             'dishes' => ['dishes.index', 'Dish Masterlist'],
-            'order sessions' => ['order-sessions.index', 'Order Sessions'],
+            'Ready-To-Eat Meal Sessions' => ['ready-to-eat-meal-sessions.index', 'Ready-To-Eat Meal Sessions'],
             'orders' => ['orders.index', 'Orders'],
             'payments' => ['payments.index', 'Payments'],
             'payment methods' => ['payment-methods.index', 'Payment Methods'],
@@ -43,15 +43,16 @@ class TableExportTest extends TestCase
         $this->assertStringContainsString('data-export-title="' . $title . '"', $html);
 
         // The running number and the action buttons are never exported.
+        // The Orders table has no Actions column: a row opens its order.
         $this->assertStringContainsString('<th scope="col" data-no-export', $html);
-        $this->assertGreaterThanOrEqual(2, substr_count($html, 'data-no-export'));
+        $this->assertGreaterThanOrEqual($route === 'orders.index' ? 1 : 2, substr_count($html, 'data-no-export'));
     }
 
     public function test_the_orders_table_of_a_session_exports_too_and_is_named_after_the_session(): void
     {
-        $session = OrderSession::factory()->create();
+        $session = ReadyToEatMealSession::factory()->create();
 
-        $html = $this->actingAs($this->superAdmin())->get(route('order-sessions.show', $session->session_id))->assertOk()->getContent();
+        $html = $this->actingAs($this->superAdmin())->get(route('ready-to-eat-meal-sessions.show', $session->ready_to_eat_meal_session_id))->assertOk()->getContent();
 
         $this->assertStringContainsString('data-table-export="xlsx"', $html);
         $this->assertStringContainsString('data-table-export="pdf"', $html);

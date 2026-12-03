@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Dish;
 use App\Models\Order;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\Payment;
 use App\Models\Role;
 use App\Models\User;
@@ -66,16 +66,16 @@ class ThemeShellTest extends TestCase
 
     public function test_the_dashboard_counts_the_payments_waiting_and_shows_the_live_session(): void
     {
-        $session = OrderSession::factory()->create();
-        $order = Order::factory()->create(['session_id' => $session->session_id]);
+        $session = ReadyToEatMealSession::factory()->create();
+        $order = Order::factory()->create(['ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id]);
         Payment::factory()->create(['order_id' => $order->order_id, 'payment_status' => 'pending']);
 
-        $this->actingAs($this->userWith('view dashboard-attention', 'view payments', 'view order-sessions'))
+        $this->actingAs($this->userWith('view dashboard-attention', 'view payments', 'view ready-to-eat-meal-sessions'))
             ->get(route('dashboard'))
             ->assertOk()
             ->assertSee('Needs attention')
             ->assertSee('payment to verify')
-            ->assertSee(route('order-sessions.show', $session->session_id), false);
+            ->assertSee(route('ready-to-eat-meal-sessions.show', $session->ready_to_eat_meal_session_id), false);
 
         // Someone who may not check payments is not shown the count.
         $this->actingAs($this->userWith('view menu'))
@@ -131,7 +131,7 @@ class ThemeShellTest extends TestCase
         foreach ([
             'dishes.index' => 'create-dish',
             'payment-methods.index' => 'create-payment-method',
-            'order-sessions.index' => 'create-order-session',
+            'ready-to-eat-meal-sessions.index' => 'create-ready-to-eat-meal-session',
             'roles.index' => 'create-role',
             'users.index' => 'create-user',
         ] as $route => $id) {

@@ -3,7 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\Order;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -27,7 +27,7 @@ class OrderFactory extends Factory
     public function definition(): array
     {
         return [
-            'session_id' => OrderSession::factory(),
+            'ready_to_eat_meal_session_id' => ReadyToEatMealSession::factory(),
             'user_id' => User::factory(),
             'order_number' => 'ORD-' . now()->format('Ymd') . '-' . fake()->unique()->numerify('####'),
             'order_date' => now(),

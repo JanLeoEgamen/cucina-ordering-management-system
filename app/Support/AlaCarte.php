@@ -19,7 +19,7 @@ use Illuminate\Support\Collection;
 // does all the math; the JavaScript only previews it.
 class AlaCarte
 {
-    // The request fields of a checkout. ala_carte[session_dish_id] = how many of that dish's plates
+    // The request fields of a checkout. ala_carte[ready_to_eat_meal_session_dish_id] = how many of that dish's plates
     // are WITHOUT rice; expected_rice_price = the deduction the cart showed. Whether it may be used
     // is judged in judge(), not by a validation rule, so the answer can carry the fresh state.
     public static function rules(): array
@@ -65,7 +65,7 @@ class AlaCarte
     }
 
     // The settings plus the ids of the dishes the choice applies to. $offered are the rows of the
-    // session's menu; $idField is their id column ('session_dish_id' or 'pre_order_session_dish_id').
+    // session's menu; $idField is their id column ('ready_to_eat_meal_session_dish_id' or 'pre_order_session_dish_id').
     // Drawn with the page and sent with a refused order (a dish flag may have moved meanwhile).
     public static function state(string $kind, iterable $offered, string $idField): array
     {

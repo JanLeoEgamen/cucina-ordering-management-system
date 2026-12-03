@@ -2,6 +2,7 @@
 
 namespace App\Support\Analytics;
 
+use App\Models\ReadyToEatMealSession;
 use App\Models\OrderItem;
 use App\Models\User;
 use Illuminate\Support\Collection;
@@ -54,7 +55,8 @@ class PlanningWidgets
     {
         $byDish = KitchenWidgets::recent(self::PREP_LOOKBACK_DAYS)
             ->filter(fn (object $row) => $row->ended && $row->dishLive && $row->offered && $row->prepared > 0)
-            ->groupBy('dish_id');
+            // A cart and a meal session sell very different amounts: each is suggested on its own.
+            ->groupBy(fn (object $row) => $row->dish_id . '.' . $row->session_type);
 
         $dishes = $byDish
             ->filter(fn (Collection $rows) => $rows->count() >= self::MIN_SESSIONS)
@@ -78,7 +80,7 @@ class PlanningWidgets
                 );
 
                 return [
-                    'dish_name' => $sample->first()->dish_name,
+                    'dish_name' => $sample->first()->dish_name . ($sample->first()->session_type === ReadyToEatMealSession::SNACK_CART ? ' (Snack Cart)' : ''),
                     'sessions' => $sample->count(),
                     'ordered' => round($ordered, 1),
                     'prepared' => round($prepared, 1),
@@ -266,7 +268,7 @@ class PlanningWidgets
     public static function pairings(User $user, Period $period): array
     {
         $pairs = $period->remember(
-            ['order_items', 'orders', 'session_dishes', 'dishes'],
+            ['order_items', 'orders', 'ready_to_eat_meal_session_dishes', 'dishes'],
             'pairs',
             fn () => OrderItem::dishPairs($period->startAt(), $period->endAt(), self::PAIR_MIN_ORDERS, $period->limit(10))
         );
@@ -276,7 +278,7 @@ class PlanningWidgets
         }
 
         $perDish = $period->remember(
-            ['order_items', 'orders', 'session_dishes'],
+            ['order_items', 'orders', 'ready_to_eat_meal_session_dishes'],
             'orders_per_dish',
             fn () => OrderItem::ordersPerDish($period->startAt(), $period->endAt())
         );

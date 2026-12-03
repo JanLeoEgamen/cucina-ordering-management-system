@@ -163,14 +163,14 @@ class Audit
         return [null, false];
     }
 
-    // "users.index" -> "Users", "order-sessions.show" -> "Order Sessions (details)".
+    // "users.index" -> "Users", "ready-to-eat-meal-sessions.show" -> "Ready-To-Eat Meal Sessions (details)".
     protected static function pageName(?string $name, string $path): string
     {
         if ($name === null) {
             return $path;
         }
 
-        $page = Str::headline(str_replace(['.index', '.show'], '', $name));
+        $page = \App\Models\Role::headline(str_replace(['.index', '.show'], '', $name));
 
         return str_ends_with($name, '.show') ? $page . ' (details)' : $page;
     }

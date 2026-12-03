@@ -13,7 +13,7 @@ use Illuminate\Validation\ValidationException;
 use Yajra\DataTables\Facades\DataTables;
 
 // Pre-order sessions, the staff side: the windows in which customers may place big
-// orders from the pre-order menu. Same shape as OrderSessionController, minus the
+// orders from the pre-order menu. Same shape as ReadyToEatMealSessionController, minus the
 // stock (a pre-order session has none) and plus a minimum quantity per order.
 class PreOrderSessionController extends Controller implements HasMiddleware
 {
@@ -88,7 +88,7 @@ class PreOrderSessionController extends Controller implements HasMiddleware
             // The dish list in the create and edit drawers offers every live dish.
             'dishes' => Dish::getAll(),
             // The times a new session starts with (System Configuration): the same
-            // defaults as an order session.
+            // defaults as a Ready-To-Eat Meal Session.
             'sessionWindow' => Setting::sessionWindow(),
             // The size limits of a pre-order (System Configuration): the new-session
             // drawer starts from the minimum and its number boxes stay inside them.

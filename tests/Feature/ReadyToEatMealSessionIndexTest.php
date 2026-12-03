@@ -4,24 +4,24 @@ namespace Tests\Feature;
 
 use App\Models\Dish;
 use App\Models\DishType;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-class OrderSessionIndexTest extends TestCase
+class ReadyToEatMealSessionIndexTest extends TestCase
 {
     use RefreshDatabase;
 
     public function test_the_list_offers_table_card_and_calendar_views(): void
     {
-        $this->actingAs($this->userWith('view order-sessions'))
-            ->get(route('order-sessions.index'))
+        $this->actingAs($this->userWith('view ready-to-eat-meal-sessions'))
+            ->get(route('ready-to-eat-meal-sessions.index'))
             ->assertOk()
             ->assertSee('data-view-mode="table"', false)
             ->assertSee('data-view-mode="card"', false)
             ->assertSee('data-view-mode="calendar"', false)
-            ->assertSee('id="order-sessions-cards"', false)
-            ->assertSee('id="order-sessions-calendar"', false)
+            ->assertSee('id="ready-to-eat-meal-sessions-cards"', false)
+            ->assertSee('id="ready-to-eat-meal-sessions-calendar"', false)
             ->assertSee('data-cal-nav="prev"', false)
             ->assertSee('data-cal-nav="today"', false)
             ->assertSee('data-cal-nav="next"', false);
@@ -29,10 +29,10 @@ class OrderSessionIndexTest extends TestCase
 
     public function test_every_session_row_carries_what_the_calendar_reads(): void
     {
-        $session = OrderSession::factory()->create();
+        $session = ReadyToEatMealSession::factory()->create();
 
-        $row = $this->actingAs($this->userWith('view order-sessions'))
-            ->getJson(route('order-sessions.index'), ['X-Requested-With' => 'XMLHttpRequest'])
+        $row = $this->actingAs($this->userWith('view ready-to-eat-meal-sessions'))
+            ->getJson(route('ready-to-eat-meal-sessions.index'), ['X-Requested-With' => 'XMLHttpRequest'])
             ->assertOk()
             ->json('data.0');
 
@@ -43,7 +43,7 @@ class OrderSessionIndexTest extends TestCase
         $this->assertArrayHasKey('end_time', $row);
         $this->assertArrayHasKey('orders_count', $row);
         $this->assertMatchesRegularExpression('/data-status="(live|scheduled|ended)"/', $row['status']);
-        $this->assertStringContainsString('href="' . route('order-sessions.show', $session->session_id) . '"', $row['action']);
+        $this->assertStringContainsString('href="' . route('ready-to-eat-meal-sessions.show', $session->ready_to_eat_meal_session_id) . '"', $row['action']);
     }
 
     public function test_the_dish_list_can_be_filtered_by_type_and_by_offered(): void
@@ -57,8 +57,8 @@ class OrderSessionIndexTest extends TestCase
         $tea = Dish::factory()->create(['dish_name' => 'Iced Tea']);
         $tea->dishTypes()->attach($drinks->dish_type_id);
 
-        $html = $this->actingAs($this->userWith('view order-sessions'))
-            ->get(route('order-sessions.index'))
+        $html = $this->actingAs($this->userWith('view ready-to-eat-meal-sessions'))
+            ->get(route('ready-to-eat-meal-sessions.index'))
             ->assertOk()
             ->assertSee('x-model="types"', false)
             ->assertSee('x-model="show"', false)
@@ -78,6 +78,6 @@ class OrderSessionIndexTest extends TestCase
 
     public function test_a_user_without_the_permission_is_refused(): void
     {
-        $this->actingAs($this->userWith())->get(route('order-sessions.index'))->assertForbidden();
+        $this->actingAs($this->userWith())->get(route('ready-to-eat-meal-sessions.index'))->assertForbidden();
     }
 }

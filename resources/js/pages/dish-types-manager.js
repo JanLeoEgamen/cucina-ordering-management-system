@@ -12,6 +12,7 @@
  * from the page load, so after any change the page reloads once the drawer closes.
  */
 import { showToast } from '../ui/toast';
+import { forgetChanges } from '../ui/unsaved-guard';
 
 const start = () => {
     const root = document.querySelector('#manage-dish-types-panel');
@@ -162,6 +163,8 @@ const start = () => {
         title.textContent = edit ? text.titleEdit : text.titleCreate;
         submit.textContent = edit ? text.labelEdit : text.labelCreate;
         fill(record);
+        // The click that opened the form noted the values from before this fill.
+        forgetChanges(root);
         showErrors([]);
         leaveConfirm();
         showPanel('form');
@@ -240,6 +243,7 @@ const start = () => {
             }
 
             dirty = true;
+            forgetChanges(root);
             showToast(payload.message);
             backToList();
             await loadList();

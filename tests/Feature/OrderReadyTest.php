@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Order;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\Payment;
 use App\Models\PaymentMethod;
 use App\Models\Setting;
@@ -20,10 +20,10 @@ class OrderReadyTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function order(string $method, string $paymentStatus = 'pending', string $orderStatus = 'pending', ?OrderSession $session = null, ?User $customer = null): Order
+    private function order(string $method, string $paymentStatus = 'pending', string $orderStatus = 'pending', ?ReadyToEatMealSession $session = null, ?User $customer = null): Order
     {
         $order = Order::factory()->create([
-            'session_id' => ($session ?? OrderSession::factory()->create())->session_id,
+            'ready_to_eat_meal_session_id' => ($session ?? ReadyToEatMealSession::factory()->create())->ready_to_eat_meal_session_id,
             'user_id' => ($customer ?? User::factory()->create())->id,
             'order_status' => $orderStatus,
             'payment_status' => $paymentStatus,
@@ -137,8 +137,8 @@ class OrderReadyTest extends TestCase
 
     public function test_a_session_announcement_tells_only_the_orders_that_qualify(): void
     {
-        $session = OrderSession::factory()->create();
-        $other = OrderSession::factory()->create();
+        $session = ReadyToEatMealSession::factory()->create();
+        $other = ReadyToEatMealSession::factory()->create();
         $first = $this->userWith('view my orders');
         $second = $this->userWith('view my orders');
         $third = $this->userWith('view my orders');
@@ -153,7 +153,7 @@ class OrderReadyTest extends TestCase
         Setting::setNotificationWatchers([$watcher->id]);
 
         $this->actingAs($this->superAdmin())
-            ->postJson(route('order-sessions.announce-ready', $session->session_id))
+            ->postJson(route('ready-to-eat-meal-sessions.announce-ready', $session->ready_to_eat_meal_session_id))
             ->assertOk()
             ->assertJsonPath('message', '2 customers were told their orders are ready for pick up.');
 
@@ -175,28 +175,28 @@ class OrderReadyTest extends TestCase
 
         // Pressing it again finds nothing left to announce.
         $this->actingAs($this->superAdmin())
-            ->postJson(route('order-sessions.announce-ready', $session->session_id))
+            ->postJson(route('ready-to-eat-meal-sessions.announce-ready', $session->ready_to_eat_meal_session_id))
             ->assertStatus(422);
         $this->assertCount(1, $this->rows($first));
     }
 
     public function test_a_session_announcement_needs_the_complete_permission_and_a_real_session(): void
     {
-        $session = OrderSession::factory()->create();
+        $session = ReadyToEatMealSession::factory()->create();
 
-        $this->actingAs($this->userWith('view order-sessions'))
-            ->postJson(route('order-sessions.announce-ready', $session->session_id))
+        $this->actingAs($this->userWith('view ready-to-eat-meal-sessions'))
+            ->postJson(route('ready-to-eat-meal-sessions.announce-ready', $session->ready_to_eat_meal_session_id))
             ->assertForbidden();
 
         $this->actingAs($this->userWith('complete orders'))
-            ->postJson(route('order-sessions.announce-ready', 9999))
+            ->postJson(route('ready-to-eat-meal-sessions.announce-ready', 9999))
             ->assertNotFound();
     }
 
     public function test_the_customer_and_staff_see_the_ready_badge(): void
     {
         $customer = $this->userWith('view my orders');
-        $session = OrderSession::factory()->create();
+        $session = ReadyToEatMealSession::factory()->create();
         $order = $this->order(PaymentMethod::CASH_ON_PICKUP, 'pending', 'pending', $session, $customer);
 
         $admin = $this->superAdmin();
@@ -209,7 +209,7 @@ class OrderReadyTest extends TestCase
 
         // Staff: the feed row carries both badges, and no announce URL any more.
         $row = $this->actingAs($admin)
-            ->getJson(route('order-sessions.show', $session->session_id), ['X-Requested-With' => 'XMLHttpRequest'])
+            ->getJson(route('ready-to-eat-meal-sessions.show', $session->ready_to_eat_meal_session_id), ['X-Requested-With' => 'XMLHttpRequest'])
             ->assertOk()
             ->json('data.0');
 
@@ -220,19 +220,19 @@ class OrderReadyTest extends TestCase
 
     public function test_the_session_page_shows_the_button_with_the_waiting_count(): void
     {
-        $session = OrderSession::factory()->create();
+        $session = ReadyToEatMealSession::factory()->create();
         $this->order(PaymentMethod::CASH_ON_PICKUP, 'pending', 'pending', $session);
         $this->order('GCash', 'pending', 'pending', $session);
 
         $this->actingAs($this->superAdmin())
-            ->get(route('order-sessions.show', $session->session_id))
+            ->get(route('ready-to-eat-meal-sessions.show', $session->ready_to_eat_meal_session_id))
             ->assertOk()
             ->assertSee('id="announce-ready"', false)
-            ->assertSee(route('order-sessions.announce-ready', $session->session_id), false)
+            ->assertSee(route('ready-to-eat-meal-sessions.announce-ready', $session->ready_to_eat_meal_session_id), false)
             ->assertSee('customers of 1 waiting order', false);
 
-        $this->actingAs($this->userWith('view order-sessions'))
-            ->get(route('order-sessions.show', $session->session_id))
+        $this->actingAs($this->userWith('view ready-to-eat-meal-sessions'))
+            ->get(route('ready-to-eat-meal-sessions.show', $session->ready_to_eat_meal_session_id))
             ->assertOk()
             ->assertDontSee('id="announce-ready"', false);
     }

@@ -3,9 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Dish;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\PaymentMethod;
-use App\Models\SessionDish;
+use App\Models\ReadyToEatMealSessionDish;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -19,13 +19,13 @@ class OrderPriceChangeTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * @return array{0: OrderSession, 1: SessionDish, 2: PaymentMethod}
+     * @return array{0: ReadyToEatMealSession, 1: ReadyToEatMealSessionDish, 2: PaymentMethod}
      */
     private function liveSession(float $price = 100.0): array
     {
-        $session = OrderSession::factory()->create();
-        $line = SessionDish::factory()->create([
-            'session_id' => $session->session_id,
+        $session = ReadyToEatMealSession::factory()->create();
+        $line = ReadyToEatMealSessionDish::factory()->create([
+            'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
             'dish_id' => Dish::factory()->create(['dish_name' => 'Adobo', 'price' => $price])->dish_id,
             'available_stock' => 10,
         ]);
@@ -34,15 +34,15 @@ class OrderPriceChangeTest extends TestCase
         return [$session, $line, $cash];
     }
 
-    private function setPrice(SessionDish $line, float $price): void
+    private function setPrice(ReadyToEatMealSessionDish $line, float $price): void
     {
         DB::table('dishes')->where('dish_id', $line->dish_id)->update(['price' => $price]);
     }
 
-    private function order(OrderSession $session, PaymentMethod $method, array $items, array $extra = []): array
+    private function order(ReadyToEatMealSession $session, PaymentMethod $method, array $items, array $extra = []): array
     {
         return [
-            'session_id' => $session->session_id,
+            'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
             'payment_method_id' => $method->method_id,
             'items' => $items,
         ] + $extra;
@@ -53,14 +53,14 @@ class OrderPriceChangeTest extends TestCase
         [$session, $line] = $this->liveSession(100);
         $this->actingAs($this->userWith('view menu'));
 
-        $this->getJson(route('menu.stock', ['session_id' => $session->session_id]))
+        $this->getJson(route('menu.stock', ['ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id]))
             ->assertOk()
-            ->assertJsonPath('prices.' . $line->session_dish_id, 100);
+            ->assertJsonPath('prices.' . $line->ready_to_eat_meal_session_dish_id, 100);
 
         $this->setPrice($line, 120.5);
 
-        $this->getJson(route('menu.stock', ['session_id' => $session->session_id]))
-            ->assertJsonPath('prices.' . $line->session_dish_id, 120.5);
+        $this->getJson(route('menu.stock', ['ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id]))
+            ->assertJsonPath('prices.' . $line->ready_to_eat_meal_session_dish_id, 120.5);
     }
 
     public function test_the_feed_has_no_price_for_a_dish_that_was_turned_off_or_a_closed_session(): void
@@ -68,14 +68,14 @@ class OrderPriceChangeTest extends TestCase
         [$session, $line] = $this->liveSession();
         $this->actingAs($this->userWith('view menu'));
 
-        SessionDish::query()->whereKey($line->session_dish_id)->update(['is_available' => false]);
+        ReadyToEatMealSessionDish::query()->whereKey($line->ready_to_eat_meal_session_dish_id)->update(['is_available' => false]);
 
-        $this->getJson(route('menu.stock', ['session_id' => $session->session_id]))
-            ->assertJsonMissingPath('prices.' . $line->session_dish_id);
+        $this->getJson(route('menu.stock', ['ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id]))
+            ->assertJsonMissingPath('prices.' . $line->ready_to_eat_meal_session_dish_id);
 
-        OrderSession::endSession((int) $session->session_id);
+        ReadyToEatMealSession::endSession((int) $session->ready_to_eat_meal_session_id);
 
-        $this->getJson(route('menu.stock', ['session_id' => $session->session_id]))
+        $this->getJson(route('menu.stock', ['ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id]))
             ->assertJsonPath('prices', []);
     }
 
@@ -84,8 +84,8 @@ class OrderPriceChangeTest extends TestCase
         [$session, $line, $cash] = $this->liveSession(100);
 
         $this->actingAs($this->superAdmin())
-            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->session_dish_id => 2], [
-                'expected_prices' => [$line->session_dish_id => '100'],
+            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->ready_to_eat_meal_session_dish_id => 2], [
+                'expected_prices' => [$line->ready_to_eat_meal_session_dish_id => '100'],
             ]))
             ->assertOk()
             ->assertJsonPath('total_amount', 200);
@@ -97,18 +97,18 @@ class OrderPriceChangeTest extends TestCase
         $this->setPrice($line, 120);
 
         $this->actingAs($this->superAdmin())
-            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->session_dish_id => 2], [
-                'expected_prices' => [$line->session_dish_id => '100'],
+            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->ready_to_eat_meal_session_dish_id => 2], [
+                'expected_prices' => [$line->ready_to_eat_meal_session_dish_id => '100'],
             ]))
             ->assertStatus(422)
             ->assertJsonPath('status', 'error')
-            ->assertJsonPath('prices.' . $line->session_dish_id, 120)
-            ->assertJsonPath('stock.' . $line->session_dish_id, 10)
+            ->assertJsonPath('prices.' . $line->ready_to_eat_meal_session_dish_id, 120)
+            ->assertJsonPath('stock.' . $line->ready_to_eat_meal_session_dish_id, 10)
             // The JSON body writes the peso sign as ₱, so the decoded message is checked.
             ->assertJson(fn ($json) => $json->where('message', fn ($message) => str_contains($message, 'Adobo is now ₱120.00 (was ₱100.00)'))->etc());
 
         $this->assertDatabaseCount('orders', 0);
-        $this->assertSame(10, (int) SessionDish::query()->find($line->session_dish_id)->available_stock);
+        $this->assertSame(10, (int) ReadyToEatMealSessionDish::query()->find($line->ready_to_eat_meal_session_dish_id)->available_stock);
     }
 
     public function test_the_same_cart_goes_through_once_the_customer_has_the_new_price(): void
@@ -118,17 +118,17 @@ class OrderPriceChangeTest extends TestCase
         $user = $this->superAdmin();
 
         $this->actingAs($user)
-            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->session_dish_id => 2], [
+            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->ready_to_eat_meal_session_dish_id => 2], [
                 'idempotency_key' => 'cart-1',
-                'expected_prices' => [$line->session_dish_id => '100'],
+                'expected_prices' => [$line->ready_to_eat_meal_session_dish_id => '100'],
             ]))
             ->assertStatus(422);
 
         // The refusal is not remembered: the menu retries with the new price.
         $this->actingAs($user)
-            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->session_dish_id => 2], [
+            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->ready_to_eat_meal_session_dish_id => 2], [
                 'idempotency_key' => 'cart-1',
-                'expected_prices' => [$line->session_dish_id => '120'],
+                'expected_prices' => [$line->ready_to_eat_meal_session_dish_id => '120'],
             ]))
             ->assertOk()
             ->assertJsonPath('total_amount', 240);
@@ -142,8 +142,8 @@ class OrderPriceChangeTest extends TestCase
         $this->setPrice($line, 120);
 
         $this->actingAs($this->superAdmin())
-            ->postJson(route('orders.store'), $this->order($session, $bank, [$line->session_dish_id => 2], [
-                'expected_prices' => [$line->session_dish_id => '100'],
+            ->postJson(route('orders.store'), $this->order($session, $bank, [$line->ready_to_eat_meal_session_dish_id => 2], [
+                'expected_prices' => [$line->ready_to_eat_meal_session_dish_id => '100'],
                 'proof_of_payment' => UploadedFile::fake()->image('proof.jpg'),
             ]))
             ->assertStatus(422);
@@ -155,16 +155,16 @@ class OrderPriceChangeTest extends TestCase
     public function test_one_changed_price_in_a_cart_refuses_the_whole_order(): void
     {
         [$session, $adobo, $cash] = $this->liveSession(100);
-        $rice = SessionDish::factory()->create([
-            'session_id' => $session->session_id,
+        $rice = ReadyToEatMealSessionDish::factory()->create([
+            'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
             'dish_id' => Dish::factory()->create(['dish_name' => 'Rice', 'price' => 20])->dish_id,
             'available_stock' => 10,
         ]);
         $this->setPrice($rice, 25);
 
         $this->actingAs($this->superAdmin())
-            ->postJson(route('orders.store'), $this->order($session, $cash, [$adobo->session_dish_id => 1, $rice->session_dish_id => 1], [
-                'expected_prices' => [$adobo->session_dish_id => '100', $rice->session_dish_id => '20'],
+            ->postJson(route('orders.store'), $this->order($session, $cash, [$adobo->ready_to_eat_meal_session_dish_id => 1, $rice->ready_to_eat_meal_session_dish_id => 1], [
+                'expected_prices' => [$adobo->ready_to_eat_meal_session_dish_id => '100', $rice->ready_to_eat_meal_session_dish_id => '20'],
             ]))
             ->assertStatus(422)
             ->assertJson(fn ($json) => $json
@@ -177,16 +177,16 @@ class OrderPriceChangeTest extends TestCase
     public function test_a_price_change_of_a_dish_not_in_the_cart_does_not_matter(): void
     {
         [$session, $adobo, $cash] = $this->liveSession(100);
-        $rice = SessionDish::factory()->create([
-            'session_id' => $session->session_id,
+        $rice = ReadyToEatMealSessionDish::factory()->create([
+            'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
             'dish_id' => Dish::factory()->create(['price' => 20])->dish_id,
             'available_stock' => 10,
         ]);
         $this->setPrice($rice, 99);
 
         $this->actingAs($this->superAdmin())
-            ->postJson(route('orders.store'), $this->order($session, $cash, [$adobo->session_dish_id => 1], [
-                'expected_prices' => [$adobo->session_dish_id => '100'],
+            ->postJson(route('orders.store'), $this->order($session, $cash, [$adobo->ready_to_eat_meal_session_dish_id => 1], [
+                'expected_prices' => [$adobo->ready_to_eat_meal_session_dish_id => '100'],
             ]))
             ->assertOk();
     }
@@ -196,8 +196,8 @@ class OrderPriceChangeTest extends TestCase
         [$session, $line, $cash] = $this->liveSession(0.10);
 
         $this->actingAs($this->superAdmin())
-            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->session_dish_id => 1], [
-                'expected_prices' => [$line->session_dish_id => '0.1'],
+            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->ready_to_eat_meal_session_dish_id => 1], [
+                'expected_prices' => [$line->ready_to_eat_meal_session_dish_id => '0.1'],
             ]))
             ->assertOk();
     }
@@ -208,7 +208,7 @@ class OrderPriceChangeTest extends TestCase
         $this->setPrice($line, 120);
 
         $this->actingAs($this->superAdmin())
-            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->session_dish_id => 1]))
+            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->ready_to_eat_meal_session_dish_id => 1]))
             ->assertOk()
             ->assertJsonPath('total_amount', 120);
     }
@@ -218,11 +218,11 @@ class OrderPriceChangeTest extends TestCase
         [$session, $line, $cash] = $this->liveSession();
 
         $this->actingAs($this->superAdmin())
-            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->session_dish_id => 1], [
-                'expected_prices' => [$line->session_dish_id => 'cheap'],
+            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->ready_to_eat_meal_session_dish_id => 1], [
+                'expected_prices' => [$line->ready_to_eat_meal_session_dish_id => 'cheap'],
             ]))
             ->assertStatus(422)
-            ->assertJsonValidationErrors('expected_prices.' . $line->session_dish_id);
+            ->assertJsonValidationErrors('expected_prices.' . $line->ready_to_eat_meal_session_dish_id);
     }
 
     public function test_the_menu_marks_each_price_pill_so_the_script_can_update_it(): void
@@ -232,7 +232,7 @@ class OrderPriceChangeTest extends TestCase
         $this->actingAs($this->userWith('view menu'))
             ->get(route('menu.index'))
             ->assertOk()
-            ->assertSee('data-price-label="' . $line->session_dish_id . '"', false)
+            ->assertSee('data-price-label="' . $line->ready_to_eat_meal_session_dish_id . '"', false)
             ->assertSee('data-price-changed=', false);
     }
 }

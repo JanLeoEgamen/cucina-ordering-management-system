@@ -26,7 +26,7 @@ return [
         'title' => 'Dashboard',
         'steps' => [
             ['Your day at a glance', 'This is the first page you see. It shows only the cards your account may follow, so what you see depends on your role. Your open orders are one press away.', 'My Orders', ['card', 'My open orders', '1', ['ORD-1042|Pending'], null]],
-            ['See if ordering is open', 'The order session card tells you whether ordering is open right now and until what time. Press it to go straight to the menu while it is live.', 'Open the menu', ['card', 'Order session', 'Live', ['Open until|12:00', 'Dishes offered|8'], 'Opening the menu']],
+            ['See if ordering is open', 'The Ready-To-Eat Meal Session card tells you whether ordering is open right now and until what time. Press it to go straight to the menu while it is live.', 'Open the menu', ['card', 'Ready-To-Eat Meal Session', 'Live', ['Open until|12:00', 'Dishes offered|8'], 'Opening the menu']],
             ['Switch between sections', 'Cards are grouped into tabs so each topic stays together. A dot on a tab means something in it needs a look, so check those first.', 'Next tab', ['tabs', 'This tab', null, ['Setup checklist|1 left', 'System health|OK'], null]],
             ['Jump to any page', 'The shortcuts list every page you can use. Press one to go there without opening the side menu.', 'My Orders', ['list', 'Jump to…', 'row', ['Follow what you ordered|', 'Order Menu|'], null]],
         ],
@@ -83,25 +83,45 @@ return [
         ],
     ],
 
-    'order-sessions.index' => [
-        'title' => 'Order Sessions',
+    'ready-to-eat-meal-sessions.index' => [
+        'title' => 'Ready-To-Eat Meal Sessions',
         'steps' => [
-            ['Set when it runs', 'A session is the window in which customers can order. Press Add Session and choose its date, start time and end time. Only one session can be live at a time.', 'Add Session', ['form', 'When', null, ['Session Date|Dec 2', 'Start Time|09:00', 'End Time|12:00'], null], 'create order-sessions'],
-            ['Pick the dishes and stock', 'Tick the dishes this session sells and say how many plates of each. Give every ticked dish the same stock in one go, then adjust the ones that differ.', 'Next', ['form', 'Dishes and Stock', null, ['Chicken Adobo|30', 'Pancit|20'], null], 'create order-sessions'],
-            ['Review and create', 'Check the date, the hours and the stock once, then create it. Customers are told a new session is open and can order as soon as it is live.', 'Create Order Session', ['card', 'Review', null, ['Dec 2|09:00 to 12:00', 'Dishes|2', 'Total stock|50'], 'Session created'], 'create order-sessions'],
+            ['Set when it runs', 'A session is the window in which customers can order. Press Add Session and choose its date, start time and end time. Only one session can be live at a time.', 'Add Session', ['form', 'When', null, ['Session Date|Dec 2', 'Start Time|09:00', 'End Time|12:00'], null], 'create ready-to-eat-meal-sessions'],
+            ['Pick the dishes and stock', 'Tick the dishes this session sells and say how many plates of each. Give every ticked dish the same stock in one go, then adjust the ones that differ.', 'Next', ['form', 'Dishes and Stock', null, ['Chicken Adobo|30', 'Pancit|20'], null], 'create ready-to-eat-meal-sessions'],
+            ['Review and create', 'Check the date, the hours and the stock once, then create it. Customers are told a new session is open and can order as soon as it is live.', 'Create Ready-To-Eat Meal Session', ['card', 'Review', null, ['Dec 2|09:00 to 12:00', 'Dishes|2', 'Total stock|50'], 'Session created'], 'create ready-to-eat-meal-sessions'],
+            ['Add many at once', 'Press Import to add sessions from an Excel file: one row per dish, picked from dropdowns. The file is checked first and only today or later is accepted.', 'Import', ['card', 'Check file', null, ['Sessions to add|5', 'Skipped|0'], 'Sessions imported'], 'create ready-to-eat-meal-sessions'],
             ['Read the status', 'Scheduled has not started yet, Live is selling now and Ended is closed. Use the status filter to see only the ones you need.', 'Status', ['list', 'December', 'top', ['Dec 2|Scheduled', 'Dec 1|Live', 'Nov 30|Ended'], null]],
             ['Look inside', 'Press View on a session to see its stock and every order placed in it, and to act on those orders.', 'View', ['list', 'December', 'row', ['Dec 1|Live', 'Nov 30|Ended'], null]],
         ],
     ],
 
-    'order-sessions.show' => [
-        'title' => 'Order Session',
+    'ready-to-eat-meal-sessions.show' => [
+        'title' => 'Ready-To-Eat Meal Session',
         'steps' => [
             ['Read the totals', 'The top of the page sums up the session: its date and hours, how many orders came in, the items sold and the sales so far.', 'Dishes and Stock', ['card', 'Dec 1', 'Live', ['Orders|34', 'Items Sold|58', 'Sales|₱ 5,230'], null]],
             ['Watch the stock', 'Open Dishes and Stock to see how many plates are left and how many were sold for each dish. A dish at zero is sold out and cannot be ordered.', 'Dishes and Stock', ['card', 'Stock', null, ['Chicken Adobo|3 left', 'Pancit|Sold out'], null]],
             ['Handle each order', 'Search and filter the orders of this session, then open one to verify its payment, complete it or cancel it.', 'View order', ['list', 'maria', 'row', ['ORD-1042|Pending', 'ORD-1038|Completed'], null]],
             ['Tell customers it is ready', 'One press notifies every waiting order that is paid in cash or already verified. Each order is announced only once, so you cannot notify anyone twice.', 'Ready for Pick up', ['card', 'Waiting orders', '5', ['ORD-1042|Cash', 'ORD-1040|Verified'], 'Customers notified'], 'complete orders'],
-            ['Close the window', 'End the session early to stop new orders. Only the person who opened it can do this, and orders already placed are kept.', 'End Session', ['card', 'Dec 1', 'Live', ['Open until|12:00'], 'Session ended'], 'end order-sessions'],
+            ['Close the window', 'End the session early to stop new orders. Only the person who opened it can do this, and orders already placed are kept.', 'End Session', ['card', 'Dec 1', 'Live', ['Open until|12:00'], 'Session ended'], 'end ready-to-eat-meal-sessions'],
+        ],
+    ],
+
+    'snack-cart-sessions.index' => [
+        'title' => 'Snack Cart Sessions',
+        'steps' => [
+            ['Open the cart', 'A session is the window in which the snack cart sells. Press Add Session and choose its date, start time and end time. One snack cart session can be live at a time, alongside a meal session.', 'Add Session', ['form', 'When', null, ['Session Date|Dec 2', 'Start Time|09:00', 'End Time|12:00'], null], 'create snack-cart-sessions'],
+            ['Load the cart', 'Tick the dishes the cart carries and say how many plates of each. Customers order them from the same menu and cart as the meals.', 'Next', ['form', 'Dishes and Stock', null, ['Siomai|30', 'Lumpia|20'], null], 'create snack-cart-sessions'],
+            ['Add many at once', 'Press Import to add sessions from an Excel file: one row per dish, picked from dropdowns. The file is checked first and only today or later is accepted.', 'Import', ['card', 'Check file', null, ['Sessions to add|5', 'Skipped|0'], 'Sessions imported'], 'create snack-cart-sessions'],
+            ['Follow the orders', 'A snack cart order is ready as soon as it is placed: the customer collects it any time. Press View to see the orders, check payments and complete them.', 'View', ['list', 'December', 'row', ['Dec 1|Live', 'Nov 30|Ended'], null]],
+        ],
+    ],
+
+    'snack-cart-sessions.show' => [
+        'title' => 'Snack Cart Session',
+        'steps' => [
+            ['Read the totals', 'The top of the page sums up the session: its date and hours, how many orders came in, the items sold and the sales so far.', 'Dishes and Stock', ['card', 'Dec 1', 'Live', ['Orders|34', 'Items Sold|58', 'Sales|₱ 5,230'], null]],
+            ['Handle each order', 'Open an order to verify its payment, complete it when it is collected, or cancel it.', 'View order', ['list', 'maria', 'row', ['ORD-1042|Pending', 'ORD-1038|Completed'], null]],
+            ['Close the window', 'End the session early to stop new orders. Only the person who opened it can do this, and orders already placed are kept.', 'End Session', ['card', 'Dec 1', 'Live', ['Open until|12:00'], 'Session ended'], 'end snack-cart-sessions'],
         ],
     ],
 
@@ -128,7 +148,7 @@ return [
         'title' => 'Orders',
         'steps' => [
             ['Find an order', 'Type words in the search box, or filter by order status, payment status, method, session or dates. Press a column heading to sort. The table shows one page at a time.', 'Order status', ['list', 'maria', 'top', ['ORD-1042|Pending', 'ORD-1038|Completed'], null]],
-            ['Open the details', 'See the dishes, who ordered, how they pay, and any proof of payment or discount ID, all in one place.', 'View', ['list', 'maria', 'row', ['ORD-1042|Pending', 'ORD-1038|Completed'], null]],
+            ['Open the details', 'Click an order to see the dishes, who ordered, how they pay, and any proof of payment or discount ID, all in one place.', 'View order', ['list', 'maria', 'row', ['ORD-1042|Pending', 'ORD-1038|Completed'], null]],
             ['Decide a discount', 'An order waiting for an ID check cannot be completed yet. Look at the ID, then approve or reject the discount. Rejecting puts the price back to the full total.', 'Approve Discount', ['card', 'ORD-1042', 'ID needed', ['Senior Citizen|20% off', 'Total|₱ 212'], 'Discount approved'], 'review discounts', 'discounts.orders'],
             ['Announce it is ready', 'Tell the customer their order can be collected. The order stays pending until you complete it, and each order is announced only once.', 'Ready for Pick up', ['card', 'ORD-1042', 'Pending', ['Payment|Cash on Pick up'], 'Customer notified'], 'complete orders'],
             ['Complete the order', 'Complete it when the customer has collected it. Cash is marked as paid at this moment. Bank and e-wallet payments must be verified first.', 'Complete Order', ['card', 'ORD-1042', 'Pending', ['Payment|Cash on Pick up', 'Total|₱ 265'], 'Order completed'], 'complete orders'],

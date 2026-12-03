@@ -5,9 +5,9 @@ namespace Tests\Feature;
 use App\Models\PreOrderSession;
 use App\Models\PreOrderSessionDish;
 use App\Models\Dish;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\PaymentMethod;
-use App\Models\SessionDish;
+use App\Models\ReadyToEatMealSessionDish;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -30,6 +30,34 @@ class WelcomeTest extends TestCase
             ->assertDontSee('Open dashboard');
     }
 
+    public function test_the_nav_links_only_to_sections_that_are_on_the_page(): void
+    {
+        $this->get('/')->assertOk()
+            ->assertSee('href="#why"', false)
+            ->assertSee('href="#how"', false)
+            ->assertDontSee('href="#menu"', false)
+            ->assertDontSee('href="#pre-orders"', false);
+
+        $session = ReadyToEatMealSession::factory()->create(['start_time' => '00:00:00', 'end_time' => '23:59:59']);
+        ReadyToEatMealSessionDish::factory()->create(['ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id]);
+
+        $this->get('/')->assertOk()
+            ->assertSee('href="#menu"', false)
+            ->assertSee('id="menu"', false)
+            ->assertDontSee('href="#pre-orders"', false);
+    }
+
+    public function test_the_public_text_pages_carry_the_same_nav(): void
+    {
+        foreach (['support', 'privacy-policy', 'terms-of-service'] as $page) {
+            $this->get(route($page))->assertOk()
+                ->assertSee('id="welcome-menu"', false)
+                // The landing page's sections are reached by going back to it.
+                ->assertSee('href="' . route('welcome') . '#how"', false)
+                ->assertSee('href="' . route('terms-of-service') . '"', false);
+        }
+    }
+
     public function test_someone_signed_in_gets_their_way_back_in(): void
     {
         $this->actingAs($this->userWith('view menu'))->get('/')
@@ -47,14 +75,14 @@ class WelcomeTest extends TestCase
     {
         $this->get('/')->assertOk()->assertSee('No session is open right now');
 
-        OrderSession::factory()->create(['start_time' => '00:00:00', 'end_time' => '23:59:59']);
+        ReadyToEatMealSession::factory()->create(['start_time' => '00:00:00', 'end_time' => '23:59:59']);
 
         $this->get('/')->assertOk()->assertSee('Ordering is open')->assertSee('00:00 – 23:59');
     }
 
     public function test_it_names_the_next_session_when_none_is_live(): void
     {
-        OrderSession::factory()->create([
+        ReadyToEatMealSession::factory()->create([
             'order_date' => now()->addDays(3)->toDateString(),
             'start_time' => '08:00:00',
             'end_time' => '12:30:00',
@@ -79,20 +107,20 @@ class WelcomeTest extends TestCase
         // Nothing live: no preview section.
         $this->get('/')->assertOk()->assertDontSee('On the menu now');
 
-        $session = OrderSession::factory()->create(['start_time' => '00:00:00', 'end_time' => '23:59:59']);
-        SessionDish::factory()->create([
-            'session_id' => $session->session_id,
+        $session = ReadyToEatMealSession::factory()->create(['start_time' => '00:00:00', 'end_time' => '23:59:59']);
+        ReadyToEatMealSessionDish::factory()->create([
+            'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
             'dish_id' => Dish::factory()->create(['dish_name' => 'Menu Adobo', 'price' => 123.45])->dish_id,
             'available_stock' => 7,
         ]);
-        SessionDish::factory()->create([
-            'session_id' => $session->session_id,
+        ReadyToEatMealSessionDish::factory()->create([
+            'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
             'dish_id' => Dish::factory()->create(['dish_name' => 'Gone Sinigang', 'price' => 99.00])->dish_id,
             'available_stock' => 0,
         ]);
         // A dish switched off in the masterlist is not advertised.
-        SessionDish::factory()->create([
-            'session_id' => $session->session_id,
+        ReadyToEatMealSessionDish::factory()->create([
+            'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
             'dish_id' => Dish::factory()->create(['dish_name' => 'Hidden Dish', 'is_active' => false])->dish_id,
         ]);
 
@@ -116,11 +144,11 @@ class WelcomeTest extends TestCase
 
     public function test_the_preview_is_closed_with_a_count_when_the_menu_is_longer(): void
     {
-        $session = OrderSession::factory()->create(['start_time' => '00:00:00', 'end_time' => '23:59:59']);
+        $session = ReadyToEatMealSession::factory()->create(['start_time' => '00:00:00', 'end_time' => '23:59:59']);
 
         foreach (range(1, 10) as $number) {
-            SessionDish::factory()->create([
-                'session_id' => $session->session_id,
+            ReadyToEatMealSessionDish::factory()->create([
+                'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
                 'dish_id' => Dish::factory()->create(['dish_name' => sprintf('Dish %02d', $number)])->dish_id,
             ]);
         }
@@ -135,8 +163,8 @@ class WelcomeTest extends TestCase
 
     public function test_signed_in_customers_get_a_direct_order_button_in_the_preview(): void
     {
-        $session = OrderSession::factory()->create(['start_time' => '00:00:00', 'end_time' => '23:59:59']);
-        SessionDish::factory()->create(['session_id' => $session->session_id]);
+        $session = ReadyToEatMealSession::factory()->create(['start_time' => '00:00:00', 'end_time' => '23:59:59']);
+        ReadyToEatMealSessionDish::factory()->create(['ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id]);
 
         $this->actingAs($this->userWith('view menu'))->get('/')->assertOk()
             ->assertSee('Order from the menu')
@@ -164,7 +192,7 @@ class WelcomeTest extends TestCase
             ->assertSee('₱80.00')
             ->assertSee('Log in to pre-order')
             ->assertSee('href="' . route('pre-order-menu.index') . '"', false)
-            // No order session is live, so there is no regular menu preview.
+            // No Ready-To-Eat Meal Session is live, so there is no regular menu preview.
             ->assertDontSee('On the menu now');
 
         $this->actingAs($this->userWith('view pre-order-menu'))->get('/')->assertOk()

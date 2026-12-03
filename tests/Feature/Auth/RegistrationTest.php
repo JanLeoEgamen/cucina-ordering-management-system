@@ -61,7 +61,7 @@ class RegistrationTest extends TestCase
         $this->assertTrue($user->can('create orders'));
         // Customers order; they do not manage anything.
         $this->assertFalse($user->can('view users'));
-        $this->assertFalse($user->can('create order-sessions'));
+        $this->assertFalse($user->can('create ready-to-eat-meal-sessions'));
 
         $this->get('/menu')->assertOk();
     }

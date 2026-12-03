@@ -4,9 +4,9 @@ namespace Tests\Feature;
 
 use App\Mail\NotificationMail;
 use App\Models\Dish;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\PaymentMethod;
-use App\Models\SessionDish;
+use App\Models\ReadyToEatMealSessionDish;
 use App\Models\Setting;
 use App\Models\User;
 use App\Support\OrderNotifier;
@@ -36,12 +36,12 @@ class NotificationEmailTest extends TestCase
         return $user;
     }
 
-    /** @return array{0: OrderSession, 1: SessionDish, 2: PaymentMethod} */
+    /** @return array{0: ReadyToEatMealSession, 1: ReadyToEatMealSessionDish, 2: PaymentMethod} */
     private function menu(int $stock = 10): array
     {
-        $session = OrderSession::factory()->create();
-        $line = SessionDish::factory()->create([
-            'session_id' => $session->session_id,
+        $session = ReadyToEatMealSession::factory()->create();
+        $line = ReadyToEatMealSessionDish::factory()->create([
+            'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
             'dish_id' => Dish::factory()->create(['dish_name' => 'Adobo', 'price' => 50])->dish_id,
             'available_stock' => $stock,
         ]);
@@ -55,9 +55,9 @@ class NotificationEmailTest extends TestCase
         [$session, $line, $cash] = $menu;
 
         $this->actingAs($customer)->postJson(route('orders.store'), [
-            'session_id' => $session->session_id,
+            'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
             'payment_method_id' => $cash->method_id,
-            'items' => [$line->session_dish_id => 1],
+            'items' => [$line->ready_to_eat_meal_session_dish_id => 1],
         ])->assertOk();
     }
 
@@ -141,11 +141,11 @@ class NotificationEmailTest extends TestCase
         Setting::setEmailNotifications(true);
 
         [$session, $line] = $this->menu(1);
-        DB::table('session_dishes')->where('session_dish_id', $line->session_dish_id)->update(['available_stock' => 0]);
+        DB::table('ready_to_eat_meal_session_dishes')->where('ready_to_eat_meal_session_dish_id', $line->ready_to_eat_meal_session_dish_id)->update(['available_stock' => 0]);
         $watcher = $this->watcher();
         $bystander = $this->customer();
 
-        OrderNotifier::deliverSoldOut([$line->session_dish_id], $session->session_id, null);
+        OrderNotifier::deliverSoldOut([$line->ready_to_eat_meal_session_dish_id], $session->ready_to_eat_meal_session_id, null);
 
         Mail::assertSent(NotificationMail::class, 1);
         Mail::assertSent(NotificationMail::class, fn (NotificationMail $mail) => $mail->hasTo($watcher->email)

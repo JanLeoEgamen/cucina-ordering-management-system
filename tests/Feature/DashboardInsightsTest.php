@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Discount;
 use App\Models\Dish;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\Setting;
 use App\Models\User;
 use App\Support\Dashboard;
@@ -68,11 +68,11 @@ class DashboardInsightsTest extends TestCase
 
     public function test_it_warns_when_no_session_is_planned_for_tomorrow(): void
     {
-        $user = $this->userWith('view order-sessions');
+        $user = $this->userWith('view ready-to-eat-meal-sessions');
 
-        $this->assertSame(['No order session is scheduled for tomorrow.'], $this->sentences($user));
+        $this->assertSame(['No Ready-To-Eat Meal Session is scheduled for tomorrow.'], $this->sentences($user));
 
-        OrderSession::factory()->create(['order_date' => '2026-11-27', 'start_time' => '09:00:00', 'end_time' => '17:00:00']);
+        ReadyToEatMealSession::factory()->create(['order_date' => '2026-11-27', 'start_time' => '09:00:00', 'end_time' => '17:00:00']);
 
         $this->assertNull(InsightWidgets::insights($user));
     }
@@ -113,12 +113,12 @@ class DashboardInsightsTest extends TestCase
 
     public function test_the_insights_card_needs_its_permission_and_one_source(): void
     {
-        $this->assertArrayHasKey('insights', Dashboard::widgetsFor($this->userWith('view dashboard-insights', 'view order-sessions')));
-        $this->assertArrayNotHasKey('insights', Dashboard::widgetsFor($this->userWith('view order-sessions')));
+        $this->assertArrayHasKey('insights', Dashboard::widgetsFor($this->userWith('view dashboard-insights', 'view ready-to-eat-meal-sessions')));
+        $this->assertArrayNotHasKey('insights', Dashboard::widgetsFor($this->userWith('view ready-to-eat-meal-sessions')));
         $this->assertArrayNotHasKey('insights', Dashboard::widgetsFor($this->userWith('view dashboard-insights')));
 
-        $this->actingAs($this->userWith('view dashboard-insights', 'view order-sessions'))->get(route('dashboard'))
-            ->assertOk()->assertSee('Worth a look')->assertSee('No order session is scheduled for tomorrow.');
+        $this->actingAs($this->userWith('view dashboard-insights', 'view ready-to-eat-meal-sessions'))->get(route('dashboard'))
+            ->assertOk()->assertSee('Worth a look')->assertSee('No Ready-To-Eat Meal Session is scheduled for tomorrow.');
     }
 
     /* -------- Security -------- */

@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Order;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\Payment;
 use App\Models\PaymentMethod;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -21,10 +21,10 @@ class OrderCompleteTest extends TestCase
     /**
      * An order with a payment by the given method, in the given states.
      */
-    private function order(string $method, string $paymentStatus = 'pending', string $orderStatus = 'pending', ?OrderSession $session = null): Order
+    private function order(string $method, string $paymentStatus = 'pending', string $orderStatus = 'pending', ?ReadyToEatMealSession $session = null): Order
     {
         $order = Order::factory()->create([
-            'session_id' => ($session ?? OrderSession::factory()->create())->session_id,
+            'ready_to_eat_meal_session_id' => ($session ?? ReadyToEatMealSession::factory()->create())->ready_to_eat_meal_session_id,
             'order_status' => $orderStatus,
             'payment_status' => $paymentStatus,
         ]);
@@ -100,7 +100,7 @@ class OrderCompleteTest extends TestCase
         $order = $this->order(PaymentMethod::CASH_ON_PICKUP);
 
         $this->postJson(route('orders.complete', $order->order_id))->assertUnauthorized();
-        $this->actingAs($this->userWith('verify payments', 'view order-sessions'))
+        $this->actingAs($this->userWith('verify payments', 'view ready-to-eat-meal-sessions'))
             ->postJson(route('orders.complete', $order->order_id))
             ->assertForbidden();
 
@@ -138,7 +138,7 @@ class OrderCompleteTest extends TestCase
 
     public function test_the_session_feed_offers_the_right_buttons_for_each_payment_method(): void
     {
-        $session = OrderSession::factory()->create();
+        $session = ReadyToEatMealSession::factory()->create();
         $cash = $this->order(PaymentMethod::CASH_ON_PICKUP, 'pending', 'pending', $session);
         $bankPending = $this->order('GCash', 'pending', 'pending', $session);
         $bankVerified = $this->order('Maya', 'verified', 'pending', $session);
@@ -146,7 +146,7 @@ class OrderCompleteTest extends TestCase
 
         $rows = collect(
             $this->actingAs($this->superAdmin())
-                ->getJson(route('order-sessions.show', $session->session_id), $this->ajax())
+                ->getJson(route('ready-to-eat-meal-sessions.show', $session->ready_to_eat_meal_session_id), $this->ajax())
                 ->assertOk()
                 ->json('data')
         )->keyBy('order_id');
@@ -173,10 +173,10 @@ class OrderCompleteTest extends TestCase
 
     public function test_the_order_details_have_the_complete_button_only_for_those_who_may_complete(): void
     {
-        $session = OrderSession::factory()->create();
-        $url = route('order-sessions.show', $session->session_id);
+        $session = ReadyToEatMealSession::factory()->create();
+        $url = route('ready-to-eat-meal-sessions.show', $session->ready_to_eat_meal_session_id);
 
-        $this->actingAs($this->userWith('view order-sessions', 'complete orders'))
+        $this->actingAs($this->userWith('view ready-to-eat-meal-sessions', 'complete orders'))
             ->get($url)
             ->assertOk()
             ->assertSee('id="order-details-complete"', false)
@@ -185,7 +185,7 @@ class OrderCompleteTest extends TestCase
             ->assertSee('id="order-details-confirm"', false)
             ->assertSee('id="order-details-confirm-go"', false);
 
-        $this->actingAs($this->userWith('view order-sessions'))
+        $this->actingAs($this->userWith('view ready-to-eat-meal-sessions'))
             ->get($url)
             ->assertDontSee('id="order-details-complete"', false);
     }

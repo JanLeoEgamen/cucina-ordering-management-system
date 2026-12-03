@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AnalyticsController;
+use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PreOrderController;
@@ -11,7 +12,8 @@ use App\Http\Controllers\LegalPageController;
 use App\Http\Controllers\DishTypeController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OrderController;
-use App\Http\Controllers\OrderSessionController;
+use App\Http\Controllers\ReadyToEatMealSessionController;
+use App\Http\Controllers\SnackCartSessionController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\DiscountController;
@@ -98,24 +100,42 @@ Route::middleware(['auth', 'profile.complete'])->group(function () {
     Route::delete('/payments/{id}', [PaymentController::class, 'destroy'])
         ->whereNumber('id')->name('payments.destroy');
 
-    // Order sessions: index serves the page and (on an AJAX request) the feed.
-    Route::get('/order-sessions', [OrderSessionController::class, 'index'])->name('order-sessions.index');
-    Route::post('/order-sessions', [OrderSessionController::class, 'store'])->name('order-sessions.store');
+    // Ready-To-Eat Meal Sessions: index serves the page and (on an AJAX request) the feed.
+    Route::get('/ready-to-eat-meal-sessions', [ReadyToEatMealSessionController::class, 'index'])->name('ready-to-eat-meal-sessions.index');
+    Route::post('/ready-to-eat-meal-sessions', [ReadyToEatMealSessionController::class, 'store'])->name('ready-to-eat-meal-sessions.store');
+    Route::get('/ready-to-eat-meal-sessions/import/template', [ReadyToEatMealSessionController::class, 'importTemplate'])->name('ready-to-eat-meal-sessions.import.template');
+    Route::post('/ready-to-eat-meal-sessions/import', [ReadyToEatMealSessionController::class, 'import'])->middleware('throttle:20,1')->name('ready-to-eat-meal-sessions.import');
     // One session on its own page: facts, stock and its orders (table / cards).
-    Route::get('/order-sessions/{id}', [OrderSessionController::class, 'show'])
-        ->whereNumber('id')->name('order-sessions.show');
-    Route::get('/order-sessions/{id}/edit', [OrderSessionController::class, 'edit'])
-        ->whereNumber('id')->name('order-sessions.edit');
-    Route::put('/order-sessions/{id}', [OrderSessionController::class, 'update'])
-        ->whereNumber('id')->name('order-sessions.update');
+    Route::get('/ready-to-eat-meal-sessions/{id}', [ReadyToEatMealSessionController::class, 'show'])
+        ->whereNumber('id')->name('ready-to-eat-meal-sessions.show');
+    Route::get('/ready-to-eat-meal-sessions/{id}/edit', [ReadyToEatMealSessionController::class, 'edit'])
+        ->whereNumber('id')->name('ready-to-eat-meal-sessions.edit');
+    Route::put('/ready-to-eat-meal-sessions/{id}', [ReadyToEatMealSessionController::class, 'update'])
+        ->whereNumber('id')->name('ready-to-eat-meal-sessions.update');
     // Ending is a state change of its own: the creator closes the session by hand.
-    Route::post('/order-sessions/{id}/end', [OrderSessionController::class, 'end'])
-        ->whereNumber('id')->name('order-sessions.end');
+    Route::post('/ready-to-eat-meal-sessions/{id}/end', [ReadyToEatMealSessionController::class, 'end'])
+        ->whereNumber('id')->name('ready-to-eat-meal-sessions.end');
     // Tell every waiting customer of the session that their order is ready for pick up.
-    Route::post('/order-sessions/{id}/announce-ready', [OrderSessionController::class, 'announceReady'])
-        ->whereNumber('id')->name('order-sessions.announce-ready');
-    Route::delete('/order-sessions/{id}', [OrderSessionController::class, 'destroy'])
-        ->whereNumber('id')->name('order-sessions.destroy');
+    Route::post('/ready-to-eat-meal-sessions/{id}/announce-ready', [ReadyToEatMealSessionController::class, 'announceReady'])
+        ->whereNumber('id')->name('ready-to-eat-meal-sessions.announce-ready');
+    Route::delete('/ready-to-eat-meal-sessions/{id}', [ReadyToEatMealSessionController::class, 'destroy'])
+        ->whereNumber('id')->name('ready-to-eat-meal-sessions.destroy');
+
+    // Snack Cart Sessions: the same pages for the second kind of session.
+    Route::get('/snack-cart-sessions', [SnackCartSessionController::class, 'index'])->name('snack-cart-sessions.index');
+    Route::post('/snack-cart-sessions', [SnackCartSessionController::class, 'store'])->name('snack-cart-sessions.store');
+    Route::get('/snack-cart-sessions/import/template', [SnackCartSessionController::class, 'importTemplate'])->name('snack-cart-sessions.import.template');
+    Route::post('/snack-cart-sessions/import', [SnackCartSessionController::class, 'import'])->middleware('throttle:20,1')->name('snack-cart-sessions.import');
+    Route::get('/snack-cart-sessions/{id}', [SnackCartSessionController::class, 'show'])
+        ->whereNumber('id')->name('snack-cart-sessions.show');
+    Route::get('/snack-cart-sessions/{id}/edit', [SnackCartSessionController::class, 'edit'])
+        ->whereNumber('id')->name('snack-cart-sessions.edit');
+    Route::put('/snack-cart-sessions/{id}', [SnackCartSessionController::class, 'update'])
+        ->whereNumber('id')->name('snack-cart-sessions.update');
+    Route::post('/snack-cart-sessions/{id}/end', [SnackCartSessionController::class, 'end'])
+        ->whereNumber('id')->name('snack-cart-sessions.end');
+    Route::delete('/snack-cart-sessions/{id}', [SnackCartSessionController::class, 'destroy'])
+        ->whereNumber('id')->name('snack-cart-sessions.destroy');
 
     // Pre-order sessions (staff): index serves the page and (on an AJAX request) the feed.
     Route::get('/pre-order-sessions', [PreOrderSessionController::class, 'index'])->name('pre-order-sessions.index');
@@ -184,7 +204,13 @@ Route::middleware(['auth', 'profile.complete'])->group(function () {
     Route::get('/notifications/{id}/open', [NotificationController::class, 'open'])
         ->whereNumber('id')->name('notifications.open');
 
-    // System configuration (the default order session window, ...): view settings / edit settings.
+    // Announcements: a message to every account. Permission: send announcements.
+    Route::get('/announcements', [AnnouncementController::class, 'index'])->name('announcements.index');
+    Route::post('/announcements', [AnnouncementController::class, 'store'])->middleware('throttle:6,1')->name('announcements.store');
+    Route::delete('/announcements/{id}', [AnnouncementController::class, 'destroy'])
+        ->whereNumber('id')->name('announcements.destroy');
+
+    // System configuration (the default Ready-To-Eat Meal Session window, ...): view settings / edit settings.
     Route::get('/settings', [SettingController::class, 'index'])->name('settings.index');
     Route::put('/settings', [SettingController::class, 'update'])->name('settings.update');
 

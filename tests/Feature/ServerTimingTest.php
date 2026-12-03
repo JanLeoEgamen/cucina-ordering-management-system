@@ -12,7 +12,7 @@ class ServerTimingTest extends TestCase
 
     public function test_it_is_off_by_default(): void
     {
-        $this->actingAs($this->superAdmin())->getJson(route('order-sessions.index'))
+        $this->actingAs($this->superAdmin())->getJson(route('ready-to-eat-meal-sessions.index'))
             ->assertOk()->assertHeaderMissing('Server-Timing');
     }
 
@@ -20,7 +20,7 @@ class ServerTimingTest extends TestCase
     {
         config(['app.server_timing' => true]);
 
-        $response = $this->actingAs($this->superAdmin())->getJson(route('order-sessions.index'))->assertOk();
+        $response = $this->actingAs($this->superAdmin())->getJson(route('ready-to-eat-meal-sessions.index'))->assertOk();
 
         $this->assertMatchesRegularExpression('/^boot;dur=\d+, total;dur=\d+, db;dur=\d+;desc="\d+ queries", php;desc="[\w-]+, opcache (on|OFF)"$/', $response->headers->get('Server-Timing'));
     }
@@ -29,7 +29,7 @@ class ServerTimingTest extends TestCase
     {
         config(['app.server_timing' => true]);
 
-        $this->actingAs($this->userWith('view order-sessions'))->getJson(route('order-sessions.index'))
+        $this->actingAs($this->userWith('view ready-to-eat-meal-sessions'))->getJson(route('ready-to-eat-meal-sessions.index'))
             ->assertOk()->assertHeaderMissing('Server-Timing');
 
         $this->get(route('login'))->assertHeaderMissing('Server-Timing');

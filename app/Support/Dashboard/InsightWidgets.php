@@ -3,7 +3,7 @@
 namespace App\Support\Dashboard;
 
 use App\Models\Order;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\PaymentMethod;
 use App\Models\User;
 use App\Support\Analytics\KitchenWidgets;
@@ -42,7 +42,7 @@ class InsightWidgets
 
     // The permissions that unlock at least one rule: the widget `requires` one of them.
     public const SOURCES = [
-        'view payments', 'review discounts', 'view order-sessions', 'view analytics-sellout-speed',
+        'view payments', 'review discounts', 'view ready-to-eat-meal-sessions', 'view analytics-sellout-speed',
         'view analytics-prep-suggestions', 'view analytics-sell-through', 'view analytics-sales-summary',
     ];
 
@@ -97,16 +97,17 @@ class InsightWidgets
 
     protected static function tomorrow(User $user): array
     {
-        if (! $user->can('view order-sessions')) {
+        if (! $user->can('view ready-to-eat-meal-sessions')) {
             return [];
         }
 
         $day = now()->addDay()->toDateString();
-        $planned = OrderSession::getAll()->contains(
-            fn (object $session) => substr((string) $session->order_date, 0, 10) === $day && $session->status !== 'ended'
+        $planned = ReadyToEatMealSession::getAll()->contains(
+            fn (object $session) => $session->session_type === ReadyToEatMealSession::READY_TO_EAT
+                && substr((string) $session->order_date, 0, 10) === $day && $session->status !== 'ended'
         );
 
-        return $planned ? [] : [self::insight('pending', __('No order session is scheduled for tomorrow.'), route('order-sessions.index'))];
+        return $planned ? [] : [self::insight('pending', __('No Ready-To-Eat Meal Session is scheduled for tomorrow.'), route('ready-to-eat-meal-sessions.index'))];
     }
 
     // The last seven FULL days against the seven before, so no part of a day is compared.

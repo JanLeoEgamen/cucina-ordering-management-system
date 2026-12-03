@@ -14,13 +14,16 @@
     $window = fn ($session) => substr($session->start_time, 0, 5) . ' – ' . substr($session->end_time, 0, 5);
     $day = fn ($session) => \Illuminate\Support\Carbon::parse($session->order_date)->translatedFormat('D, M j');
 
-    // What is on offer right now, for the preview under the hero: the live order session
+    // What is on offer right now, for the preview under the hero: the live Ready-To-Eat Meal Session
     // and the running pre-order session, each only when it has dishes. Prices and photos are
     // public here; stock is not (a dish is either orderable or "Sold out").
     $previews = [];
 
     if ($menuDishes->isNotEmpty()) {
         $previews[] = [
+            'id' => 'menu',
+            'link' => __('Menu'),
+            'banner' => false,
             'title' => __('On the menu now'),
             'note' => __('Open until :time', ['time' => substr($live->end_time, 0, 5)]),
             'dishes' => $menuDishes,
@@ -35,6 +38,9 @@
 
     if ($preOrderDishes->isNotEmpty()) {
         $previews[] = [
+            'id' => 'pre-orders',
+            'link' => __('Pre-orders'),
+            'banner' => true,
             'title' => __('Pre-orders are open'),
             'note' => __('For events and big groups: at least :min plates per order. Open until :time', ['min' => $preOrderLimits['min'], 'time' => substr($preOrder->end_time, 0, 5)]),
             'dishes' => $preOrderDishes,
@@ -48,7 +54,7 @@
     }
 @endphp
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="motion-safe:scroll-smooth">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -68,28 +74,9 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="bg-gray-50 font-sans text-gray-900 antialiased dark:bg-gray-900 dark:text-gray-100">
-        {{-- Top bar --}}
-        <header class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-5 sm:px-6 lg:px-8">
-            <a href="{{ route('welcome') }}" class="inline-flex items-center gap-2.5">
-                <x-application-logo class="h-9 w-9 fill-current text-gray-900 dark:text-mist" />
-                <span class="text-lg font-semibold tracking-tight">{{ \App\Models\Setting::appName() }}</span>
-            </a>
+        <x-public-nav :sections="array_map(fn (array $preview) => ['#' . $preview['id'], $preview['link']], $previews)" />
 
-            <nav class="flex items-center gap-2 sm:gap-3" aria-label="{{ __('Account') }}">
-                <x-ui.theme-toggle />
-
-                @if ($signedIn)
-                    <a href="{{ route('dashboard') }}" class="{{ $primary }} !px-5 !py-2.5">{{ __('Dashboard') }}</a>
-                @else
-                    <a href="{{ route('login') }}" class="{{ $outline }} !px-5 !py-2.5">{{ __('Log in') }}</a>
-                    @if (Route::has('register'))
-                        <a href="{{ route('register') }}" class="{{ $primary }} hidden !px-5 !py-2.5 sm:inline-flex">{{ __('Sign up') }}</a>
-                    @endif
-                @endif
-            </nav>
-        </header>
-
-        <main class="mx-auto max-w-6xl space-y-6 px-4 pb-16 sm:px-6 lg:px-8">
+        <main class="mx-auto max-w-6xl space-y-6 px-4 pb-16 pt-4 sm:px-6 lg:px-8">
             {{-- Hero --}}
             <section class="relative overflow-hidden rounded-3xl bg-hero p-7 text-white shadow-card sm:p-12 lg:p-14 dark:bg-gray-800 dark:ring-1 dark:ring-white/10">
                 @if ($collage)
@@ -128,7 +115,7 @@
                             </p>
                         @endif
 
-                        <h1 class="mt-6 animate-fade-up text-4xl font-bold leading-[1.1] tracking-tight sm:text-5xl lg:text-6xl" style="animation-delay: 60ms">
+                        <h1 class="mt-6 animate-fade-up text-4xl font-bold leading-[1.1] tracking-tight sm:text-6xl lg:text-7xl" style="animation-delay: 60ms">
                             {{ __('Order fresh,') }}<br>{{ __('pick up fast.') }}
                         </h1>
                         <p class="mt-5 max-w-xl animate-fade-up text-base text-white/70 sm:text-lg" style="animation-delay: 120ms">
@@ -151,7 +138,11 @@
                                         <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
                                     </a>
                                 @endif
-                                <a href="{{ route('login') }}" class="{{ $heroOutline }}">{{ __('Log in') }}</a>
+                                @if ($menuDishes->isNotEmpty())
+                                    <a href="#menu" class="{{ $heroOutline }}">{{ __('See what is cooking') }}</a>
+                                @else
+                                    <a href="{{ route('login') }}" class="{{ $heroOutline }}">{{ __('Log in') }}</a>
+                                @endif
                             @endif
                         </div>
                     </div>
@@ -200,61 +191,79 @@
                  ordering needs an account, so a visitor's button goes through the menu's login and
                  comes back to the menu afterwards. --}}
             @foreach ($previews as $preview)
-                <section aria-labelledby="preview-title-{{ $loop->index }}" class="rounded-2xl bg-white p-5 shadow-card sm:p-6 dark:bg-gray-800">
-                    <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <section id="{{ $preview['id'] }}" aria-labelledby="{{ $preview['id'] }}-title" class="scroll-mt-24 overflow-hidden rounded-2xl bg-white shadow-card dark:bg-gray-800">
+                    <div class="flex flex-col gap-4 px-5 pt-5 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:pt-6 {{ $preview['banner'] ? 'bg-hero pb-5 text-white sm:pb-6 dark:bg-gray-700' : '' }}">
                         <div>
-                            <h2 id="preview-title-{{ $loop->index }}" class="text-lg font-bold">{{ $preview['title'] }}</h2>
-                            <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">{{ $preview['note'] }}</p>
+                            <h2 id="{{ $preview['id'] }}-title" class="text-2xl font-bold tracking-tight">{{ $preview['title'] }}</h2>
+                            <p class="mt-1 text-sm {{ $preview['banner'] ? 'text-white/70' : 'text-gray-500 dark:text-gray-400' }}">{{ $preview['note'] }}</p>
                         </div>
 
                         @if ($signedIn)
                             @if ($preview['allowed'])
-                                <a href="{{ $preview['url'] }}" class="{{ $primary }} shrink-0 !px-5 !py-2.5">{{ $preview['cta'] }}</a>
+                                <a href="{{ $preview['url'] }}" class="{{ $preview['banner'] ? $heroPrimary : $primary }} shrink-0 !px-5 !py-2.5">{{ $preview['cta'] }}</a>
                             @endif
                         @else
-                            <div class="flex shrink-0 flex-wrap gap-2">
-                                <a href="{{ $preview['url'] }}" class="{{ $primary }} !px-5 !py-2.5">{{ $preview['guestCta'] }}</a>
-                                @if (Route::has('register'))
-                                    <a href="{{ route('register') }}" class="{{ $outline }} !px-5 !py-2.5">{{ __('Create an account') }}</a>
-                                @endif
-                            </div>
+                            <a href="{{ $preview['url'] }}" class="{{ $preview['banner'] ? $heroPrimary : $primary }} shrink-0 !px-5 !py-2.5">{{ $preview['guestCta'] }}</a>
                         @endif
                     </div>
 
-                    <ul class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <ul class="flex flex-wrap justify-center gap-3 p-5 sm:p-6">
                         @foreach ($preview['dishes']->take($previewLimit) as $dish)
                             @php($soldOut = $preview['soldOut']($dish))
-                            <li data-preview-dish class="flex items-center gap-3 rounded-xl border border-gray-100 p-2.5 dark:border-gray-700 {{ $soldOut ? 'opacity-60' : '' }}">
-                                <div class="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-gray-100 dark:bg-gray-700">
-                                    <span class="absolute inset-0 flex items-center justify-center text-xl font-bold text-gray-300 dark:text-gray-500" aria-hidden="true">{{ mb_strtoupper(mb_substr($dish->dish_name, 0, 1)) }}</span>
+                            <li data-preview-dish class="w-[calc(50%-0.375rem)] overflow-hidden sm:w-[calc(33.333%-0.5rem)] lg:w-[calc(25%-0.5625rem)] rounded-xl border border-gray-100 dark:border-gray-700 {{ $soldOut ? 'opacity-60' : '' }}">
+                                <div class="relative aspect-[4/3] bg-gray-100 dark:bg-gray-700">
+                                    <span class="absolute inset-0 flex items-center justify-center text-4xl font-bold text-gray-300 dark:text-gray-500" aria-hidden="true">{{ mb_strtoupper(mb_substr($dish->dish_name, 0, 1)) }}</span>
                                     @if ($dish->image)
                                         <img src="{{ $dish->image }}" alt="" loading="lazy" class="absolute inset-0 h-full w-full object-cover" onerror="this.remove()">
                                     @endif
+                                    @if ($soldOut)
+                                        <span class="absolute left-2 top-2 rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-gray-700 shadow-sm dark:bg-gray-900 dark:text-gray-200">{{ __('Sold out') }}</span>
+                                    @endif
                                 </div>
 
-                                <div class="min-w-0">
+                                <div class="p-3">
                                     <h3 class="truncate text-sm font-semibold">{{ $dish->dish_name }}</h3>
-                                    <p class="text-sm tabular-nums text-gray-600 dark:text-gray-300">
+                                    <p class="mt-0.5 text-base font-bold tabular-nums">
                                         ₱{{ number_format((float) $dish->price, 2) }}
-                                        <span class="text-gray-400 dark:text-gray-500">{{ $preview['unit'] }}</span>
+                                        <span class="text-xs font-normal text-gray-400 dark:text-gray-500">{{ $preview['unit'] }}</span>
                                     </p>
-                                    @if ($soldOut)
-                                        <span class="mt-0.5 inline-block rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600 dark:bg-gray-700 dark:text-gray-300">{{ __('Sold out') }}</span>
-                                    @endif
                                 </div>
                             </li>
                         @endforeach
                     </ul>
 
                     @if ($preview['dishes']->count() > $previewLimit)
-                        <p class="mt-3 text-sm text-gray-500 dark:text-gray-400">{{ __('and :count more on the full menu', ['count' => $preview['dishes']->count() - $previewLimit]) }}</p>
+                        <p class="-mt-2 px-5 pb-5 text-sm text-gray-500 sm:px-6 dark:text-gray-400">{{ __('and :count more on the full menu', ['count' => $preview['dishes']->count() - $previewLimit]) }}</p>
                     @endif
                 </section>
             @endforeach
 
+            {{-- Why order here: only things the app really does. --}}
+            <section id="why" aria-labelledby="why-title" class="scroll-mt-24 rounded-3xl bg-white px-6 py-10 shadow-card sm:px-10 sm:py-12 dark:bg-gray-800">
+                <p class="text-center text-sm font-semibold text-indigo-600 dark:text-indigo-300">{{ __('Why order here') }}</p>
+                <h2 id="why-title" class="mt-2 text-center text-2xl font-bold tracking-tight sm:text-3xl">{{ __('Skip the guesswork, enjoy the food') }}</h2>
+
+                <ul class="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+                    @foreach ([
+                        [__('See it before you order'), __('While a session is open, its dishes and prices are right on this page.'), 'M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178zM15 12a3 3 0 11-6 0 3 3 0 016 0z'],
+                        [__('No queueing to order'), __('Order from your phone or computer, then just pick it up.'), 'M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 17.25h3'],
+                        [__('Your plates are held'), __('The moment you place an order, its plates are set aside for you.'), 'M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z'],
+                        [__('Know when it is ready'), __('You get a notification when the kitchen says your order is ready for pick up.'), 'M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0'],
+                    ] as [$title, $text, $icon])
+                        <li class="text-center">
+                            <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-white/10 dark:text-indigo-300">
+                                <svg class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $icon }}" /></svg>
+                            </span>
+                            <h3 class="mt-4 text-base font-bold">{{ $title }}</h3>
+                            <p class="mx-auto mt-1.5 max-w-[16rem] text-sm leading-relaxed text-gray-500 dark:text-gray-400">{{ $text }}</p>
+                        </li>
+                    @endforeach
+                </ul>
+            </section>
+
             {{-- How ordering works --}}
-            <section aria-labelledby="how-title">
-                <h2 id="how-title" class="mb-4 text-sm font-semibold text-gray-500 dark:text-gray-400">{{ __('How ordering works') }}</h2>
+            <section id="how" aria-labelledby="how-title" class="scroll-mt-24 pt-6">
+                <h2 id="how-title" class="mb-8 text-center text-2xl font-bold tracking-tight sm:text-3xl">{{ __('How ordering works') }}</h2>
 
                 <ol class="grid gap-4 sm:grid-cols-3">
                     @foreach ([
@@ -294,14 +303,14 @@
 
             {{-- Closing call to action --}}
             @unless ($signedIn)
-                <section class="rounded-3xl border border-gray-200 px-6 py-10 text-center dark:border-gray-700">
-                    <h2 class="text-2xl font-bold tracking-tight">{{ __('Ready for your first order?') }}</h2>
-                    <p class="mx-auto mt-2 max-w-md text-sm text-gray-500 dark:text-gray-400">{{ __('It takes a minute to sign up, and then the menu is yours to order from.') }}</p>
+                <section class="rounded-3xl bg-hero px-6 py-14 text-center text-white shadow-card dark:bg-gray-800 dark:ring-1 dark:ring-white/10">
+                    <h2 class="text-3xl font-bold tracking-tight sm:text-4xl">{{ __('Ready for your first order?') }}</h2>
+                    <p class="mx-auto mt-3 max-w-md text-sm text-white/70">{{ __('It takes a minute to sign up, and then the menu is yours to order from.') }}</p>
                     <div class="mt-6 flex flex-wrap justify-center gap-3">
                         @if (Route::has('register'))
-                            <a href="{{ route('register') }}" class="{{ $primary }}">{{ __('Create an account') }}</a>
+                            <a href="{{ route('register') }}" class="{{ $heroPrimary }}">{{ __('Create an account') }}</a>
                         @endif
-                        <a href="{{ route('login') }}" class="{{ $outline }}">{{ __('Log in') }}</a>
+                        <a href="{{ route('login') }}" class="{{ $heroOutline }}">{{ __('Log in') }}</a>
                     </div>
                 </section>
             @endunless

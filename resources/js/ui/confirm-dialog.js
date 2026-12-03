@@ -26,6 +26,7 @@ let root = null;
 let settle = null;
 let opener = null;
 let hideTimer = null;
+let wasLocked = false;
 
 const parts = () => ({
     backdrop: root.querySelector('[data-confirm-backdrop]'),
@@ -53,7 +54,7 @@ const finish = (answer) => {
     backdrop.classList.add('opacity-0', 'pointer-events-none');
     panel.classList.remove('!opacity-100', '!scale-100', '!pointer-events-auto');
     panel.setAttribute('aria-hidden', 'true');
-    document.body.classList.remove('overflow-hidden');
+    document.body.classList.toggle('overflow-hidden', wasLocked);
 
     // Once it has faded, take it out of the tab order and the screen readers' reach.
     clearTimeout(hideTimer);
@@ -166,6 +167,7 @@ export function confirmDialog({ title = '', text = '', yes = 'OK', no = 'Cancel'
     clearTimeout(hideTimer);
     root.classList.remove('invisible');
     root.dataset.open = 'true';
+    wasLocked = document.body.classList.contains('overflow-hidden');
     document.body.classList.add('overflow-hidden');
 
     return new Promise((resolve) => {

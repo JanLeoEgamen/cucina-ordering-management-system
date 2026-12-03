@@ -70,7 +70,7 @@ class RolePermissionPickerTest extends TestCase
 
         $groups = $this->actingAs($admin)->getJson(route('roles.edit', $role->id))->assertOk()->json('permission_groups');
 
-        $this->assertSame(['Dish masterlist', 'Order sessions and orders'], array_column($groups, 'label'));
+        $this->assertSame(['Dish masterlist', 'Ready-To-Eat Meal Sessions and orders'], array_column($groups, 'label'));
         $this->assertSame(['Dishes'], array_column($groups[0]['resources'], 'label'));
         $this->assertSame(['View', 'Edit'], array_column($groups[0]['resources'][0]['permissions'], 'action'));
         $this->assertSame([], Role::groupsOf([]));

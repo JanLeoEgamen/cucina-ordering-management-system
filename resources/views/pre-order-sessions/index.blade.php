@@ -12,7 +12,7 @@
         // pr-10 keeps the @tailwindcss/forms chevron from sitting on the value.
         $filter = 'block w-full rounded-full border border-gray-200 bg-white py-2.5 pl-4 pr-10 text-sm leading-5 text-gray-900 focus:border-gray-900 focus:outline-none focus:ring-4 focus:ring-gray-200 sm:w-auto dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:focus:border-gray-300 dark:focus:ring-gray-600';
         $closeButton = 'rounded-full border border-gray-200 p-2.5 text-gray-500 transition hover:bg-gray-100 dark:border-gray-600 hover:text-gray-900 focus:outline-none focus:ring-4 focus:ring-gray-200 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-white';
-        $errorBox = 'mb-4 hidden rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300';
+        $errorBox = 'mt-3 hidden rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300';
     @endphp
 
     <div class="container mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
@@ -62,9 +62,10 @@
         </div>
     </div>
 
-    {{-- Create drawer --}}
-    <x-ui.drawer name="create-pre-order-session-drawer" placement="right" size="lg">
-        <div class="flex items-center justify-between border-b border-gray-100 px-6 py-4 dark:border-gray-700">
+    {{-- Create modal. The errors sit in the sticky header, so a refused save is seen from the bottom too. --}}
+    <x-ui.modal name="create-pre-order-session-modal" size="2xl">
+        <div class="sticky top-0 z-10 border-b border-gray-100 bg-white px-6 py-4 dark:border-gray-700 dark:bg-gray-800">
+            <div class="flex items-center justify-between">
             <h3 class="text-lg font-semibold text-gray-900 dark:text-white">{{ __('Create Pre-Order Session') }}</h3>
             <button type="button" class="{{ $closeButton }}" x-on:click="show = false">
                 <span class="sr-only">{{ __('Close') }}</span>
@@ -72,24 +73,24 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 6L6 18M6 6l12 12" />
                 </svg>
             </button>
+            </div>
+            <div id="create-pre-order-session-errors" role="alert" class="{{ $errorBox }}"></div>
         </div>
 
-        <div class="flex-1 overflow-y-auto p-6">
-            <div id="create-pre-order-session-errors" class="{{ $errorBox }}"></div>
-
             {{-- The `data-*` attributes carry the page wiring to resources/js/pages/pre-order-sessions.js:
-                 which drawer the form lives in, the field used as the confirmation subject and the copy. --}}
+                 which modal the form lives in, the field used as the confirmation subject and the copy. --}}
             <form id="create-pre-order-session-form" method="POST" action="{{ route('pre-order-sessions.store') }}"
-                  data-drawer="create-pre-order-session-drawer"
+                  data-modal="create-pre-order-session-modal"
                   data-subject-field="order_date"
                   data-default-start="{{ $sessionWindow['start_time'] }}"
                   data-default-end="{{ $sessionWindow['end_time'] }}"
                   data-default-min="{{ $preOrderLimits['min'] }}"
                   data-confirm-title="{{ __('Confirm Create') }}"
                   data-confirm-message="{{ __('Are you sure you want to create this pre-order session?') }}"
-                  data-confirm-label="{{ __('Create Pre-Order Session') }}"
-                  class="space-y-5">
+                  data-confirm-label="{{ __('Create Pre-Order Session') }}">
                 @csrf
+
+                <div class="space-y-5 px-6 py-5">
 
                 <div>
                     <label for="create-title" class="{{ $label }}">{{ __('Title') }} <span class="font-normal text-gray-400">({{ __('optional') }})</span></label>
@@ -134,20 +135,21 @@
                     <p class="mb-2 mt-1 text-xs text-gray-500 dark:text-gray-400">
                         {{ __('Tick the dishes this pre-order session offers. There is no stock limit.') }}
                     </p>
-                    <x-ui.dish-stock-list prefix="create" :dishes="$dishes" :stock="false" />
+                    <x-ui.dish-stock-list prefix="create" :dishes="$dishes" :stock="false" height="max-h-[29vh]" />
+                </div>
                 </div>
 
-                <div class="flex justify-end gap-3 border-t border-gray-200 pt-4 dark:border-gray-700">
+                <div class="sticky bottom-0 flex justify-end gap-3 border-t border-gray-100 bg-white px-6 py-4 dark:border-gray-700 dark:bg-gray-800">
                     <button type="button" class="{{ $cancelButton }}" x-on:click="show = false">{{ __('Cancel') }}</button>
                     <button type="submit" id="create-pre-order-session-submit" class="{{ $submitButton }}">{{ __('Create Pre-Order Session') }}</button>
                 </div>
             </form>
-        </div>
-    </x-ui.drawer>
+    </x-ui.modal>
 
-    {{-- Edit drawer --}}
-    <x-ui.drawer name="edit-pre-order-session-drawer" placement="right" size="lg">
-        <div class="flex items-center justify-between border-b border-gray-100 px-6 py-4 dark:border-gray-700">
+    {{-- Edit modal. The errors sit in the sticky header, so a refused save is seen from the bottom too. --}}
+    <x-ui.modal name="edit-pre-order-session-modal" size="2xl">
+        <div class="sticky top-0 z-10 border-b border-gray-100 bg-white px-6 py-4 dark:border-gray-700 dark:bg-gray-800">
+            <div class="flex items-center justify-between">
             <h3 class="text-lg font-semibold text-gray-900 dark:text-white">{{ __('Edit Pre-Order Session') }}</h3>
             <button type="button" class="{{ $closeButton }}" x-on:click="show = false">
                 <span class="sr-only">{{ __('Close') }}</span>
@@ -155,21 +157,21 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 6L6 18M6 6l12 12" />
                 </svg>
             </button>
+            </div>
+            <div id="edit-pre-order-session-errors" role="alert" class="{{ $errorBox }}"></div>
         </div>
 
-        <div class="flex-1 overflow-y-auto p-6">
-            <div id="edit-pre-order-session-errors" class="{{ $errorBox }}"></div>
-
             <form id="edit-pre-order-session-form" method="POST" action=""
-                  data-drawer="edit-pre-order-session-drawer"
+                  data-modal="edit-pre-order-session-modal"
                   data-load-error="{{ __('Unable to load this pre-order session.') }}"
                   data-subject-field="order_date"
                   data-confirm-title="{{ __('Confirm Update') }}"
                   data-confirm-message="{{ __('Are you sure you want to save the changes to this pre-order session?') }}"
-                  data-confirm-label="{{ __('Update Pre-Order Session') }}"
-                  class="space-y-5">
+                  data-confirm-label="{{ __('Update Pre-Order Session') }}">
                 @csrf
                 @method('PUT')
+
+                <div class="space-y-5 px-6 py-5">
 
                 <div>
                     <label for="edit-title" class="{{ $label }}">{{ __('Title') }} <span class="font-normal text-gray-400">({{ __('optional') }})</span></label>
@@ -214,16 +216,16 @@
                     <p class="mb-2 mt-1 text-xs text-gray-500 dark:text-gray-400">
                         {{ __('A dish you untick leaves the pre-order session. Orders already placed keep it.') }}
                     </p>
-                    <x-ui.dish-stock-list prefix="edit" :dishes="$dishes" :stock="false" />
+                    <x-ui.dish-stock-list prefix="edit" :dishes="$dishes" :stock="false" height="max-h-[29vh]" />
+                </div>
                 </div>
 
-                <div class="flex justify-end gap-3 border-t border-gray-200 pt-4 dark:border-gray-700">
+                <div class="sticky bottom-0 flex justify-end gap-3 border-t border-gray-100 bg-white px-6 py-4 dark:border-gray-700 dark:bg-gray-800">
                     <button type="button" class="{{ $cancelButton }}" x-on:click="show = false">{{ __('Cancel') }}</button>
                     <button type="submit" id="edit-pre-order-session-submit" class="{{ $submitButton }}">{{ __('Update Pre-Order Session') }}</button>
                 </div>
             </form>
-        </div>
-    </x-ui.drawer>
+    </x-ui.modal>
 
     <x-delete-confirmation-modal
         title="{{ __('Confirm Delete') }}"

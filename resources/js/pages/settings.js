@@ -6,6 +6,7 @@
  * toast. A validation error stays on the page, with the values the user typed.
  */
 import { showToast } from '../ui/toast';
+import { forgetChanges } from '../ui/unsaved-guard';
 
 const start = ({ signal } = {}) => {
     const form = document.querySelector('#settings-form');
@@ -484,6 +485,7 @@ const start = ({ signal } = {}) => {
             // Saved: what is on the page is now the starting point for the next edit.
             controls.forEach((control) => baseline.set(control, snapshot(control)));
             refreshChanges();
+            forgetChanges(form);
 
             showToast(payload.message);
 

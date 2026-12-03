@@ -3,9 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Dish;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\PaymentMethod;
-use App\Models\SessionDish;
+use App\Models\ReadyToEatMealSessionDish;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
@@ -22,13 +22,13 @@ class OrderConcurrencyTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * @return array{0: OrderSession, 1: SessionDish, 2: PaymentMethod}
+     * @return array{0: ReadyToEatMealSession, 1: ReadyToEatMealSessionDish, 2: PaymentMethod}
      */
     private function liveSession(int $stock = 10, float $price = 5.0): array
     {
-        $session = OrderSession::factory()->create();
-        $line = SessionDish::factory()->create([
-            'session_id' => $session->session_id,
+        $session = ReadyToEatMealSession::factory()->create();
+        $line = ReadyToEatMealSessionDish::factory()->create([
+            'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
             'dish_id' => Dish::factory()->create(['price' => $price])->dish_id,
             'available_stock' => $stock,
         ]);
@@ -37,18 +37,18 @@ class OrderConcurrencyTest extends TestCase
         return [$session, $line, $cash];
     }
 
-    private function order(OrderSession $session, PaymentMethod $method, array $items, array $extra = []): array
+    private function order(ReadyToEatMealSession $session, PaymentMethod $method, array $items, array $extra = []): array
     {
         return [
-            'session_id' => $session->session_id,
+            'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
             'payment_method_id' => $method->method_id,
             'items' => $items,
         ] + $extra;
     }
 
-    private function stockOf(SessionDish $line): int
+    private function stockOf(ReadyToEatMealSessionDish $line): int
     {
-        return (int) SessionDish::query()->find($line->session_dish_id)->available_stock;
+        return (int) ReadyToEatMealSessionDish::query()->find($line->ready_to_eat_meal_session_dish_id)->available_stock;
     }
 
     /* ---- the live stock feed ------------------------------------------- */
@@ -58,7 +58,7 @@ class OrderConcurrencyTest extends TestCase
         [$session] = $this->liveSession();
 
         $this->actingAs($this->userWith())
-            ->getJson(route('menu.stock', ['session_id' => $session->session_id]))
+            ->getJson(route('menu.stock', ['ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id]))
             ->assertForbidden();
     }
 
@@ -67,10 +67,10 @@ class OrderConcurrencyTest extends TestCase
         [$session, $line] = $this->liveSession(7);
 
         $this->actingAs($this->userWith('view menu'))
-            ->getJson(route('menu.stock', ['session_id' => $session->session_id]))
+            ->getJson(route('menu.stock', ['ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id]))
             ->assertOk()
             ->assertJsonPath('live', true)
-            ->assertJsonPath('stock.' . $line->session_dish_id, 7)
+            ->assertJsonPath('stock.' . $line->ready_to_eat_meal_session_dish_id, 7)
             ->assertHeader('Cache-Control', 'no-store, private');
     }
 
@@ -80,27 +80,27 @@ class OrderConcurrencyTest extends TestCase
         $admin = $this->superAdmin();
 
         $this->actingAs($admin)
-            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->session_dish_id => 2]))
+            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->ready_to_eat_meal_session_dish_id => 2]))
             ->assertOk();
 
-        $this->getJson(route('menu.stock', ['session_id' => $session->session_id]))
-            ->assertJsonPath('stock.' . $line->session_dish_id, 3);
+        $this->getJson(route('menu.stock', ['ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id]))
+            ->assertJsonPath('stock.' . $line->ready_to_eat_meal_session_dish_id, 3);
 
         $orderId = (int) \DB::table('orders')->value('order_id');
 
         $this->postJson(route('orders.cancel', $orderId))->assertOk();
 
-        $this->getJson(route('menu.stock', ['session_id' => $session->session_id]))
-            ->assertJsonPath('stock.' . $line->session_dish_id, 5);
+        $this->getJson(route('menu.stock', ['ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id]))
+            ->assertJsonPath('stock.' . $line->ready_to_eat_meal_session_dish_id, 5);
     }
 
     public function test_the_stock_feed_says_when_the_session_is_no_longer_live(): void
     {
         [$session, $line] = $this->liveSession();
-        OrderSession::endSession((int) $session->session_id);
+        ReadyToEatMealSession::endSession((int) $session->ready_to_eat_meal_session_id);
 
         $this->actingAs($this->userWith('view menu'))
-            ->getJson(route('menu.stock', ['session_id' => $session->session_id]))
+            ->getJson(route('menu.stock', ['ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id]))
             ->assertOk()
             ->assertJsonPath('live', false)
             ->assertJsonPath('stock', []);
@@ -111,11 +111,11 @@ class OrderConcurrencyTest extends TestCase
     public function test_a_dish_that_was_turned_off_leaves_the_stock_feed(): void
     {
         [$session, $line] = $this->liveSession();
-        SessionDish::query()->whereKey($line->session_dish_id)->update(['is_available' => false]);
+        ReadyToEatMealSessionDish::query()->whereKey($line->ready_to_eat_meal_session_dish_id)->update(['is_available' => false]);
 
         $this->actingAs($this->userWith('view menu'))
-            ->getJson(route('menu.stock', ['session_id' => $session->session_id]))
-            ->assertJsonMissingPath('stock.' . $line->session_dish_id);
+            ->getJson(route('menu.stock', ['ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id]))
+            ->assertJsonMissingPath('stock.' . $line->ready_to_eat_meal_session_dish_id);
     }
 
     /* ---- placing orders at the same time ------------------------------- */
@@ -125,12 +125,12 @@ class OrderConcurrencyTest extends TestCase
         [$session, $line, $cash] = $this->liveSession(1);
 
         $this->actingAs($this->superAdmin())
-            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->session_dish_id => 1]))
+            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->ready_to_eat_meal_session_dish_id => 1]))
             ->assertOk();
 
         // The second customer still holds a menu that showed one plate.
         $this->actingAs($this->superAdmin())
-            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->session_dish_id => 1]))
+            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->ready_to_eat_meal_session_dish_id => 1]))
             ->assertStatus(422);
 
         $this->assertDatabaseCount('orders', 1);
@@ -142,10 +142,10 @@ class OrderConcurrencyTest extends TestCase
         [$session, $line, $cash] = $this->liveSession(2);
 
         $this->actingAs($this->superAdmin())
-            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->session_dish_id => 5]))
+            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->ready_to_eat_meal_session_dish_id => 5]))
             ->assertStatus(422)
             ->assertJsonPath('status', 'error')
-            ->assertJsonPath('stock.' . $line->session_dish_id, 2)
+            ->assertJsonPath('stock.' . $line->ready_to_eat_meal_session_dish_id, 2)
             ->assertSee('Only 2 left of');
     }
 
@@ -154,7 +154,7 @@ class OrderConcurrencyTest extends TestCase
         [$session, $line, $cash] = $this->liveSession(0);
 
         $this->actingAs($this->superAdmin())
-            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->session_dish_id => 1]))
+            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->ready_to_eat_meal_session_dish_id => 1]))
             ->assertStatus(422)
             ->assertSee('is sold out');
     }
@@ -169,7 +169,7 @@ class OrderConcurrencyTest extends TestCase
         $this->assertTrue($held->get());
 
         $this->actingAs($user)
-            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->session_dish_id => 1]))
+            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->ready_to_eat_meal_session_dish_id => 1]))
             ->assertStatus(409);
 
         $this->assertDatabaseCount('orders', 0);
@@ -178,7 +178,7 @@ class OrderConcurrencyTest extends TestCase
         // Once it is done, the customer can order again.
         $held->release();
 
-        $this->postJson(route('orders.store'), $this->order($session, $cash, [$line->session_dish_id => 1]))
+        $this->postJson(route('orders.store'), $this->order($session, $cash, [$line->ready_to_eat_meal_session_dish_id => 1]))
             ->assertOk();
     }
 
@@ -188,18 +188,18 @@ class OrderConcurrencyTest extends TestCase
         $user = $this->superAdmin();
 
         $this->actingAs($user)
-            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->session_dish_id => 9]))
+            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->ready_to_eat_meal_session_dish_id => 9]))
             ->assertStatus(422);
 
         // Not a 409: the refusal did not leave the customer locked out.
-        $this->postJson(route('orders.store'), $this->order($session, $cash, [$line->session_dish_id => 1]))
+        $this->postJson(route('orders.store'), $this->order($session, $cash, [$line->ready_to_eat_meal_session_dish_id => 1]))
             ->assertOk();
     }
 
     public function test_a_retry_with_the_same_key_returns_the_same_receipt_and_takes_stock_once(): void
     {
         [$session, $line, $cash] = $this->liveSession(10);
-        $payload = $this->order($session, $cash, [$line->session_dish_id => 2], ['idempotency_key' => 'abc-123']);
+        $payload = $this->order($session, $cash, [$line->ready_to_eat_meal_session_dish_id => 2], ['idempotency_key' => 'abc-123']);
         $user = $this->superAdmin();
 
         $first = $this->actingAs($user)->postJson(route('orders.store'), $payload)->assertOk();
@@ -216,8 +216,8 @@ class OrderConcurrencyTest extends TestCase
         [$session, $line, $cash] = $this->liveSession(10);
         $user = $this->superAdmin();
 
-        $this->actingAs($user)->postJson(route('orders.store'), $this->order($session, $cash, [$line->session_dish_id => 1], ['idempotency_key' => 'one']))->assertOk();
-        $this->actingAs($user)->postJson(route('orders.store'), $this->order($session, $cash, [$line->session_dish_id => 1], ['idempotency_key' => 'two']))->assertOk();
+        $this->actingAs($user)->postJson(route('orders.store'), $this->order($session, $cash, [$line->ready_to_eat_meal_session_dish_id => 1], ['idempotency_key' => 'one']))->assertOk();
+        $this->actingAs($user)->postJson(route('orders.store'), $this->order($session, $cash, [$line->ready_to_eat_meal_session_dish_id => 1], ['idempotency_key' => 'two']))->assertOk();
 
         $this->assertDatabaseCount('orders', 2);
         $this->assertSame(8, $this->stockOf($line));
@@ -226,7 +226,7 @@ class OrderConcurrencyTest extends TestCase
     public function test_the_same_key_from_another_customer_is_not_a_replay(): void
     {
         [$session, $line, $cash] = $this->liveSession(10);
-        $payload = $this->order($session, $cash, [$line->session_dish_id => 1], ['idempotency_key' => 'shared']);
+        $payload = $this->order($session, $cash, [$line->ready_to_eat_meal_session_dish_id => 1], ['idempotency_key' => 'shared']);
 
         $this->actingAs($this->superAdmin())->postJson(route('orders.store'), $payload)->assertOk();
         $this->actingAs($this->superAdmin())->postJson(route('orders.store'), $payload)->assertOk();
@@ -236,18 +236,18 @@ class OrderConcurrencyTest extends TestCase
 
     public function test_orders_for_the_same_dishes_in_any_order_both_succeed(): void
     {
-        $session = OrderSession::factory()->create();
+        $session = ReadyToEatMealSession::factory()->create();
         $cash = PaymentMethod::factory()->create(['method_name' => PaymentMethod::CASH_ON_PICKUP]);
-        $a = SessionDish::factory()->create(['session_id' => $session->session_id, 'dish_id' => Dish::factory()->create()->dish_id, 'available_stock' => 5]);
-        $b = SessionDish::factory()->create(['session_id' => $session->session_id, 'dish_id' => Dish::factory()->create()->dish_id, 'available_stock' => 5]);
+        $a = ReadyToEatMealSessionDish::factory()->create(['ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id, 'dish_id' => Dish::factory()->create()->dish_id, 'available_stock' => 5]);
+        $b = ReadyToEatMealSessionDish::factory()->create(['ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id, 'dish_id' => Dish::factory()->create()->dish_id, 'available_stock' => 5]);
 
         // The cart order of the two customers is crosswise: this is the shape
         // that deadlocks MySQL unless the lines are reserved in a fixed order.
         $this->actingAs($this->superAdmin())
-            ->postJson(route('orders.store'), $this->order($session, $cash, [$a->session_dish_id => 1, $b->session_dish_id => 1]))
+            ->postJson(route('orders.store'), $this->order($session, $cash, [$a->ready_to_eat_meal_session_dish_id => 1, $b->ready_to_eat_meal_session_dish_id => 1]))
             ->assertOk();
         $this->actingAs($this->superAdmin())
-            ->postJson(route('orders.store'), $this->order($session, $cash, [$b->session_dish_id => 2, $a->session_dish_id => 2]))
+            ->postJson(route('orders.store'), $this->order($session, $cash, [$b->ready_to_eat_meal_session_dish_id => 2, $a->ready_to_eat_meal_session_dish_id => 2]))
             ->assertOk();
 
         $this->assertSame(2, $this->stockOf($a));
@@ -256,13 +256,13 @@ class OrderConcurrencyTest extends TestCase
 
     public function test_a_failed_multi_dish_order_takes_nothing(): void
     {
-        $session = OrderSession::factory()->create();
+        $session = ReadyToEatMealSession::factory()->create();
         $cash = PaymentMethod::factory()->create(['method_name' => PaymentMethod::CASH_ON_PICKUP]);
-        $plenty = SessionDish::factory()->create(['session_id' => $session->session_id, 'dish_id' => Dish::factory()->create()->dish_id, 'available_stock' => 5]);
-        $short = SessionDish::factory()->create(['session_id' => $session->session_id, 'dish_id' => Dish::factory()->create()->dish_id, 'available_stock' => 1]);
+        $plenty = ReadyToEatMealSessionDish::factory()->create(['ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id, 'dish_id' => Dish::factory()->create()->dish_id, 'available_stock' => 5]);
+        $short = ReadyToEatMealSessionDish::factory()->create(['ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id, 'dish_id' => Dish::factory()->create()->dish_id, 'available_stock' => 1]);
 
         $this->actingAs($this->superAdmin())
-            ->postJson(route('orders.store'), $this->order($session, $cash, [$plenty->session_dish_id => 2, $short->session_dish_id => 3]))
+            ->postJson(route('orders.store'), $this->order($session, $cash, [$plenty->ready_to_eat_meal_session_dish_id => 2, $short->ready_to_eat_meal_session_dish_id => 3]))
             ->assertStatus(422);
 
         $this->assertSame(5, $this->stockOf($plenty));
@@ -277,7 +277,7 @@ class OrderConcurrencyTest extends TestCase
         $bank = PaymentMethod::factory()->create(['method_name' => 'GCash']);
 
         $this->actingAs($this->superAdmin())
-            ->postJson(route('orders.store'), $this->order($session, $bank, [$line->session_dish_id => 5], [
+            ->postJson(route('orders.store'), $this->order($session, $bank, [$line->ready_to_eat_meal_session_dish_id => 5], [
                 'proof_of_payment' => UploadedFile::fake()->image('proof.jpg'),
             ]))
             ->assertStatus(422);
@@ -288,9 +288,9 @@ class OrderConcurrencyTest extends TestCase
     public function test_reserve_refuses_a_dish_that_was_just_turned_off(): void
     {
         [, $line] = $this->liveSession(5);
-        SessionDish::query()->whereKey($line->session_dish_id)->update(['is_available' => false]);
+        ReadyToEatMealSessionDish::query()->whereKey($line->ready_to_eat_meal_session_dish_id)->update(['is_available' => false]);
 
-        $this->assertFalse(SessionDish::reserve((int) $line->session_dish_id, 1));
+        $this->assertFalse(ReadyToEatMealSessionDish::reserve((int) $line->ready_to_eat_meal_session_dish_id, 1));
         $this->assertSame(5, $this->stockOf($line));
     }
 
@@ -302,7 +302,7 @@ class OrderConcurrencyTest extends TestCase
         $off = PaymentMethod::factory()->create(['method_name' => 'Maya', 'is_active' => false]);
 
         $this->actingAs($this->superAdmin())
-            ->postJson(route('orders.store'), $this->order($session, $off, [$line->session_dish_id => 1], [
+            ->postJson(route('orders.store'), $this->order($session, $off, [$line->ready_to_eat_meal_session_dish_id => 1], [
                 'proof_of_payment' => UploadedFile::fake()->image('proof.jpg'),
             ]))
             ->assertStatus(422)
@@ -316,7 +316,7 @@ class OrderConcurrencyTest extends TestCase
         [$session, $line, $cash] = $this->liveSession(10, 0.10);
 
         $this->actingAs($this->superAdmin())
-            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->session_dish_id => 3]))
+            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->ready_to_eat_meal_session_dish_id => 3]))
             ->assertOk();
 
         // 3 x 0.10 as floats is 0.30000000000000004.
@@ -343,7 +343,7 @@ class OrderConcurrencyTest extends TestCase
         $admin = $this->superAdmin();
 
         $this->actingAs($admin)
-            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->session_dish_id => 2]))
+            ->postJson(route('orders.store'), $this->order($session, $cash, [$line->ready_to_eat_meal_session_dish_id => 2]))
             ->assertOk();
 
         $orderId = (int) \DB::table('orders')->value('order_id');

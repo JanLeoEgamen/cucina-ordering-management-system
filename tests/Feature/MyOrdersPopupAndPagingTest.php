@@ -9,8 +9,8 @@ use App\Models\PreOrderSessionDish;
 use App\Models\Dish;
 use App\Models\Order;
 use App\Models\OrderItem;
-use App\Models\OrderSession;
-use App\Models\SessionDish;
+use App\Models\ReadyToEatMealSession;
+use App\Models\ReadyToEatMealSessionDish;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -37,13 +37,13 @@ class MyOrdersPopupAndPagingTest extends TestCase
      */
     private function orders(User $user, int $count): array
     {
-        $session = OrderSession::factory()->create();
+        $session = ReadyToEatMealSession::factory()->create();
         $orders = [];
 
         for ($number = 1; $number <= $count; $number++) {
             $orders[] = Order::factory()->create([
                 'user_id' => $user->id,
-                'session_id' => $session->session_id,
+                'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
                 'order_number' => sprintf('ORD-T-%03d', $number),
             ]);
         }
@@ -185,12 +185,12 @@ class MyOrdersPopupAndPagingTest extends TestCase
     {
         $customer = $this->customer();
         [$order] = $this->orders($customer, 1);
-        $line = SessionDish::factory()->create([
-            'session_id' => $order->session_id,
+        $line = ReadyToEatMealSessionDish::factory()->create([
+            'ready_to_eat_meal_session_id' => $order->ready_to_eat_meal_session_id,
             'dish_id' => Dish::factory()->create(['dish_name' => 'Beef Caldereta'])->dish_id,
         ]);
         OrderItem::factory()->create([
-            'order_id' => $order->order_id, 'session_dish_id' => $line->session_dish_id,
+            'order_id' => $order->order_id, 'ready_to_eat_meal_session_dish_id' => $line->ready_to_eat_meal_session_dish_id,
             'quantity' => 3, 'unit_price' => 120, 'sub_total' => 360,
         ]);
 
@@ -215,7 +215,7 @@ class MyOrdersPopupAndPagingTest extends TestCase
     public function test_the_popup_data_has_no_staff_fields_and_no_action_urls_even_for_a_staff_member(): void
     {
         // Someone who is staff AND orders for themselves: the popup must stay read only.
-        $staff = $this->userWith('view my orders', 'complete orders', 'cancel orders', 'verify payments', 'reject payments', 'view order-sessions');
+        $staff = $this->userWith('view my orders', 'complete orders', 'cancel orders', 'verify payments', 'reject payments', 'view ready-to-eat-meal-sessions');
         $this->orders($staff, 1);
 
         $data = $this->cards($this->actingAs($staff)->get(route('my-orders.index'))->assertOk()->getContent())['ORD-T-001'];

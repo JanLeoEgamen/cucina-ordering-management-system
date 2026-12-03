@@ -4,9 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\Discount;
 use App\Models\Dish;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\PaymentMethod;
-use App\Models\SessionDish;
+use App\Models\ReadyToEatMealSessionDish;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -21,9 +21,9 @@ class DiscountCheckoutTest extends TestCase
 {
     use RefreshDatabase;
 
-    private OrderSession $session;
+    private ReadyToEatMealSession $session;
 
-    private SessionDish $line;
+    private ReadyToEatMealSessionDish $line;
 
     private PaymentMethod $cash;
 
@@ -36,10 +36,10 @@ class DiscountCheckoutTest extends TestCase
         Storage::fake('public');
         Storage::fake('local');
 
-        $this->session = OrderSession::factory()->create();
+        $this->session = ReadyToEatMealSession::factory()->create();
         // 2 plates at 100 = a subtotal of 200.
-        $this->line = SessionDish::factory()->create([
-            'session_id' => $this->session->session_id,
+        $this->line = ReadyToEatMealSessionDish::factory()->create([
+            'ready_to_eat_meal_session_id' => $this->session->ready_to_eat_meal_session_id,
             'dish_id' => Dish::factory()->create(['dish_name' => 'Adobo', 'price' => 100])->dish_id,
             'available_stock' => 10,
         ]);
@@ -60,9 +60,9 @@ class DiscountCheckoutTest extends TestCase
         $method ??= $this->cash;
 
         $payload = [
-            'session_id' => $this->session->session_id,
+            'ready_to_eat_meal_session_id' => $this->session->ready_to_eat_meal_session_id,
             'payment_method_id' => $method->method_id,
-            'items' => [$this->line->session_dish_id => 2],
+            'items' => [$this->line->ready_to_eat_meal_session_dish_id => 2],
         ] + $extra;
 
         if ($discount) {
@@ -193,7 +193,7 @@ class DiscountCheckoutTest extends TestCase
             ->assertJsonValidationErrors('discount_proof');
 
         $this->assertDatabaseCount('orders', 0);
-        $this->assertSame(10, (int) SessionDish::query()->find($this->line->session_dish_id)->available_stock);
+        $this->assertSame(10, (int) ReadyToEatMealSessionDish::query()->find($this->line->ready_to_eat_meal_session_dish_id)->available_stock);
     }
 
     public function test_the_id_must_be_a_raster_picture(): void
@@ -228,7 +228,7 @@ class DiscountCheckoutTest extends TestCase
         }
 
         $this->assertDatabaseCount('orders', 0);
-        $this->assertSame(10, (int) SessionDish::query()->find($this->line->session_dish_id)->available_stock);
+        $this->assertSame(10, (int) ReadyToEatMealSessionDish::query()->find($this->line->ready_to_eat_meal_session_dish_id)->available_stock);
         $this->assertSame([], Storage::disk('local')->allFiles());
     }
 
@@ -368,7 +368,7 @@ class DiscountCheckoutTest extends TestCase
         $this->assertStringContainsString('₱200.00', $payment->rejection_reason);
 
         // The plates stay held: the customer can fix the payment (resend a proof or switch to cash).
-        $this->assertSame(8, (int) SessionDish::query()->find($this->line->session_dish_id)->available_stock);
+        $this->assertSame(8, (int) ReadyToEatMealSessionDish::query()->find($this->line->ready_to_eat_meal_session_dish_id)->available_stock);
         $this->actingAs($customer)->postJson(route('my-orders.payment.cash', $id))->assertOk();
 
         $note = DB::table('user_notifications')->where('user_id', $customer->id)->where('type', 'discount_rejected')->first();
@@ -548,7 +548,7 @@ class DiscountCheckoutTest extends TestCase
         $this->assertStringContainsString('₱160.00', $payment->rejection_reason);
         $this->assertDatabaseHas('orders', ['order_id' => $id, 'payment_status' => 'rejected']);
         // The plates stay held.
-        $this->assertSame(8, (int) SessionDish::query()->find($this->line->session_dish_id)->available_stock);
+        $this->assertSame(8, (int) ReadyToEatMealSessionDish::query()->find($this->line->ready_to_eat_meal_session_dish_id)->available_stock);
     }
 
     public function test_sending_the_id_again_is_refused_when_it_does_not_apply(): void

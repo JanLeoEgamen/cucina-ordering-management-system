@@ -5,9 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\PreOrderSession;
 use App\Models\PreOrderSessionDish;
 use App\Models\Dish;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\PaymentMethod;
-use App\Models\SessionDish;
+use App\Models\ReadyToEatMealSessionDish;
 
 // The public landing page. It tells a visitor what the app is for and whether ordering is
 // open right now (the session that is live, else the next one that is scheduled), and
@@ -22,8 +22,10 @@ class WelcomeController extends Controller
 
     public function __invoke()
     {
-        $sessions = OrderSession::getAll();
-        $live = $sessions->first(fn (object $session) => $session->status === 'live');
+        $sessions = ReadyToEatMealSession::getAll();
+        // Every running session (a meal one first): ordering is open when any is.
+        $running = $sessions->where('status', 'live')->sortBy('session_type')->values();
+        $live = $running->first();
         $preOrder = PreOrderSession::live();
 
         return view('welcome', [
@@ -35,8 +37,8 @@ class WelcomeController extends Controller
             'paymentMethods' => PaymentMethod::activeOptions()->pluck('method_name'),
             // The hero's collage of available dishes (names and photos only; empty without dishes).
             'collage' => Dish::collageColumns(),
-            // What the live order session offers (the same dishes as the menu), as a preview.
-            'menuDishes' => $live ? SessionDish::offeredForSession($live->session_id) : collect(),
+            // What the live Ready-To-Eat Meal Session offers (the same dishes as the menu), as a preview.
+            'menuDishes' => $running->flatMap(fn (object $session) => ReadyToEatMealSessionDish::offeredForSession($session->ready_to_eat_meal_session_id)),
             // The running pre-order session, its dishes and the plates one order must hold.
             'preOrder' => $preOrder,
             'preOrderDishes' => $preOrder ? PreOrderSessionDish::offeredForSession($preOrder->pre_order_session_id) : collect(),

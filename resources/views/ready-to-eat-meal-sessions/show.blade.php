@@ -10,35 +10,35 @@
 
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-                <a href="{{ route('order-sessions.index') }}"
+                <a href="{{ route($kind['resource'] . '.index') }}"
                    class="inline-flex items-center gap-1 text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400">
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
-                    {{ __('Order Sessions') }}
+                    {{ __(':kinds', ['kind' => $kind['label']]) }}
                 </a>
 
                 <div class="flex items-center gap-2 mt-1">
                     <h2 class="flex flex-wrap items-center gap-2 text-xl font-semibold text-gray-900 dark:text-white">
-                        {{ __('Order Session') }} · {{ $date }}
+                        {{ __(':kind', ['kind' => $kind['label']]) }} · {{ $date }}
                         {!! $statusBadge !!}
                     </h2>
                     <x-module-guide />
                 </div>
             </div>
 
-            <div class="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+            <div class="flex flex-wrap gap-2">
                 {{-- Tell every waiting customer their order can be collected. Disabled while no
                      order qualifies (payment verified or cash, not announced yet). --}}
                 @if ($canAnnounce)
                     <button type="button" id="announce-ready"
                             @disabled($waitingCount === 0)
-                            data-announce-url="{{ route('order-sessions.announce-ready', $session->session_id) }}"
+                            data-announce-url="{{ route($kind['resource'] . '.announce-ready', $session->ready_to_eat_meal_session_id) }}"
                             data-subject="{{ $date }}"
                             data-title="{{ __('Confirm Announcement') }}"
                             data-message="{{ __('Tell the customers of :count waiting order(s) that their order is ready for pick up?', ['count' => $waitingCount]) }}"
                             data-label="{{ __('Announce Ready') }}"
-                            class="inline-flex w-full items-center justify-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-300 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto dark:focus:ring-indigo-800">
+                            class="header-pill border-transparent bg-indigo-600 text-white hover:bg-indigo-700 focus:ring-indigo-300 disabled:cursor-not-allowed disabled:opacity-50 dark:focus:ring-indigo-800">
                         {{ __('Ready for Pick up') }}
                         <span class="ml-2 rounded-full bg-white/20 px-2 py-0.5 text-xs tabular-nums">{{ $waitingCount }}</span>
                     </button>
@@ -48,9 +48,9 @@
                      them, and only while the session is still open. --}}
                 @if ($canEnd)
                     <button type="button" id="end-session"
-                            data-end-url="{{ route('order-sessions.end', $session->session_id) }}"
+                            data-end-url="{{ route($kind['resource'] . '.end', $session->ready_to_eat_meal_session_id) }}"
                             data-subject="{{ $date }}"
-                            class="inline-flex w-full items-center justify-center rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-amber-600 focus:outline-none focus:ring-4 focus:ring-amber-300 sm:w-auto dark:focus:ring-amber-800">
+                            class="header-pill border-transparent bg-amber-500 text-white hover:bg-amber-600 focus:ring-amber-300 dark:focus:ring-amber-800">
                         {{ __('End Session') }}
                     </button>
                 @endif
@@ -169,9 +169,9 @@
             </x-ui.table-toolbar>
 
             {{-- Rows come from this page's own AJAX response (client side table);
-                 `data-endpoint` is read by resources/js/pages/order-session-show.js. --}}
+                 `data-endpoint` is read by resources/js/pages/ready-to-eat-meal-session-show.js. --}}
             <table id="session-orders-table"
-                   data-endpoint="{{ route('order-sessions.show', $session->session_id) }}"
+                   data-endpoint="{{ route($kind['resource'] . '.show', $session->ready_to_eat_meal_session_id) }}"
                    data-proof-label="{{ __('View proof') }}"
                    data-proof-caption="{{ __('Proof of payment') }}"
                    data-no-method="{{ __('Cash on Pick up') }}"
@@ -198,7 +198,7 @@
                 <tbody class="divide-y divide-gray-100 bg-white dark:divide-gray-700 dark:bg-gray-800"></tbody>
             </table>
 
-            {{-- Card grid for the card view; populated by order-session-show.js --}}
+            {{-- Card grid for the card view; populated by ready-to-eat-meal-session-show.js --}}
             <div id="session-orders-cards"
                  class="hidden grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
                  data-empty="{{ __('No orders in this session yet.') }}"></div>
@@ -210,12 +210,12 @@
 
     <x-edit-confirmation-modal
         title="{{ __('Confirm End') }}"
-        message="{{ __('Are you sure you want to end this order session? Orders already placed are kept, and its dishes come off the menu.') }}"
+        message="{{ __('Are you sure you want to end this :kind? Orders already placed are kept, and its dishes come off the menu.', ['kind' => $kind['label']]) }}"
         confirm-label="{{ __('End Session') }}"
     />
 
     @push('scripts')
-        {{-- Page behaviour lives in resources/js/pages/order-session-show.js; started by resources/js/ui/soft-nav.js. --}}
-        <x-page-module name="order-session-show" />
+        {{-- Page behaviour lives in resources/js/pages/ready-to-eat-meal-session-show.js; started by resources/js/ui/soft-nav.js. --}}
+        <x-page-module name="ready-to-eat-meal-session-show" />
     @endpush
 </x-app-layout>

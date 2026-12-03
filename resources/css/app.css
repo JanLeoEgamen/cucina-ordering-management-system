@@ -460,6 +460,7 @@ body:has(#page-root [data-module-guide]) [data-guide-open] {
        70  drawer panel
        80  modal backdrop
        90  modal panel (including the legacy <x-modal> component)
+    92/94  stacked modal backdrop / panel (a confirmation over a modal)
       100  toasts
 
    Note the gap between 50 and 60: the navigation sits above its own backdrop
@@ -1369,7 +1370,7 @@ html [data-card-actions] a[data-row-link] {
     white-space: nowrap;
 }
 
-/* Four actions (an order session that can be viewed, edited, ended and deleted) cannot fit
+/* Four actions (a Ready-To-Eat Meal Session that can be viewed, edited, ended and deleted) cannot fit
    icon + label in a ~280 px card: drop the icons there and keep the labels, still one row. */
 html [data-card-actions]:has(> :nth-child(4)) > button[data-row-action]::before,
 html [data-card-actions]:has(> :nth-child(4)) > a[data-row-link]::before {
@@ -1466,5 +1467,16 @@ html [data-card-actions]:has(> :nth-child(4)) > a[data-row-link]::before {
     [data-menu-panel][data-open='true'] {
         opacity: 0;
         transform: translateY(-6px) scale(0.97);
+    }
+}
+
+/* A page header's button: a compact pill beside the title, never a full-width bar on a phone. */
+@layer components {
+    .header-pill {
+        @apply inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full border px-4 text-sm font-medium shadow-card transition focus:outline-none focus:ring-4;
+    }
+
+    .header-pill-quiet {
+        @apply border-gray-200 bg-white text-gray-700 hover:bg-gray-100 focus:ring-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700 dark:focus:ring-gray-700;
     }
 }

@@ -1,6 +1,6 @@
 /**
- * The order popup: one order's details with its actions, shared by the order session
- * page (order-session-show.js) and the Orders page (orders.js).
+ * The order popup: one order's details with its actions, shared by the Ready-To-Eat Meal Session
+ * page (ready-to-eat-meal-session-show.js) and the Orders page (orders.js).
  *
  *   const popup = initOrderPopup({ onChange: (kind) => ... });
  *   popup.open(order);           // `order` is a feed row (see Controller::orderRow)
