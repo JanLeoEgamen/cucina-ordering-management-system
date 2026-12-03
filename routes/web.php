@@ -12,6 +12,7 @@ use App\Http\Controllers\DishTypeController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ReadyToEatMealSessionController;
+use App\Http\Controllers\SnackCartSessionController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\DiscountController;
@@ -116,6 +117,20 @@ Route::middleware(['auth', 'profile.complete'])->group(function () {
         ->whereNumber('id')->name('ready-to-eat-meal-sessions.announce-ready');
     Route::delete('/ready-to-eat-meal-sessions/{id}', [ReadyToEatMealSessionController::class, 'destroy'])
         ->whereNumber('id')->name('ready-to-eat-meal-sessions.destroy');
+
+    // Snack Cart Sessions: the same pages for the second kind of session.
+    Route::get('/snack-cart-sessions', [SnackCartSessionController::class, 'index'])->name('snack-cart-sessions.index');
+    Route::post('/snack-cart-sessions', [SnackCartSessionController::class, 'store'])->name('snack-cart-sessions.store');
+    Route::get('/snack-cart-sessions/{id}', [SnackCartSessionController::class, 'show'])
+        ->whereNumber('id')->name('snack-cart-sessions.show');
+    Route::get('/snack-cart-sessions/{id}/edit', [SnackCartSessionController::class, 'edit'])
+        ->whereNumber('id')->name('snack-cart-sessions.edit');
+    Route::put('/snack-cart-sessions/{id}', [SnackCartSessionController::class, 'update'])
+        ->whereNumber('id')->name('snack-cart-sessions.update');
+    Route::post('/snack-cart-sessions/{id}/end', [SnackCartSessionController::class, 'end'])
+        ->whereNumber('id')->name('snack-cart-sessions.end');
+    Route::delete('/snack-cart-sessions/{id}', [SnackCartSessionController::class, 'destroy'])
+        ->whereNumber('id')->name('snack-cart-sessions.destroy');
 
     // Pre-order sessions (staff): index serves the page and (on an AJAX request) the feed.
     Route::get('/pre-order-sessions', [PreOrderSessionController::class, 'index'])->name('pre-order-sessions.index');

@@ -186,7 +186,7 @@ class Payment extends Model
         $references = $live()
             ->selectRaw($normal . ' as reference, MAX(orders.order_date) as newest')
             ->groupByRaw($normal)
-            ->havingRaw('COUNT(*) > 1 AND SUM(CASE WHEN orders.order_date BETWEEN ? AND ? THEN 1 ELSE 0 END) > 0', [$startAt, $endAt])
+            ->havingRaw('COUNT(DISTINCT COALESCE(orders.checkout_group, orders.order_id)) > 1 AND SUM(CASE WHEN orders.order_date BETWEEN ? AND ? THEN 1 ELSE 0 END) > 0', [$startAt, $endAt])
             ->orderByDesc('newest')
             ->limit($limit + 1)
             ->get()
@@ -454,6 +454,7 @@ class Payment extends Model
                 'orders.order_status',
                 'orders.discount_status',
                 'orders.ready_to_eat_meal_session_id',
+                'ready_to_eat_meal_sessions.session_type',
                 self::TABLE . '.payment_method_id',
                 'ready_to_eat_meal_sessions.start_time',
                 'ready_to_eat_meal_sessions.end_time',

@@ -8,6 +8,23 @@ import { escapeHtml, prettyDateTime } from './order-popup';
 export const stacked = (main, sub) => '<span class="block whitespace-nowrap text-sm text-gray-600 dark:text-gray-300">' + escapeHtml(main) + '</span>'
     + (sub ? '<span class="mt-0.5 block whitespace-nowrap text-xs text-gray-500 dark:text-gray-400">' + escapeHtml(sub) + '</span>' : '');
 
+// Which session an order belongs to, under its number: the kind as a badge, then the day and hours.
+// `session_label` is "day · hours (kind)"; the kind is dropped from the hours, the badge says it.
+export const sessionTag = (row, timeClass = '') => {
+    if (!row?.session_name) {
+        return '';
+    }
+
+    const when = String(row.session_label ?? '').replace(/ \([^)]*\)$/, '');
+    const tone = row.session_name === 'Snack Cart'
+        ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'
+        : 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200';
+
+    return ' <span class="mt-1 block whitespace-nowrap"><span class="inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ' + tone + '">'
+        + escapeHtml(row.session_name) + '</span></span>'
+        + (when ? ' <span class="mt-0.5 block whitespace-nowrap text-xs text-gray-500 dark:text-gray-400 ' + timeClass + '">' + escapeHtml(when) + '</span>' : '');
+};
+
 // The time sits under the date, so the columns fit a laptop screen.
 export const placedHtml = (value) => {
     const [day, ...time] = prettyDateTime(value).split(', ');

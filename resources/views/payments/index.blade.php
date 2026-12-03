@@ -50,9 +50,9 @@
                     </select>
                 </x-ui.filter-field>
             
-                <x-ui.filter-field :label="__('Ready-To-Eat Meal Session')">
-                    <select id="payment-session-filter" aria-label="{{ __('Ready-To-Eat Meal Session') }}" class="{{ $filter }} sm:!w-full">
-                        <option value="">{{ __('All Ready-To-Eat Meal Sessions') }}</option>
+                <x-ui.filter-field :label="__('Session')">
+                    <select id="payment-session-filter" aria-label="{{ __('Session') }}" class="{{ $filter }} sm:!w-full">
+                        <option value="">{{ __('All sessions') }}</option>
                     </select>
                 </x-ui.filter-field>
             

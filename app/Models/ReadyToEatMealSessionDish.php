@@ -188,6 +188,7 @@ class ReadyToEatMealSessionDish extends Model
                 'ready_to_eat_meal_sessions.end_time',
                 'ready_to_eat_meal_sessions.ended_at',
                 'ready_to_eat_meal_sessions.is_active as session_is_active',
+                'ready_to_eat_meal_sessions.session_type',
             ]);
     }
 

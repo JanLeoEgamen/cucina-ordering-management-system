@@ -189,8 +189,8 @@
             @endcanany
 
             {{-- Service --}}
-            @canany(['view ready-to-eat-meal-sessions', 'view pre-order-sessions', 'view orders', 'view payments'])
-                <div class="pt-3" data-nav-group="service" @if (request()->routeIs('ready-to-eat-meal-sessions.*', 'pre-order-sessions.*', 'orders.index', 'payments.*')) data-has-active @endif>
+            @canany(['view ready-to-eat-meal-sessions', 'view snack-cart-sessions', 'view pre-order-sessions', 'view orders', 'view payments'])
+                <div class="pt-3" data-nav-group="service" @if (request()->routeIs('ready-to-eat-meal-sessions.*', 'snack-cart-sessions.*', 'pre-order-sessions.*', 'orders.index', 'payments.*')) data-has-active @endif>
                     <div class="nav-group-panel space-y-1">
                     {{-- The title is a button: it folds the group (state: html[data-nav-closed], kept in
                          localStorage, see layouts/app.blade.php). The icon rail has no room for it, so a
@@ -214,6 +214,17 @@
                        class="sidebar-link flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('ready-to-eat-meal-sessions.*') ? 'bg-accent text-accent-on shadow-sm' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white' }}">
                         <svg class="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
                         <span class="sidebar-label">{{ __('Ready-To-Eat Meal Sessions') }}</span>
+                    </a>
+                @endcan
+
+                @can('view snack-cart-sessions')
+                    <a href="{{ route('snack-cart-sessions.index') }}"
+                       @click="open = false"
+                       title="{{ __('Snack Cart Sessions') }}"
+                       @if (request()->routeIs('snack-cart-sessions.*')) aria-current="page" @endif
+                       class="sidebar-link flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('snack-cart-sessions.*') ? 'bg-accent text-accent-on shadow-sm' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white' }}">
+                        <svg class="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13 5.4 5M7 13l-2.3 2.3c-.6.6-.2 1.7.7 1.7H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" /></svg>
+                        <span class="sidebar-label">{{ __('Snack Cart Sessions') }}</span>
                     </a>
                 @endcan
 

@@ -345,6 +345,7 @@ class KitchenWidgets
                 'ready_to_eat_meal_session_id' => (int) $row->ready_to_eat_meal_session_id,
                 'dish_id' => (int) $row->dish_id,
                 'dish_name' => $row->dish_name,
+                'session_type' => $row->session_type,
                 'start_time' => $row->start_time,
                 'end_time' => $row->end_time,
                 'startsAt' => $state['startsAt'],

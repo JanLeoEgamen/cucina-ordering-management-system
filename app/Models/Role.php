@@ -22,6 +22,8 @@ class Role extends SpatieRole
         'view payments', 'verify payments', 'reject payments', 'undo payments', 'delete payments',
         'view ready-to-eat-meal-sessions', 'create ready-to-eat-meal-sessions', 'edit ready-to-eat-meal-sessions',
         'delete ready-to-eat-meal-sessions', 'end ready-to-eat-meal-sessions',
+        'view snack-cart-sessions', 'create snack-cart-sessions', 'edit snack-cart-sessions',
+        'delete snack-cart-sessions', 'end snack-cart-sessions',
         'view menu', 'create orders', 'view my orders', 'view orders', 'complete orders', 'cancel orders',
         'view pre-order-sessions', 'create pre-order-sessions', 'edit pre-order-sessions',
         'delete pre-order-sessions', 'end pre-order-sessions',
@@ -67,7 +69,7 @@ class Role extends SpatieRole
     // nothing is checked against it.
     public const PERMISSION_SECTIONS = [
         'Dish masterlist' => ['dishes', 'dish-types'],
-        'Ready-To-Eat Meal Sessions and orders' => ['ready-to-eat-meal-sessions', 'menu', 'orders', 'my orders'],
+        'Ready-To-Eat Meal Sessions and orders' => ['ready-to-eat-meal-sessions', 'snack-cart-sessions', 'menu', 'orders', 'my orders'],
         'Payments and discounts' => ['payments', 'payment-methods', 'discounts'],
         'Pre-orders' => [
             'pre-order-sessions', 'pre-order-menu', 'pre-orders', 'my pre-orders', 'pre-order-payments',

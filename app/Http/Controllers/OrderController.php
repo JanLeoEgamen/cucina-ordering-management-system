@@ -21,10 +21,12 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Throwable;
 use Yajra\DataTables\Facades\DataTables;
@@ -33,6 +35,12 @@ use Yajra\DataTables\Facades\DataTables;
 // placed from it. The Ready-To-Eat Meal Session module owns the sessions themselves.
 class OrderController extends Controller implements HasMiddleware
 {
+    // The field each kind of session arrives in: a cart may hold dishes of both.
+    protected const SESSION_FIELDS = [
+        'ready_to_eat_meal_session_id' => ReadyToEatMealSession::READY_TO_EAT,
+        'snack_cart_session_id' => ReadyToEatMealSession::SNACK_CART,
+    ];
+
     // Why completing / announcing an order is refused while staff have not decided its discount.
     protected const DISCOUNT_PENDING_REFUSAL = 'Approve or reject the discount of this order first.';
 
@@ -152,7 +160,8 @@ class OrderController extends Controller implements HasMiddleware
             // What a click on the card opens (the order popup).
             $order->popup = $this->customerOrderPopup($order, ($order->is_pre ? ($order->session_title ?: __('Pre-order session')) . ' · ' : '')
                 . Carbon::parse($order->session_date)->format('M j, Y')
-                . ' · ' . substr((string) $order->start_time, 0, 5) . ' – ' . substr((string) $order->end_time, 0, 5));
+                . ' · ' . substr((string) $order->start_time, 0, 5) . ' – ' . substr((string) $order->end_time, 0, 5)
+                . ReadyToEatMealSession::suffix($order->session_type ?? null, true));
 
             // A pre-order has no customer actions yet.
             if ($order->is_pre) {
@@ -628,15 +637,27 @@ class OrderController extends Controller implements HasMiddleware
         });
     }
 
-    // The menu: the dishes the running session offers, and what is left of each.
+    // The menu: the dishes of the running sessions (meal and snack cart, one of each at most)
+    // and what is left of each.
     public function index()
     {
-        $session = ReadyToEatMealSession::live();
+        $meal = ReadyToEatMealSession::live();
+        $snack = ReadyToEatMealSession::live(ReadyToEatMealSession::SNACK_CART);
+        $dishes = $this->offeredBy(array_filter([$meal, $snack]));
 
-        $dishes = $session ? ReadyToEatMealSessionDish::offeredForSession($session->ready_to_eat_meal_session_id) : collect();
+        // With both open the same dish can be on twice: the snack one carries a badge wherever it shows.
+        if ($meal && $snack) {
+            foreach ($dishes->where('session_type', ReadyToEatMealSession::SNACK_CART) as $dish) {
+                $dish->session_tag = ReadyToEatMealSession::KINDS[$dish->session_type]['name'];
+            }
+        }
 
         return view('menu.index', [
-            'session' => $session,
+            // Whichever is running, the meal session first.
+            'session' => $meal ?? $snack,
+            'meal' => $meal,
+            'snack' => $snack,
+            'snackCartLocation' => $snack ? Setting::snackCartLocation() : '',
             // A dish that is turned off, or left the session, is not offered.
             // One with no stock left stays, so the menu shows it as sold out.
             'dishes' => $dishes,
@@ -651,22 +672,46 @@ class OrderController extends Controller implements HasMiddleware
         ]);
     }
 
-    // The live stock of the running session, polled by the menu every few
+    // What these sessions sell, each dish tagged with its session. A snack cart plate never comes
+    // without rice (ala carte is for meals).
+    protected function offeredBy(iterable $sessions): Collection
+    {
+        return collect($sessions)->flatMap(fn (object $session) => ReadyToEatMealSessionDish::offeredForSession((int) $session->ready_to_eat_meal_session_id)
+            ->each(function (object $dish) use ($session) {
+                $dish->ready_to_eat_meal_session_id = (int) $session->ready_to_eat_meal_session_id;
+                $dish->session_type = $session->session_type;
+
+                if ($session->session_type === ReadyToEatMealSession::SNACK_CART) {
+                    $dish->includes_rice = false;
+                }
+            }))->values();
+    }
+
+    // Stock or prices of several sessions, keyed by ready_to_eat_meal_session_dish_id (unique across them).
+    protected function perSession(Collection $sessions, callable $read): array
+    {
+        return $sessions->reduce(fn (array $all, object $session) => $all + $read((int) $session->ready_to_eat_meal_session_id), []);
+    }
+
+    // The live stock of the running sessions, polled by the menu every few
     // seconds so the cards follow what other customers order (and what staff
-    // cancel). Only numbers travel; `live` turns false once the session closes.
+    // cancel). Only numbers travel; `live` turns false once every session closes.
     public function stock(Request $request)
     {
-        $sessionId = (int) $request->query('ready_to_eat_meal_session_id');
-        $session = $sessionId > 0 ? ReadyToEatMealSession::findById($sessionId) : null;
-        $live = $session !== null && $session->status === 'live';
+        $live = collect(array_keys(self::SESSION_FIELDS))
+            ->map(fn (string $field) => (int) $request->query($field))
+            ->filter(fn (int $id) => $id > 0)
+            ->map(fn (int $id) => ReadyToEatMealSession::findById($id))
+            ->filter(fn (?object $session) => $session !== null && $session->status === 'live')
+            ->values();
 
         return response()
             ->json([
                 'status' => 'success',
-                'live' => $live,
-                'stock' => $live ? ReadyToEatMealSessionDish::stockOfSession($sessionId) : [],
+                'live' => $live->isNotEmpty(),
+                'stock' => $this->perSession($live, [ReadyToEatMealSessionDish::class, 'stockOfSession']),
                 // Prices too: an admin may change one while customers browse.
-                'prices' => $live ? ReadyToEatMealSessionDish::pricesOfSession($sessionId) : [],
+                'prices' => $this->perSession($live, [ReadyToEatMealSessionDish::class, 'pricesOfSession']),
                 // The rice deduction and the switch too (cached settings: no query). Which dishes
                 // can go without rice only comes with a refused order, to keep this poll cheap.
                 'ala_carte' => AlaCarte::settings('orders'),
@@ -718,23 +763,35 @@ class OrderController extends Controller implements HasMiddleware
     }
 
     // The work of store(): check the menu, then reserve stock and write the
-    // order in one transaction.
+    // order(s) in one transaction.
     protected function placeOrder(Request $request, array $validated)
     {
-        $session = ReadyToEatMealSession::findById($validated['ready_to_eat_meal_session_id']);
+        $posted = collect();
 
-        if (! $session) {
-            return $this->errorResponse('Ready-To-Eat Meal Session not found.', 404);
+        foreach (self::SESSION_FIELDS as $field => $type) {
+            if (empty($validated[$field])) {
+                continue;
+            }
+
+            $session = ReadyToEatMealSession::findById($validated[$field]);
+
+            if (! $session) {
+                return $this->errorResponse(ReadyToEatMealSession::KINDS[$type]['label'] . ' not found.', 404);
+            }
+
+            $posted->push($session);
         }
 
-        if ($session->status !== 'live') {
-            return $this->errorResponse('This Ready-To-Eat Meal Session is not running.', 422);
+        // A session that closed meanwhile drops out; its dishes are then "no longer on the menu".
+        $live = $posted->where('status', 'live')->values();
+
+        if ($live->isEmpty()) {
+            return $this->errorResponse('This ' . ReadyToEatMealSession::KINDS[$posted->first()->session_type]['label'] . ' is not running.', 422);
         }
 
         // What the menu offered when the page was loaded. The stock is only a
         // heads up here: the reservation below is what actually holds it.
-        $offered = ReadyToEatMealSessionDish::offeredForSession($validated['ready_to_eat_meal_session_id'])
-            ->keyBy('ready_to_eat_meal_session_dish_id');
+        $offered = $this->offeredBy($live)->keyBy('ready_to_eat_meal_session_dish_id');
 
         // The prices the customer saw (and, for a bank or e-wallet order, paid).
         // The order is charged at the price of NOW, so when an admin changed a
@@ -755,7 +812,7 @@ class OrderController extends Controller implements HasMiddleware
         }
 
         if ($changed) {
-            return $this->stockShortResponse($session, 'The price changed: ' . implode(', ', $changed) . '.');
+            return $this->stockShortResponse($live, 'The price changed: ' . implode(', ', $changed) . '.');
         }
 
         // How many plates of each dish the customer wants WITHOUT rice (ala carte). The server judges
@@ -764,7 +821,7 @@ class OrderController extends Controller implements HasMiddleware
         try {
             $withoutRice = AlaCarte::judge('orders', $validated, $offered);
         } catch (AlaCarteRefusedException $refused) {
-            return $this->stockShortResponse($session, $refused->getMessage());
+            return $this->stockShortResponse($live, $refused->getMessage());
         }
 
         $rice = Setting::ricePrice();
@@ -781,15 +838,15 @@ class OrderController extends Controller implements HasMiddleware
 
             // Saved before a price was required.
             if ((float) $dish->price <= 0) {
-                return $this->stockShortResponse($session, $dish->dish_name . ' has no price yet, so it cannot be ordered. Please remove it from your cart.');
+                return $this->stockShortResponse($live, $dish->dish_name . ' has no price yet, so it cannot be ordered. Please remove it from your cart.');
             }
 
             if ($dish->available_stock < 1) {
-                return $this->stockShortResponse($session, $dish->dish_name . ' is sold out.');
+                return $this->stockShortResponse($live, $dish->dish_name . ' is sold out.');
             }
 
             if ($quantity > $dish->available_stock) {
-                return $this->stockShortResponse($session, 'Only ' . $dish->available_stock . ' left of ' . $dish->dish_name . '.');
+                return $this->stockShortResponse($live, 'Only ' . $dish->available_stock . ' left of ' . $dish->dish_name . '.');
             }
 
             // One line per kind of plate: with rice at the dish's price, without at the price less the
@@ -797,6 +854,7 @@ class OrderController extends Controller implements HasMiddleware
             foreach (AlaCarte::lines((float) $dish->price, (int) $quantity, $withoutRice[(int) $sessionDishId] ?? 0, $rice) as $split) {
                 $lines[] = [
                     'ready_to_eat_meal_session_dish_id' => (int) $dish->ready_to_eat_meal_session_dish_id,
+                    'ready_to_eat_meal_session_id' => $dish->ready_to_eat_meal_session_id,
                     'name' => $dish->dish_name,
                 ] + $split;
 
@@ -812,17 +870,12 @@ class OrderController extends Controller implements HasMiddleware
         try {
             $resolved = OrderDiscount::resolve('orders', $validated, $request, $subtotal);
         } catch (DiscountRefusedException $refused) {
-            return $this->stockShortResponse($session, $refused->getMessage());
+            return $this->stockShortResponse($live, $refused->getMessage());
         }
 
         $discount = $resolved['discount'];
         $discountFields = $resolved['fields'];
         $total = $resolved['total'];
-
-        // Always reserve in the same order (lowest id first). Two customers who
-        // order the same dishes in a different order would otherwise lock the
-        // rows crosswise and MySQL kills one of them with a deadlock.
-        usort($lines, fn (array $a, array $b) => $a['ready_to_eat_meal_session_dish_id'] <=> $b['ready_to_eat_meal_session_dish_id']);
 
         // The proof of payment a bank or e-wallet customer uploaded. Cash on
         // pickup sends none, and nothing is stored for it.
@@ -832,36 +885,53 @@ class OrderController extends Controller implements HasMiddleware
         // served back through the guarded route of OrderDiscountController.
         $discountProof = OrderDiscount::storeProof($request, $discount);
 
-        if ($discountProof) {
-            $discountFields['discount_proof'] = $discountProof;
+        $parts = $this->splitBySession($live, $lines, $discountFields);
+
+        // Each order owns its own copy of the pictures: replacing or deleting one order's proof
+        // must not take the other order's with it.
+        foreach ($parts as $i => &$part) {
+            $part['proof'] = $i === 0 ? $proof : $this->copyOf($proof, 'public');
+
+            if ($discountProof) {
+                $part['discount']['discount_proof'] = $i === 0 ? $discountProof : $this->copyOf($discountProof, 'local');
+            }
         }
+        unset($part);
+
+        $discard = function () use (&$parts) {
+            foreach ($parts as $part) {
+                $this->discardProof($part['proof']);
+                OrderDiscount::discardProof($part['discount']['discount_proof'] ?? null);
+            }
+        };
 
         try {
-            $orderNumber = '';
-            $orderId = $this->writeOrder($validated, $lines, $total, $session, $proof, $orderNumber, $discountFields);
+            $this->writeOrders($validated, $parts);
         } catch (StockRanOutException $exception) {
-            $this->discardProof($proof);
-            OrderDiscount::discardProof($discountProof);
+            $discard();
 
-            return $this->stockShortResponse($session, $exception->getMessage());
+            return $this->stockShortResponse($live, $exception->getMessage());
         } catch (Throwable $exception) {
             // Nothing was written, so the uploaded pictures would stay forever.
-            $this->discardProof($proof);
-            OrderDiscount::discardProof($discountProof);
+            $discard();
 
             throw $exception;
         }
 
-        // Tell the customer (and the watchers). A queued job does the work and it can
-        // never fail the order: see OrderNotifier.
-        OrderNotifier::placed($orderId);
-        // A dish ordered both with and without rice has two lines: tell about it once.
-        OrderNotifier::soldOut(array_values(array_unique(array_column($lines, 'ready_to_eat_meal_session_dish_id'))), (int) $session->ready_to_eat_meal_session_id);
+        foreach ($parts as $part) {
+            // Tell the customer (and the watchers). A queued job does the work and it can
+            // never fail the order: see OrderNotifier.
+            OrderNotifier::placed($part['order_id']);
+            // A dish ordered both with and without rice has two lines: tell about it once.
+            OrderNotifier::soldOut(array_values(array_unique(array_column($part['lines'], 'ready_to_eat_meal_session_dish_id'))), $part['session_id']);
+        }
+
+        $numbers = array_column($parts, 'number');
 
         return response()->json([
             'status' => 'success',
-            'message' => 'Order ' . $orderNumber . ' placed successfully.',
-            'order_number' => $orderNumber,
+            'message' => (count($numbers) > 1 ? 'Orders ' : 'Order ') . implode(' and ', $numbers) . ' placed successfully.',
+            'order_number' => implode(' & ', $numbers),
             'total_amount' => $total,
             // What the receipt shows when a discount was used.
             'subtotal_amount' => $subtotal,
@@ -870,16 +940,71 @@ class OrderController extends Controller implements HasMiddleware
             'discount_status' => $discountFields['discount_status'] ?? 'none',
             // The menu moves its stock numbers on with this, so the cards show
             // what is left after the order.
-            'stock' => ReadyToEatMealSessionDish::stockOfSession((int) $session->ready_to_eat_meal_session_id),
+            'stock' => $this->perSession($live, [ReadyToEatMealSessionDish::class, 'stockOfSession']),
         ]);
     }
 
-    // Reserve the stock and write the order, its lines and its payment in one
-    // transaction, and return the new order's id ($orderNumber receives its
-    // number). It is all or nothing.
-    protected function writeOrder(array $validated, array $lines, float $total, object $session, ?string $proof, string &$orderNumber, array $discountFields = []): int
+    // One order per session the cart touches. A discount was worked out on the whole cart; each
+    // order gets its share and the last takes the rest, so the totals add up to what was shown.
+    protected function splitBySession(Collection $sessions, array $lines, array $discountFields): array
     {
-        $orderId = 0;
+        $parts = [];
+
+        foreach ($sessions as $session) {
+            $mine = array_values(array_filter($lines, fn (array $line) => $line['ready_to_eat_meal_session_id'] === (int) $session->ready_to_eat_meal_session_id));
+
+            if ($mine) {
+                $parts[] = [
+                    'session_id' => (int) $session->ready_to_eat_meal_session_id,
+                    'type' => $session->session_type,
+                    'lines' => $mine,
+                ];
+            }
+        }
+
+        $left = (float) ($discountFields['discount_amount'] ?? 0);
+
+        foreach ($parts as $i => &$part) {
+            $subtotal = round(array_sum(array_column($part['lines'], 'sub_total')), 2);
+            $part['discount'] = $discountFields;
+            $part['total'] = $subtotal;
+
+            if ($discountFields) {
+                $amount = $i === count($parts) - 1 ? $left : min($left, Discount::amounts($subtotal, (float) $discountFields['discount_percent'])[0]);
+                $left = round($left - $amount, 2);
+                $part['discount'] = ['subtotal_amount' => $subtotal, 'discount_amount' => $amount] + $discountFields;
+                $part['total'] = round($subtotal - $amount, 2);
+            }
+        }
+        unset($part);
+
+        return $parts;
+    }
+
+    // A second copy of an uploaded picture (null when there is none).
+    protected function copyOf(?string $path, string $disk): ?string
+    {
+        if (! $path) {
+            return null;
+        }
+
+        $copy = dirname($path) . '/' . Str::random(40) . '.' . pathinfo($path, PATHINFO_EXTENSION);
+        Storage::disk($disk)->copy($path, $copy);
+
+        return $copy;
+    }
+
+    // Reserve the stock and write every order, its lines and its payment in one
+    // transaction: all or nothing, across both sessions. Each part receives its order_id and number.
+    protected function writeOrders(array $validated, array &$parts): void
+    {
+        // Always reserve in the same order (lowest id first). Two customers who
+        // order the same dishes in a different order would otherwise lock the
+        // rows crosswise and MySQL kills one of them with a deadlock.
+        $reserve = array_merge(...array_column($parts, 'lines'));
+        usort($reserve, fn (array $a, array $b) => $a['ready_to_eat_meal_session_dish_id'] <=> $b['ready_to_eat_meal_session_dish_id']);
+
+        $group = count($parts) > 1 ? (string) Str::uuid() : null;
 
         // Order numbers are "last one + 1", so two orders placed in the same
         // instant can pick the same number and the unique index refuses the
@@ -889,8 +1014,8 @@ class OrderController extends Controller implements HasMiddleware
             try {
                 // The second argument retries the transaction when MySQL picks it
                 // as the victim of a deadlock.
-                DB::transaction(function () use ($validated, $lines, $total, $session, $proof, &$orderNumber, &$orderId, $discountFields) {
-                    foreach ($lines as $line) {
+                DB::transaction(function () use ($validated, &$parts, $reserve, $group) {
+                    foreach ($reserve as $line) {
                         // The stock is re-checked inside the statement, so two orders
                         // cannot take the last plate at the same time.
                         if (! ReadyToEatMealSessionDish::reserve($line['ready_to_eat_meal_session_dish_id'], $line['quantity'])) {
@@ -898,36 +1023,42 @@ class OrderController extends Controller implements HasMiddleware
                         }
                     }
 
-                    // Read inside the transaction, as close to the insert as possible.
-                    $orderNumber = Order::nextOrderNumber();
+                    foreach ($parts as &$part) {
+                        // Read inside the transaction, as close to the insert as possible.
+                        $part['number'] = Order::nextOrderNumber();
 
-                    $orderId = Order::createOrder($discountFields + [
-                        'ready_to_eat_meal_session_id' => (int) $session->ready_to_eat_meal_session_id,
-                        'user_id' => auth()->id(),
-                        'order_number' => $orderNumber,
-                        'order_date' => now(),
-                        'total_amount' => $total,
-                        'order_status' => 'pending',
-                        'payment_status' => 'pending',
-                        'is_active' => true,
-                    ]);
+                        $part['order_id'] = Order::createOrder($part['discount'] + [
+                            'ready_to_eat_meal_session_id' => $part['session_id'],
+                            'user_id' => auth()->id(),
+                            'order_number' => $part['number'],
+                            'order_date' => now(),
+                            'total_amount' => $part['total'],
+                            'order_status' => 'pending',
+                            'payment_status' => 'pending',
+                            'is_active' => true,
+                            // A snack cart order is ready from the start: the customer collects it any time.
+                            'ready_at' => $part['type'] === ReadyToEatMealSession::SNACK_CART ? now() : null,
+                            'checkout_group' => $group,
+                        ]);
 
-                    OrderItem::createItems($orderId, $lines);
+                        OrderItem::createItems($part['order_id'], $part['lines']);
 
-                    // The payment row is written with the order, so it is always
-                    // there to be verified. Cash on pickup sends nothing else; a
-                    // bank or e-wallet pays carries the reference and the proof the
-                    // customer uploaded.
-                    Payment::createForOrder(
-                        $orderId,
-                        (int) $validated['payment_method_id'],
-                        $total,
-                        $validated['reference_number'] ?? null,
-                        $proof
-                    );
+                        // The payment row is written with the order, so it is always
+                        // there to be verified. Cash on pickup sends nothing else; a
+                        // bank or e-wallet pays carries the reference and the proof the
+                        // customer uploaded.
+                        Payment::createForOrder(
+                            $part['order_id'],
+                            (int) $validated['payment_method_id'],
+                            $part['total'],
+                            $validated['reference_number'] ?? null,
+                            $part['proof']
+                        );
+                    }
+                    unset($part);
                 }, 3);
 
-                return $orderId;
+                return;
             } catch (UniqueConstraintViolationException $exception) {
                 if ($attempt >= 5) {
                     throw $exception;
@@ -940,23 +1071,23 @@ class OrderController extends Controller implements HasMiddleware
     // the stock and the prices as they are right now. The menu applies them on
     // the spot, so the customer sees the real numbers and fixes the cart instead
     // of retrying into the same refusal.
-    protected function stockShortResponse(object $session, string $message)
+    protected function stockShortResponse(Collection $sessions, string $message)
     {
         return response()->json([
             'status' => 'error',
             'message' => $message . ' Please review your cart.',
-            'stock' => ReadyToEatMealSessionDish::stockOfSession((int) $session->ready_to_eat_meal_session_id),
-            'prices' => ReadyToEatMealSessionDish::pricesOfSession((int) $session->ready_to_eat_meal_session_id),
+            'stock' => $this->perSession($sessions, [ReadyToEatMealSessionDish::class, 'stockOfSession']),
+            'prices' => $this->perSession($sessions, [ReadyToEatMealSessionDish::class, 'pricesOfSession']),
             // The discounts on offer now: the menu drops the one that went away and takes the new percent.
             'discounts' => $this->offeredDiscounts(),
             // Ala carte as it is now: the menu takes the new rice price and drops "no rice" from a dish
             // that can no longer go without it.
-            'ala_carte' => $this->alaCarteState((int) $session->ready_to_eat_meal_session_id),
+            'ala_carte' => $this->alaCarteState($sessions),
         ], 422);
     }
 
-    // AlaCarte::state() for the session's menu; the menu is only read while the choice is on.
-    protected function alaCarteState(int $sessionId): array
+    // AlaCarte::state() for the sessions' menu; the menu is only read while the choice is on.
+    protected function alaCarteState(Collection $sessions): array
     {
         $settings = AlaCarte::settings('orders');
 
@@ -964,7 +1095,7 @@ class OrderController extends Controller implements HasMiddleware
             return $settings + ['dishes' => []];
         }
 
-        return AlaCarte::state('orders', ReadyToEatMealSessionDish::offeredForSession($sessionId), 'ready_to_eat_meal_session_dish_id');
+        return AlaCarte::state('orders', $this->offeredBy($sessions), 'ready_to_eat_meal_session_dish_id');
     }
 
     // The discounts a customer can pick on the menu right now (none while System Configuration has them off).
@@ -994,7 +1125,8 @@ class OrderController extends Controller implements HasMiddleware
         }
 
         $request->merge([
-            'ready_to_eat_meal_session_id' => (int) $request->input('ready_to_eat_meal_session_id'),
+            'ready_to_eat_meal_session_id' => (int) $request->input('ready_to_eat_meal_session_id') ?: null,
+            'snack_cart_session_id' => (int) $request->input('snack_cart_session_id') ?: null,
             'items' => $items,
             'ala_carte' => AlaCarte::clean($request->input('ala_carte')),
         ]);
@@ -1006,7 +1138,9 @@ class OrderController extends Controller implements HasMiddleware
         $proofRule = $method && PaymentMethod::isCashOnPickup($method) ? 'nullable' : 'required';
 
         return $request->validate([
-            'ready_to_eat_meal_session_id' => ['required', 'integer'],
+            // At least one of the two sessions; a mixed cart sends both.
+            'ready_to_eat_meal_session_id' => ['required_without:snack_cart_session_id', 'nullable', 'integer'],
+            'snack_cart_session_id' => ['nullable', 'integer'],
             // Only a method that is active and not deleted right now: the old
             // `exists` rule also accepted a method an admin had just turned off.
             'payment_method_id' => ['required', 'integer', Rule::in(PaymentMethod::activeOptions()->pluck('method_id')->map(fn ($id) => (int) $id)->all())],

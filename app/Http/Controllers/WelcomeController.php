@@ -23,7 +23,9 @@ class WelcomeController extends Controller
     public function __invoke()
     {
         $sessions = ReadyToEatMealSession::getAll();
-        $live = $sessions->first(fn (object $session) => $session->status === 'live');
+        // Every running session (a meal one first): ordering is open when any is.
+        $running = $sessions->where('status', 'live')->sortBy('session_type')->values();
+        $live = $running->first();
         $preOrder = PreOrderSession::live();
 
         return view('welcome', [
@@ -36,7 +38,7 @@ class WelcomeController extends Controller
             // The hero's collage of available dishes (names and photos only; empty without dishes).
             'collage' => Dish::collageColumns(),
             // What the live Ready-To-Eat Meal Session offers (the same dishes as the menu), as a preview.
-            'menuDishes' => $live ? ReadyToEatMealSessionDish::offeredForSession($live->ready_to_eat_meal_session_id) : collect(),
+            'menuDishes' => $running->flatMap(fn (object $session) => ReadyToEatMealSessionDish::offeredForSession($session->ready_to_eat_meal_session_id)),
             // The running pre-order session, its dishes and the plates one order must hold.
             'preOrder' => $preOrder,
             'preOrderDishes' => $preOrder ? PreOrderSessionDish::offeredForSession($preOrder->pre_order_session_id) : collect(),

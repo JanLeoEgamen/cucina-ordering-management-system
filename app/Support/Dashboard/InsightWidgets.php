@@ -103,7 +103,8 @@ class InsightWidgets
 
         $day = now()->addDay()->toDateString();
         $planned = ReadyToEatMealSession::getAll()->contains(
-            fn (object $session) => substr((string) $session->order_date, 0, 10) === $day && $session->status !== 'ended'
+            fn (object $session) => $session->session_type === ReadyToEatMealSession::READY_TO_EAT
+                && substr((string) $session->order_date, 0, 10) === $day && $session->status !== 'ended'
         );
 
         return $planned ? [] : [self::insight('pending', __('No Ready-To-Eat Meal Session is scheduled for tomorrow.'), route('ready-to-eat-meal-sessions.index'))];

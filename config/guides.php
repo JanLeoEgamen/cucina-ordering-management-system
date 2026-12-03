@@ -105,6 +105,24 @@ return [
         ],
     ],
 
+    'snack-cart-sessions.index' => [
+        'title' => 'Snack Cart Sessions',
+        'steps' => [
+            ['Open the cart', 'A session is the window in which the snack cart sells. Press Add Session and choose its date, start time and end time. One snack cart session can be live at a time, alongside a meal session.', 'Add Session', ['form', 'When', null, ['Session Date|Dec 2', 'Start Time|09:00', 'End Time|12:00'], null], 'create snack-cart-sessions'],
+            ['Load the cart', 'Tick the dishes the cart carries and say how many plates of each. Customers order them from the same menu and cart as the meals.', 'Next', ['form', 'Dishes and Stock', null, ['Siomai|30', 'Lumpia|20'], null], 'create snack-cart-sessions'],
+            ['Follow the orders', 'A snack cart order is ready as soon as it is placed: the customer collects it any time. Press View to see the orders, check payments and complete them.', 'View', ['list', 'December', 'row', ['Dec 1|Live', 'Nov 30|Ended'], null]],
+        ],
+    ],
+
+    'snack-cart-sessions.show' => [
+        'title' => 'Snack Cart Session',
+        'steps' => [
+            ['Read the totals', 'The top of the page sums up the session: its date and hours, how many orders came in, the items sold and the sales so far.', 'Dishes and Stock', ['card', 'Dec 1', 'Live', ['Orders|34', 'Items Sold|58', 'Sales|₱ 5,230'], null]],
+            ['Handle each order', 'Open an order to verify its payment, complete it when it is collected, or cancel it.', 'View order', ['list', 'maria', 'row', ['ORD-1042|Pending', 'ORD-1038|Completed'], null]],
+            ['Close the window', 'End the session early to stop new orders. Only the person who opened it can do this, and orders already placed are kept.', 'End Session', ['card', 'Dec 1', 'Live', ['Open until|12:00'], 'Session ended'], 'end snack-cart-sessions'],
+        ],
+    ],
+
     'pre-order-sessions.index' => [
         'title' => 'Pre-Order Sessions',
         'steps' => [

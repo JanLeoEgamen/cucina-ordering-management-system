@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentMethod;
+use App\Models\ReadyToEatMealSession;
 use App\Support\OrderNotifier;
 use App\Support\ServerTable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
@@ -43,6 +45,11 @@ class PaymentController extends Controller implements HasMiddleware
             $feed = DataTables::collection($serverSide ? collect($page['rows']) : Payment::getAll())
                 ->skipPaging()
                 ->addColumn('status', fn (object $payment) => $this->paymentStatusBadge($payment->payment_status))
+                // Which session the order is from, printed under the order number.
+                ->addColumn('session_name', fn (object $payment) => ReadyToEatMealSession::KINDS[$payment->session_type ?? ReadyToEatMealSession::READY_TO_EAT]['name'])
+                ->addColumn('session_label', fn (object $payment) => ($payment->session_date ?? null)
+                    ? Carbon::parse($payment->session_date)->format('M j, Y') . ' · ' . substr((string) $payment->start_time, 0, 5) . ' – ' . substr((string) $payment->end_time, 0, 5)
+                    : null)
                 // The popup shows a button for each URL that is not null.
                 ->addColumn('verify_url', fn (object $payment) => $this->decisionUrl($payment, 'verify'))
                 ->addColumn('reject_url', fn (object $payment) => $this->decisionUrl($payment, 'reject'))

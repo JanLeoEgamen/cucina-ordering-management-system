@@ -6,6 +6,16 @@ Newest first. One entry per feature / fix / error resolved / schema or permissio
 
 ## [Unreleased]
 
+- change: **Trolley Cart is now Snack Cart** everywhere (screens, URLs `/snack-cart-sessions`, permissions, session type, setting). Migration `2026_12_03_130000` moves existing data, keeping role grants. Old `/trolley-cart-sessions` links answer 404. After pulling: `php artisan migrate`, `php artisan queue:restart`, `npm run build`.
+
+- change: on the menu, snack cart dishes show a **Snack Cart badge** instead of "(Snack Cart)" in the dish name.
+
+- change: **Orders** and **Payments** show which session each order is from (a Ready-To-Eat / Snack Cart badge with the day and hours under the order number); their session column and filter are now labelled "Session".
+
+- change: the **Payments** table and cards label Snack Cart orders, and the **order receipt** says where to collect snack cart items.
+
+- feature: **Snack Cart Sessions**, a second kind of selling window that runs beside the Ready-To-Eat Meal Session, with its own staff page and permissions. The menu shows both with one shared cart; a mixed cart becomes two orders (one payment total, same discounts). Snack cart orders are ready as soon as they are placed, have no ala carte, and are collected at the place set in System Configuration. After pulling: run `php artisan migrate`, `php artisan queue:restart`, `npm run build`, and give roles the new `*-snack-cart-sessions` permissions.
+
 - change: **the landing page is promotional and has a nav**: sticky in-page links (one button per preview, centred dish cards) plus Help, Privacy and Terms (a menu button below 1024px), larger photo-first dish cards, a pre-order banner, a "why order here" row and a bolder closing call to action. The Help, Privacy Policy and Terms of Service pages carry the same nav (`<x-public-nav>`). Fixed copy, no controller or database change. — `welcome.blade.php`, `components/public-nav`, `components/public-page`, `WelcomeTest`, frontend.md
 - **change: "Order Sessions" are now "Ready-To-Eat Meal Sessions"**, on screen and in the code: `ReadyToEatMealSession` / `ReadyToEatMealSessionDish` (model, controller, factories), tables, `ready_to_eat_meal_session_id` / `ready_to_eat_meal_session_dish_id` columns, URLs `/ready-to-eat-meal-sessions`, route names, permissions, page modules, settings keys. Migrations `2026_12_03_100000` (first named it "Ready-To-Eat Meals") and `2026_12_03_110000` move existing data. Short wording ("Add Session", "End Session") and Pre-Order Sessions are unchanged. Old `/order-sessions` links answer 404. A notification job queued with the old `session_id` key is still delivered (`DeliverNotification`). After pulling: `php artisan migrate`, `php artisan queue:restart`, `npm run build`.
 

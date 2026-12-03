@@ -42,6 +42,7 @@ class SettingController extends Controller implements HasMiddleware
             'swatches' => Theme::swatches(),
             'themePreviews' => Theme::previews(),
             'sessionWindow' => Setting::sessionWindow(),
+            'snackCartLocation' => Setting::snackCartLocation(),
             'preOrderLimits' => Setting::preOrderLimits(),
             'support' => Setting::support(),
             // The public legal pages (privacy, policy), each with its text and contact email.
@@ -88,6 +89,8 @@ class SettingController extends Controller implements HasMiddleware
             'theme_accent' => ['sometimes', 'required', Rule::in(array_keys(Theme::all()))],
             'session_start_time' => ['required', 'date_format:H:i'],
             'session_end_time' => ['required', 'date_format:H:i', 'after:session_start_time'],
+            // Where the snack cart stands. A caller that leaves it out changes nothing.
+            'snack_cart_location' => ['sometimes', 'nullable', 'string', 'max:120'],
             // The users who get a copy of every notification. The form always sends the
             // key (an empty entry when nobody is picked), so leaving it out - an older
             // caller - changes nothing.
@@ -211,6 +214,10 @@ class SettingController extends Controller implements HasMiddleware
             }
 
             Setting::setSessionWindow($validated['session_start_time'], $validated['session_end_time']);
+
+            if (array_key_exists('snack_cart_location', $validated)) {
+                Setting::set(Setting::SNACK_CART_LOCATION, (string) $validated['snack_cart_location']);
+            }
 
             if ($request->has('email_notifications')) {
                 Setting::setEmailNotifications($request->boolean('email_notifications'));

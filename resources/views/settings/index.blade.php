@@ -158,6 +158,15 @@
                             </x-settings.field>
                         </x-settings.section>
 
+                        <x-settings.section :title="__('Snack Cart')" :description="__('The cart that sells alongside the meal sessions.')">
+                            <x-settings.field :label="__('Snack Cart location')" for="snack-cart-location"
+                                :hint="__('Shown on the menu, on orders and in notifications.')">
+                                <input type="text" name="snack_cart_location" id="snack-cart-location" maxlength="120"
+                                       value="{{ $snackCartLocation }}" placeholder="{{ __('Lobby, ground floor') }}" @disabled(! $canEdit)
+                                       class="{{ $input }}">
+                            </x-settings.field>
+                        </x-settings.section>
+
                         <x-settings.section :title="__('Orders')" :description="__('What customers may do with an order they placed.')">
                             <x-settings.field :label="__('Customers can cancel their own order')" for="customer-cancel" switch
                                 :hint="__('Shows a Cancel button on their pending orders.')"

@@ -70,7 +70,9 @@ class CounterWidgets
     // Announced as ready and still not handed over, the longest waiting first.
     public static function unclaimed(User $user): ?array
     {
-        $ready = Order::openForDashboard()->whereNotNull('ready_at')->sortBy('ready_at')->values();
+        // Snack cart orders are ready from the start and collected any time: not "unclaimed".
+        $ready = Order::openForDashboard()->whereNotNull('ready_at')
+            ->where('session_type', '!=', ReadyToEatMealSession::SNACK_CART)->sortBy('ready_at')->values();
 
         if ($ready->isEmpty()) {
             return null;

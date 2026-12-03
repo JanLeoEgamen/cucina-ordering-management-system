@@ -2,6 +2,7 @@
 
 namespace App\Support\Analytics;
 
+use App\Models\ReadyToEatMealSession;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentMethod;
@@ -96,7 +97,7 @@ class MoneyWidgets
                 'amount' => (float) $order->total_amount,
                 'session' => $order->session_date ? Carbon::parse($order->session_date)->translatedFormat('M j') : null,
                 'ready' => $order->ready_at !== null,
-                'url' => $user->can('view ready-to-eat-meal-sessions') ? route('ready-to-eat-meal-sessions.show', $order->ready_to_eat_meal_session_id) : route('orders.index'),
+                'url' => ReadyToEatMealSession::showUrl($order->session_type, (int) $order->ready_to_eat_meal_session_id, $user) ?? route('orders.index'),
             ])->all(),
         ];
     }

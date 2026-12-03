@@ -37,6 +37,11 @@ class ReadyToEatMealSessionFactory extends Factory
         ];
     }
 
+    public function snackCart(): static
+    {
+        return $this->state(fn () => ['session_type' => ReadyToEatMealSession::SNACK_CART]);
+    }
+
     // A session that already went past its end time.
     public function ended(): static
     {

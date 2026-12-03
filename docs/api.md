@@ -121,6 +121,24 @@ Every payment of every order. The payment row is created with the order, and its
 | `` `POST /ready-to-eat-meal-sessions/{id}/announce-ready` `` | `complete orders` | The session page's **Ready for Pick up** button: announces every order of the session that qualifies (pending, not announced, payment verified or cash) in one go; the rest are skipped. Returns `{status,message}` with how many customers were told. **422** when none qualifies, **404** if the session is missing. Works on ended sessions too. |
 | `` `DELETE /ready-to-eat-meal-sessions/{id}` `` | `delete ready-to-eat-meal-sessions` | **422** while the session has orders. |
 
+## Snack Cart Sessions
+
+A second kind of session (`ready_to_eat_meal_sessions.session_type = snack_cart`). Same requests, responses and rules as Ready-To-Eat Meal Sessions (`SnackCartSessionController` extends that controller), with their own permissions. One snack cart session may be open at a time, alongside a meal session. An id of the other kind answers **404**. There is **no announce-ready route**: a snack cart order has `ready_at` set when it is placed.
+
+| Endpoint | Permission | Notes |
+|---|---|---|
+| `` `GET /snack-cart-sessions` `` | `view snack-cart-sessions` | Page / table feed. |
+| `` `POST /snack-cart-sessions` `` | `create snack-cart-sessions` | As the meal session create. |
+| `` `GET /snack-cart-sessions/{id}` `` | `view snack-cart-sessions` | Session page and its orders feed. |
+| `` `GET /snack-cart-sessions/{id}/edit` `` | `edit snack-cart-sessions` | JSON for the edit modal. |
+| `` `PUT /snack-cart-sessions/{id}` `` | `edit snack-cart-sessions` | As the meal session update. |
+| `` `POST /snack-cart-sessions/{id}/end` `` | `end snack-cart-sessions` | Creator only. |
+| `` `DELETE /snack-cart-sessions/{id}` `` | `delete snack-cart-sessions` | **422** while the session has orders. |
+
+Rows of the `GET /orders` and `GET /payments` feeds carry `session_name` (`Ready-To-Eat` / `Snack Cart`) and `session_label` (day and hours).
+
+**Mixed checkout.** `GET /menu` shows both running sessions. `GET /menu/stock` and `POST /orders` accept `ready_to_eat_meal_session_id` and/or `snack_cart_session_id` (at least one for an order); stock and prices are returned for every live one. A cart with dishes of both is stored as **two orders** in one transaction (all or nothing), linked by `orders.checkout_group`, each with its own payment, its own copy of the proof and of the discount ID, and its share of the discount (the last takes the rounding rest). The response keeps its shape: `order_number` is both numbers joined by ` & `, the amounts are the sums. Snack cart dishes cannot be ordered without rice. `PUT /settings` takes `snack_cart_location?` (string ≤120).
+
 ## Pre-order sessions (staff; the window in which customers place big orders)
 
 Separate from Ready-To-Eat Meal Sessions: no stock, a minimum number of plates per order, and at most one open window at a time. See [architecture.md](architecture.md#pre-orders-separate-from-the-menu).

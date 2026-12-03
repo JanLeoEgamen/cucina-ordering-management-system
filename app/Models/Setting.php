@@ -23,6 +23,9 @@ class Setting
 
     public const SESSION_END_TIME = 'ready_to_eat_meal_session.default_end_time';
 
+    // Where the snack cart stands: one fixed place, printed on the menu, orders and notifications.
+    public const SNACK_CART_LOCATION = 'snack_cart.location';
+
     // The users who receive a copy of EVERY notification (a JSON list of user ids).
     public const NOTIFICATION_WATCHERS = 'notifications.watchers';
 
@@ -123,6 +126,7 @@ class Setting
         self::THEME_ACCENT => 'ink',
         self::SESSION_START_TIME => '09:00',
         self::SESSION_END_TIME => '17:00',
+        self::SNACK_CART_LOCATION => '',
         self::NOTIFICATION_WATCHERS => '[]',
         self::NEW_DISH_WATCHERS => '[]',
         self::NEW_DISH_EMAIL => '0',
@@ -222,6 +226,12 @@ class Setting
             'start_time' => self::get(self::SESSION_START_TIME),
             'end_time' => self::get(self::SESSION_END_TIME),
         ];
+    }
+
+    // Where the snack cart stands ('' = not set).
+    public static function snackCartLocation(): string
+    {
+        return (string) self::get(self::SNACK_CART_LOCATION);
     }
 
     // Is the email copy of notifications switched on?

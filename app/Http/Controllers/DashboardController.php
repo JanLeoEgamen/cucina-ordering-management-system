@@ -17,6 +17,7 @@ class DashboardController extends Controller
         $data = Memo::during(fn () => [
             // The session that is running right now.
             'live' => ReadyToEatMealSession::live(),
+            'snack' => ReadyToEatMealSession::live(ReadyToEatMealSession::SNACK_CART),
             // Only the widgets this person may see, each with its data.
             'widgets' => Dashboard::widgetsFor($request->user()),
         ]);

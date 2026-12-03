@@ -66,6 +66,7 @@ return [
         'dish-types' => ['table' => 'dish_types', 'key' => 'dish_type_id', 'label' => ['type_name'], 'hide' => []],
         'payment-methods' => ['table' => 'payment_methods', 'key' => 'method_id', 'label' => ['method_name'], 'hide' => []],
         'ready-to-eat-meal-sessions' => ['table' => 'ready_to_eat_meal_sessions', 'key' => 'ready_to_eat_meal_session_id', 'label' => ['order_date', 'start_time'], 'hide' => []],
+        'snack-cart-sessions' => ['table' => 'ready_to_eat_meal_sessions', 'key' => 'ready_to_eat_meal_session_id', 'label' => ['order_date', 'start_time'], 'hide' => []],
         'pre-order-sessions' => ['table' => 'pre_order_sessions', 'key' => 'pre_order_session_id', 'label' => ['title'], 'hide' => []],
         // The payments and my-orders routes carry the ORDER id.
         'orders' => ['table' => 'orders', 'key' => 'order_id', 'label' => ['order_number'], 'hide' => []],
@@ -115,6 +116,10 @@ return [
         'ready-to-eat-meal-sessions.update' => 'Edited a Ready-To-Eat Meal Session',
         'ready-to-eat-meal-sessions.end' => 'Ended a Ready-To-Eat Meal Session',
         'ready-to-eat-meal-sessions.destroy' => 'Deleted a Ready-To-Eat Meal Session',
+        'snack-cart-sessions.store' => 'Created a Snack Cart Session',
+        'snack-cart-sessions.update' => 'Edited a Snack Cart Session',
+        'snack-cart-sessions.end' => 'Ended a Snack Cart Session',
+        'snack-cart-sessions.destroy' => 'Deleted a Snack Cart Session',
         'pre-order-sessions.store' => 'Created a pre-order session',
         'pre-order-sessions.update' => 'Edited a pre-order session',
         'pre-order-sessions.end' => 'Ended a pre-order session',

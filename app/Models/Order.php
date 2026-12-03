@@ -32,6 +32,9 @@ class Order extends Model
     // Insertable and updatable columns.
     protected const COLUMNS = [
         'ready_to_eat_meal_session_id',
+        // Snack cart orders are ready from the start; the two orders of one mixed checkout share a group.
+        'ready_at',
+        'checkout_group',
         'user_id',
         'order_number',
         'order_date',
@@ -95,6 +98,7 @@ class Order extends Model
                     'ready_to_eat_meal_sessions.end_time as session_end',
                     'ready_to_eat_meal_sessions.ended_at as session_ended_at',
                     'ready_to_eat_meal_sessions.is_active as session_is_active',
+                    'ready_to_eat_meal_sessions.session_type',
                 ])
                 ->selectSub($plates, 'plates')
                 ->get();
@@ -452,6 +456,7 @@ class Order extends Model
         return [
             self::TABLE . '.order_id',
             self::TABLE . '.ready_to_eat_meal_session_id',
+            'ready_to_eat_meal_sessions.session_type',
             'ready_to_eat_meal_sessions.order_date as session_date',
             'ready_to_eat_meal_sessions.start_time as session_start',
             'ready_to_eat_meal_sessions.end_time as session_end',
@@ -558,12 +563,12 @@ class Order extends Model
             'methods' => DB::table('payment_methods')->whereNull('deleted_at')->orderBy('method_name')->get(['method_id', 'method_name'])
                 ->map(fn (object $method) => ['id' => (int) $method->method_id, 'name' => $method->method_name])->all(),
             'sessions' => DB::table('ready_to_eat_meal_sessions')->whereNull('deleted_at')->orderByDesc('order_date')->orderByDesc('start_time')->limit(200)
-                ->get(['ready_to_eat_meal_session_id', 'order_date', 'start_time', 'end_time'])
+                ->get(['ready_to_eat_meal_session_id', 'session_type', 'order_date', 'start_time', 'end_time'])
                 ->map(fn (object $session) => [
                     'id' => (int) $session->ready_to_eat_meal_session_id,
                     'date' => substr((string) $session->order_date, 0, 10),
                     'start' => substr((string) $session->start_time, 0, 5),
-                    'end' => substr((string) $session->end_time, 0, 5),
+                    'end' => substr((string) $session->end_time, 0, 5) . ReadyToEatMealSession::suffix($session->session_type),
                 ])->all(),
         ]);
     }
@@ -604,6 +609,7 @@ class Order extends Model
                 self::TABLE . '.payment_status',
                 self::TABLE . '.ready_at',
                 ...self::DISCOUNT_COLUMNS,
+                'ready_to_eat_meal_sessions.session_type',
                 'ready_to_eat_meal_sessions.order_date as session_date',
                 'ready_to_eat_meal_sessions.start_time',
                 'ready_to_eat_meal_sessions.end_time',
@@ -860,8 +866,10 @@ class Order extends Model
             ->join('users', 'users.id', '=', self::TABLE . '.user_id')
             ->leftJoin('payments', 'payments.order_id', '=', self::TABLE . '.order_id')
             ->leftJoin('payment_methods', 'payment_methods.method_id', '=', 'payments.payment_method_id')
+            ->leftJoin('ready_to_eat_meal_sessions', 'ready_to_eat_meal_sessions.ready_to_eat_meal_session_id', '=', self::TABLE . '.ready_to_eat_meal_session_id')
             ->where(self::TABLE . '.order_id', $orderId)
             ->first([
+                'ready_to_eat_meal_sessions.session_type',
                 self::TABLE . '.order_id',
                 self::TABLE . '.ready_to_eat_meal_session_id',
                 self::TABLE . '.user_id',
