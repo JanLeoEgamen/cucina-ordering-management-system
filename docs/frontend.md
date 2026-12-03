@@ -176,3 +176,7 @@ npm run build   # production bundle -> public/build (git-ignored)
 ## Page guides (the `?` beside a title)
 
 `<x-module-guide />` sits in every signed-in page's header (`x-page-header` includes it; it draws only the guide's modal and an empty `data-module-guide` marker, no visible button). The **"?" button is in the top right corner** (`ui/account-bar`, `data-guide-open`, beside the dark switch and the bell, so it is in the phone bar too); `app.css` shows it only while `#page-root` holds the marker (`body:has(...)`, no script, so a soft visit follows). The component draws the guide of the current route from `config/guides.php`: steps of `[title, text, control, scene, permission?, condition?]`, the scene being a mock (`card`, `form`, `list`, `dish`, `tabs`) with sample data in which the pointer presses the control. A condition names a switch (see the component; `!` = while off). A new page gets an entry and the component anywhere in its header; renaming a button or adding a switchable feature means updating the guide. Alpine inline, `inert` while closed, reduced motion shows everything at once.
+
+## Page header buttons
+
+A button in a page header uses `.header-pill` (shape) plus `.header-pill-quiet` or its own colours (`resources/css/app.css`). It sits beside the title; never make it `w-full`.

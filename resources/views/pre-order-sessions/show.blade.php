@@ -8,7 +8,7 @@
 
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <a href="{{ route('pre-order-sessions.index') }}"
                    class="inline-flex items-center gap-1 text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400">
@@ -31,7 +31,7 @@
                 <button type="button" id="end-session"
                         data-end-url="{{ route('pre-order-sessions.end', $session->pre_order_session_id) }}"
                         data-subject="{{ $date }}"
-                        class="inline-flex w-full items-center justify-center rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-amber-600 focus:outline-none focus:ring-4 focus:ring-amber-300 sm:w-auto dark:focus:ring-amber-800">
+                        class="header-pill border-transparent bg-amber-500 text-white hover:bg-amber-600 focus:ring-amber-300 dark:focus:ring-amber-800">
                     {{ __('End Session') }}
                 </button>
             @endif

@@ -6,6 +6,10 @@ Newest first. One entry per feature / fix / error resolved / schema or permissio
 
 ## [Unreleased]
 
+- change: **page header buttons** (My Orders, Pre-Orders, Notifications, Audit Trail, session pages) are compact pills beside the title instead of full-width bars on a phone, sharing one `.header-pill` style.
+
+- change: **menu header** rebalanced: *My Orders* is a compact pill beside the title (was a full-width button), the date and *Live stock* share one line, each running session (Ready-To-Eat, Snack Cart) is one plain line with an icon and its hours (no repeated "Open until"), and from large screens the kind tabs and dish type chips share one row.
+
 - change: **every time field has the app's own time list** (`ui/time-picker.js`) instead of the browser's picker: announcements, Ready-To-Eat / Snack Cart / pre-order session forms and the default window in System Configuration. Times are now picked, not typed.
 
 - feat: **announcements**: a page (Access group) where someone with the new `send announcements` permission sends a title and message to everyone, or to chosen roles or companies, now or at a set time, through the bell, email and Google Chat (email / Chat in jobs of 50). The page keeps a history and can cancel a waiting one. New table `announcements`. Line breaks now show on the Notifications page. After pulling: `php artisan migrate`, `npm run build`, `php artisan queue:restart`.

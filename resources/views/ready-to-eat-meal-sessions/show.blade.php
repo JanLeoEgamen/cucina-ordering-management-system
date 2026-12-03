@@ -10,7 +10,7 @@
 
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <a href="{{ route($kind['resource'] . '.index') }}"
                    class="inline-flex items-center gap-1 text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400">
@@ -27,7 +27,7 @@
                 </div>
             </div>
 
-            <div class="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+            <div class="flex flex-wrap gap-2">
                 {{-- Tell every waiting customer their order can be collected. Disabled while no
                      order qualifies (payment verified or cash, not announced yet). --}}
                 @if ($canAnnounce)
@@ -38,7 +38,7 @@
                             data-title="{{ __('Confirm Announcement') }}"
                             data-message="{{ __('Tell the customers of :count waiting order(s) that their order is ready for pick up?', ['count' => $waitingCount]) }}"
                             data-label="{{ __('Announce Ready') }}"
-                            class="inline-flex w-full items-center justify-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-300 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto dark:focus:ring-indigo-800">
+                            class="header-pill border-transparent bg-indigo-600 text-white hover:bg-indigo-700 focus:ring-indigo-300 disabled:cursor-not-allowed disabled:opacity-50 dark:focus:ring-indigo-800">
                         {{ __('Ready for Pick up') }}
                         <span class="ml-2 rounded-full bg-white/20 px-2 py-0.5 text-xs tabular-nums">{{ $waitingCount }}</span>
                     </button>
@@ -50,7 +50,7 @@
                     <button type="button" id="end-session"
                             data-end-url="{{ route($kind['resource'] . '.end', $session->ready_to_eat_meal_session_id) }}"
                             data-subject="{{ $date }}"
-                            class="inline-flex w-full items-center justify-center rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-amber-600 focus:outline-none focus:ring-4 focus:ring-amber-300 sm:w-auto dark:focus:ring-amber-800">
+                            class="header-pill border-transparent bg-amber-500 text-white hover:bg-amber-600 focus:ring-amber-300 dark:focus:ring-amber-800">
                         {{ __('End Session') }}
                     </button>
                 @endif

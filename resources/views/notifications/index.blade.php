@@ -1,7 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-            <div>
+        <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0">
                 <div class="flex items-center gap-2">
                     <h2 class="text-xl font-semibold text-gray-900 dark:text-white">{{ __('Notifications') }}</h2>
                     <x-module-guide />
@@ -12,10 +12,10 @@
             </div>
 
             @if ($unread > 0)
-                <form method="POST" action="{{ route('notifications.read-all') }}" class="w-full sm:w-auto">
+                <form method="POST" action="{{ route('notifications.read-all') }}" class="shrink-0">
                     @csrf
                     <button type="submit"
-                            class="inline-flex w-full items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-sm transition hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200 sm:w-auto dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600">
+                            class="header-pill header-pill-quiet">
                         {{ __('Mark all as read') }}
                     </button>
                 </form>

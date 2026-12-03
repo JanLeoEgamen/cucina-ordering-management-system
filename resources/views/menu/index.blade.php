@@ -1,6 +1,4 @@
 @php
-    // The window the running session is open, for the header line.
-    $window = $session ? substr($session->start_time, 0, 5) . ' – ' . substr($session->end_time, 0, 5) : '';
     $date = $session ? \Illuminate\Support\Carbon::parse($session->order_date)->format('M j, Y') : '';
     $typeChip = 'inline-flex items-center rounded-md border border-gray-200 px-2 py-0.5 text-xs font-medium text-gray-600 dark:border-gray-600 dark:text-gray-300';
 
@@ -19,56 +17,61 @@
 
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-            <div>
+        {{-- Title and the one action share a row; what is open sits under them. --}}
+        <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0">
                 <div class="flex items-center gap-2">
                     <h2 class="text-xl font-semibold text-gray-900 dark:text-white">{{ __('Menu') }}</h2>
                     <x-module-guide />
                 </div>
 
                 @if ($session)
-                    <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
-                        {{ $date }} · <span class="tabular-nums">{{ $window }}</span>
-                        · {{ __('Open until') }} <span class="tabular-nums">{{ substr($session->end_time, 0, 5) }}</span>
+                    <p class="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-gray-500 dark:text-gray-400">
+                        <span>{{ $date }}</span>
+                        <span aria-hidden="true">·</span>
                         {{-- menu.js keeps the dot in step with the stock refresh: pulsing = connected, gray = the last refresh failed. --}}
-                        · <span id="stock-live" role="status" data-state="live" class="group inline-flex items-center gap-1.5" title="{{ __('Stock updates by itself every few seconds') }}">
+                        <span id="stock-live" role="status" data-state="live" class="group inline-flex items-center gap-1.5" title="{{ __('Stock updates by itself every few seconds') }}">
                             <span class="h-2 w-2 rounded-full bg-green-500 motion-safe:animate-pulse group-data-[state=offline]:bg-gray-400 group-data-[state=offline]:animate-none" aria-hidden="true"></span>
                             <span data-live-label>{{ __('Live stock') }}</span>
                         </span>
                     </p>
-                    @if ($snack)
-                        <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
-                            {{ __('Snack Cart') }} <span class="tabular-nums">{{ substr($snack->start_time, 0, 5) }} – {{ substr($snack->end_time, 0, 5) }}</span>
-                            · {{ $snackCartLocation !== '' ? __('Collect any time at :location', ['location' => $snackCartLocation]) : __('Collect any time at the cart') }}
-                        </p>
-                    @endif
                 @else
                     <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">{{ __('No Ready-To-Eat Meal Session is running right now.') }}</p>
                 @endif
             </div>
 
-            @if ($session && $dishes->isNotEmpty())
-                <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
-                    {{-- Behind the same permission the page checks. --}}
-                    @can('view my orders')
-                        <a href="{{ route('my-orders.index') }}"
-                           class="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-sm transition hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200 sm:w-auto dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600">
-                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2" />
-                            </svg>
-                            {{ __('My Orders') }}
-                        </a>
-                    @endcan
-                </div>
-            @else
-                @can('view my orders')
-                    <a href="{{ route('my-orders.index') }}"
-                       class="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-sm transition hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200 sm:w-auto dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600">
-                        {{ __('My Orders') }}
-                    </a>
-                @endcan
-            @endif
+            {{-- Behind the same permission the page checks. --}}
+            @can('view my orders')
+                <a href="{{ route('my-orders.index') }}"
+                   class="header-pill header-pill-quiet">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2" />
+                    </svg>
+                    {{ __('My Orders') }}
+                </a>
+            @endcan
         </div>
+
+        @if ($session)
+            {{-- One quiet line per running session, no boxes: the dishes are what the page is about. The icons match the cards' tags. --}}
+            <ul class="mt-2 flex flex-col gap-1 text-sm text-gray-500 sm:flex-row sm:flex-wrap sm:gap-x-6 dark:text-gray-400">
+                @foreach (array_filter([
+                    $meal ? [$meal, __('Ready-To-Eat'), '', 'M3 18h18M5 18a7 7 0 0 1 14 0M12 11V8m-1.5 0h3'] : null,
+                    $snack ? [$snack, __('Snack Cart'), $snackCartLocation !== '' ? __('Collect any time at :location', ['location' => $snackCartLocation]) : __('Collect any time at the cart'), 'M3 3h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 7H6M10 20h.01M17 20h.01'] : null,
+                ]) as [$open, $kind, $note, $icon])
+                    <li class="flex items-start gap-2">
+                        <svg class="mt-0.5 h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $icon }}" /></svg>
+                        <span>
+                            <span class="font-medium text-gray-900 dark:text-white">{{ $kind }}</span>
+                            <span class="tabular-nums">{{ substr($open->start_time, 0, 5) }} – {{ substr($open->end_time, 0, 5) }}</span>
+                            @if ($note !== '')
+                                · {{ $note }}
+                            @endif
+                        </span>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
     </x-slot>
 
     {{--
@@ -311,9 +314,10 @@
                         <p id="menu-count" class="hidden shrink-0 px-3 text-xs tabular-nums text-gray-500 lg:block dark:text-gray-400">{{ $dishes->count() }} {{ __('dishes') }}</p>
                     </div>
                 </div>
+                <div class="mt-4 flex flex-col items-start gap-3 lg:flex-row lg:items-center">
                 {{-- Both kinds running: tabs narrow the cards to one. The cart is shared by both. --}}
                 @if ($meal && $snack)
-                    <div class="mt-4 inline-flex gap-1 rounded-full border border-gray-200 bg-white p-1 dark:border-gray-700 dark:bg-gray-800" role="group" aria-label="{{ __('Where it is sold') }}">
+                    <div class="inline-flex shrink-0 gap-1 rounded-full border border-gray-200 bg-white p-1 dark:border-gray-700 dark:bg-gray-800" role="group" aria-label="{{ __('Where it is sold') }}">
                         @foreach (['' => __('Everything'), 'ready_to_eat' => __('Ready-To-Eat'), 'snack_cart' => __('Snack Cart')] as $value => $name)
                             <button type="button" data-filter-session="{{ $value }}" aria-pressed="{{ $value === '' ? 'true' : 'false' }}"
                                     class="rounded-full px-4 py-2 text-sm font-medium text-gray-600 transition hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200 aria-pressed:bg-indigo-600 aria-pressed:text-white dark:text-gray-300 dark:hover:bg-gray-700">{{ $name }}</button>
@@ -322,7 +326,7 @@
                 @endif
 
                 {{-- Categories: tick one or several dish types to narrow the menu; All clears them. --}}
-                <div id="menu-types" class="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0"
+                <div id="menu-types" class="-mx-4 flex gap-2 self-stretch overflow-x-auto px-4 py-1 sm:mx-0 sm:px-1 lg:min-w-0 lg:flex-1 {{ $meal && $snack ? 'lg:border-l lg:border-gray-200 lg:pl-3 dark:lg:border-gray-700' : '' }}"
                      data-chip-on="{{ $chipOn }}" data-chip-off="{{ $chipOff }}">
                     <button type="button" data-filter-type="" aria-pressed="true" class="{{ $chipOn }}">
                         {{ __('All') }} <span class="tabular-nums opacity-70">{{ $dishes->count() }}</span>
@@ -333,6 +337,7 @@
                             {{ $typeName }} <span class="tabular-nums opacity-70">{{ $typeCount }}</span>
                         </button>
                     @endforeach
+                </div>
                 </div>
             </section>
 

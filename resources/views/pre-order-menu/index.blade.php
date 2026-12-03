@@ -8,7 +8,6 @@
     $plusButtonClass = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-accent bg-accent text-accent-on shadow-sm transition hover:bg-accent-hover focus:outline-none focus:ring-4 focus:ring-gray-300 dark:focus:ring-gray-600';
     $qtyInput = 'h-10 w-20 rounded-xl border border-gray-200 bg-gray-50 px-2 text-center text-base font-semibold tabular-nums text-gray-900 focus:border-gray-900 focus:bg-white focus:outline-none focus:ring-4 focus:ring-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:focus:border-gray-300 dark:focus:ring-gray-600';
 
-    $secondaryLink = 'inline-flex w-full items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-sm transition hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200 sm:w-auto dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600';
 
     // The ways to pay, as the checkout offers them. Cash on pickup is paid when the
     // order is collected; a bank or e-wallet pays is sent first and proved with a
@@ -26,8 +25,8 @@
 
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-            <div>
+        <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0">
                 <div class="flex items-center gap-2">
                     <h2 class="text-xl font-semibold text-gray-900 dark:text-white">{{ __('Pre-Orders') }}</h2>
                     <x-module-guide />
@@ -47,7 +46,7 @@
             </div>
 
             @can('view my pre-orders')
-                <a href="{{ route('my-orders.index') }}" class="{{ $secondaryLink }}">{{ __('My Orders') }}</a>
+                <a href="{{ route('my-orders.index') }}" class="header-pill header-pill-quiet">{{ __('My Orders') }}</a>
             @endcan
         </div>
     </x-slot>
