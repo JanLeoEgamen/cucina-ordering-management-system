@@ -103,6 +103,8 @@ Route::middleware(['auth', 'profile.complete'])->group(function () {
     // Ready-To-Eat Meal Sessions: index serves the page and (on an AJAX request) the feed.
     Route::get('/ready-to-eat-meal-sessions', [ReadyToEatMealSessionController::class, 'index'])->name('ready-to-eat-meal-sessions.index');
     Route::post('/ready-to-eat-meal-sessions', [ReadyToEatMealSessionController::class, 'store'])->name('ready-to-eat-meal-sessions.store');
+    Route::get('/ready-to-eat-meal-sessions/import/template', [ReadyToEatMealSessionController::class, 'importTemplate'])->name('ready-to-eat-meal-sessions.import.template');
+    Route::post('/ready-to-eat-meal-sessions/import', [ReadyToEatMealSessionController::class, 'import'])->middleware('throttle:20,1')->name('ready-to-eat-meal-sessions.import');
     // One session on its own page: facts, stock and its orders (table / cards).
     Route::get('/ready-to-eat-meal-sessions/{id}', [ReadyToEatMealSessionController::class, 'show'])
         ->whereNumber('id')->name('ready-to-eat-meal-sessions.show');
@@ -122,6 +124,8 @@ Route::middleware(['auth', 'profile.complete'])->group(function () {
     // Snack Cart Sessions: the same pages for the second kind of session.
     Route::get('/snack-cart-sessions', [SnackCartSessionController::class, 'index'])->name('snack-cart-sessions.index');
     Route::post('/snack-cart-sessions', [SnackCartSessionController::class, 'store'])->name('snack-cart-sessions.store');
+    Route::get('/snack-cart-sessions/import/template', [SnackCartSessionController::class, 'importTemplate'])->name('snack-cart-sessions.import.template');
+    Route::post('/snack-cart-sessions/import', [SnackCartSessionController::class, 'import'])->middleware('throttle:20,1')->name('snack-cart-sessions.import');
     Route::get('/snack-cart-sessions/{id}', [SnackCartSessionController::class, 'show'])
         ->whereNumber('id')->name('snack-cart-sessions.show');
     Route::get('/snack-cart-sessions/{id}/edit', [SnackCartSessionController::class, 'edit'])

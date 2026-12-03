@@ -17,6 +17,8 @@
  * `meta[name=login-url]` is only drawn for signed-in users (layouts/app and guest, inside @auth),
  * so on a signed-out page this module does nothing but send the flag.
  */
+import { forgetChanges } from './unsaved-guard';
+
 const SIGNED_OUT = 'cucina.signed-out';
 const PENDING = 'cucina.sign-out-pending';
 
@@ -54,6 +56,8 @@ export const leaveToLogin = () => {
     }
 
     leaving = true;
+    // The session is gone: nothing typed here can be saved, do not hold the tab.
+    forgetChanges();
     window.location.replace(url);
 };
 

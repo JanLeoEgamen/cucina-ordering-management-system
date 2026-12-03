@@ -32,6 +32,8 @@ $widthClasses = [
     back only while shown, so the invisible panel cannot swallow clicks.
 --}}
 <div
+    data-overlay="{{ $name }}"
+    data-overlay-kind="modal"
     x-data="{ show: @js($show) }"
     x-init="$watch('show', value => {
         if (value) { document.body.classList.add('overflow-hidden'); }

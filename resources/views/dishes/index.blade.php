@@ -422,16 +422,14 @@
                     </section>
                 </div>
 
-                <div class="flex items-center justify-between gap-3 border-t border-gray-100 px-6 py-4 dark:border-gray-700">
-                    <button type="button" id="import-dishes-back" class="{{ $cancelButton }} invisible">{{ __('Back') }}</button>
-                    <div class="flex gap-3">
-                        <button type="button" class="{{ $cancelButton }}" x-on:click="show = false">{{ __('Cancel') }}</button>
-                        <button type="button" id="import-dishes-next" class="{{ $submitButton }}">{{ __('Next') }}</button>
-                        <button type="submit" id="import-dishes-submit" class="{{ $submitButton }} hidden"
-                                data-check-label="{{ __('Check file') }}"
-                                data-confirm-label="{{ __('Confirm import') }}"
-                                data-replace-label="{{ __('Confirm: replace the menu') }}">{{ __('Check file') }}</button>
-                    </div>
+                <div class="flex items-center justify-end gap-3 border-t border-gray-100 px-6 py-4 dark:border-gray-700">
+                    <button type="button" class="{{ $cancelButton }}" x-on:click="show = false">{{ __('Cancel') }}</button>
+                    <button type="button" id="import-dishes-back" class="{{ $cancelButton }} hidden">{{ __('Back') }}</button>
+                    <button type="button" id="import-dishes-next" class="{{ $submitButton }}">{{ __('Next') }}</button>
+                    <button type="submit" id="import-dishes-submit" class="{{ $submitButton }} hidden"
+                            data-check-label="{{ __('Check file') }}"
+                            data-confirm-label="{{ __('Confirm import') }}"
+                            data-replace-label="{{ __('Confirm: replace the menu') }}">{{ __('Check file') }}</button>
                 </div>
             </form>
         </x-ui.modal>
@@ -732,7 +730,7 @@
                     </div>
 
                     <div id="types-form-actions" class="flex justify-end gap-3 border-t border-gray-100 px-6 py-4 dark:border-gray-700">
-                        <button type="button" id="types-back" class="{{ $cancelButton }}">{{ __('Back') }}</button>
+                        <button type="button" id="types-back" data-unsaved-close class="{{ $cancelButton }}">{{ __('Back') }}</button>
                         <button type="submit" id="types-submit" class="{{ $submitButton }}">{{ __('Create Dish Type') }}</button>
                     </div>
 

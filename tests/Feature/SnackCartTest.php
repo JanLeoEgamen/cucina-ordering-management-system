@@ -82,6 +82,7 @@ class SnackCartTest extends TestCase
             ->assertOk()
             ->assertSee('Adobo')
             ->assertSee('View details of Siomai, Snack Cart')
+            ->assertSee('View details of Adobo, Ready-To-Eat')
             ->assertDontSee('Siomai (Snack Cart)')
             ->assertSee('Collect any time at Lobby B')
             ->assertSee('Collect your Snack Cart items any time at Lobby B.')

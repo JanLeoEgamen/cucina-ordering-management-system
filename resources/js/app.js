@@ -23,6 +23,8 @@ Alpine.start();
  * clicks on anything marked `data-zoom` (see resources/js/ui/image-viewer.js).
  */
 import './ui/image-viewer';
+// Ask before typed input is thrown away (close, cancel, leaving the page).
+import './ui/unsaved-guard';
 import './ui/theme';
 // Log out in one tab, every other tab leaves too (and any 401 sends the tab to the login page).
 import './ui/session-guard';

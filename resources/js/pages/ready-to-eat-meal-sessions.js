@@ -17,6 +17,7 @@
  *   confirm                      -> send the form, toast, reload; failures keep the edit modal open
  */
 import DataTable from 'datatables.net-dt';
+import { initImportWizard } from '../ui/import-wizard';
 import { initSessionWizard } from '../ui/session-wizard';
 import { initTableToolbar } from '../ui/table-toolbar';
 import { showToast } from '../ui/toast';
@@ -625,6 +626,9 @@ const start = () => {
         table.ajax.reload(() => wizard.refresh(), false);
         wizard.open();
     });
+
+    // Import from Excel (the button is only drawn with the create permission).
+    initImportWizard({ name: 'import-sessions', send, busy, showErrors, messages, emit, reload });
 
     // One click = one action: a button ignores further clicks for this long, so
     // hammering Edit or Delete cannot fire a burst of requests or modal opens.
