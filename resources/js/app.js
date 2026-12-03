@@ -39,10 +39,13 @@ import './ui/soft-nav';
 import { autoEnhanceSelects } from './ui/select-menu';
 // Every date input gets the matching calendar (resources/js/ui/date-picker.js).
 import { autoEnhanceDatePickers } from './ui/date-picker';
+// And every time input the matching time list.
+import { autoEnhanceTimePickers } from './ui/time-picker';
 
 const enhanceFields = () => {
     autoEnhanceSelects();
     autoEnhanceDatePickers();
+    autoEnhanceTimePickers();
 };
 
 if (document.readyState === 'loading') {

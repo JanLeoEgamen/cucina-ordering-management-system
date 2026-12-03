@@ -27,7 +27,7 @@ class DeliverNotification implements ShouldQueue
     public int $timeout = 30;
 
     /**
-     * @param  string  $kind  'order' (one order's event), 'ready' (orders announced ready), 'session-opened', 'dish-added' or 'sold-out'
+     * @param  string  $kind  'order' (one order's event), 'ready' (orders announced ready), 'session-opened', 'dish-added', 'announcement' or 'sold-out'
      * @param  array<string, mixed>  $data
      */
     public function __construct(
@@ -51,6 +51,7 @@ class DeliverNotification implements ShouldQueue
             'ready' => OrderNotifier::deliverReady($this->data['order_ids'], $this->actorId),
             'session-opened' => OrderNotifier::deliverSessionOpened($this->data['ready_to_eat_meal_session_id'] ?? $this->data['session_id'], $this->actorId),
             'dish-added' => OrderNotifier::deliverDishAdded($this->data['dish_id'], $this->actorId),
+            'announcement' => OrderNotifier::deliverAnnouncement($this->data['announcement_id']),
             'sold-out' => OrderNotifier::deliverSoldOut($this->data['session_dish_ids'], $this->data['ready_to_eat_meal_session_id'] ?? $this->data['session_id'], $this->actorId),
             default => OrderNotifier::deliver($this->data['order_id'], $this->data['event'], $this->data['context'] ?? [], $this->actorId),
         };

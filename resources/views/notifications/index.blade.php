@@ -44,7 +44,7 @@
                             <span class="min-w-0 flex-1">
                                 <span class="block text-sm {{ $unreadRow ? 'font-semibold text-gray-900 dark:text-white' : 'font-medium text-gray-700 dark:text-gray-300' }}">{{ $notification->title }}</span>
                                 @if ($notification->body)
-                                    <span class="mt-0.5 block text-sm text-gray-500 dark:text-gray-400">{{ $notification->body }}</span>
+                                    <span class="mt-0.5 block whitespace-pre-line break-words text-sm text-gray-500 dark:text-gray-400">{{ $notification->body }}</span>
                                 @endif
                                 <span class="mt-1 block text-xs text-gray-400 dark:text-gray-500">
                                     <time datetime="{{ \Illuminate\Support\Carbon::parse($notification->created_at)->toIso8601String() }}">{{ \Illuminate\Support\Carbon::parse($notification->created_at)->diffForHumans() }}</time>

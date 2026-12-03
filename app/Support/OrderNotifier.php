@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Jobs\DeliverNotification;
 use App\Jobs\SendGoogleChatMessages;
 use App\Jobs\SendNotificationEmails;
+use App\Models\Announcement;
 use App\Models\Dish;
 use App\Models\Order;
 use App\Models\PaymentMethod;
@@ -67,6 +68,8 @@ class OrderNotifier
     public const SESSION_OPENED = 'session_opened';
 
     public const DISH_ADDED = 'dish_added';
+
+    public const ANNOUNCEMENT = 'announcement';
 
     // Events the customer does not need a notification about (they just did it,
     // or it is about the kitchen).
@@ -165,6 +168,13 @@ class OrderNotifier
         rescue(fn () => Bus::dispatch(new DeliverNotification('dish-added', [
             'dish_id' => $dishId,
         ], auth()->id())));
+    }
+
+    // Staff wrote an announcement: one queued job, held back until it is due. No rescue() on
+    // purpose: sending IS the action here, so a push that fails must not be reported as sent.
+    public static function announcement(int $announcementId, Carbon $sendAt): void
+    {
+        Bus::dispatch((new DeliverNotification('announcement', ['announcement_id' => $announcementId]))->delay($sendAt));
     }
 
     // An order just took the last plates of these session dishes (watchers only).
@@ -419,6 +429,39 @@ class OrderNotifier
         UserNotification::insertMany($rows);
         // Its own email / Google Chat switches, not the ones of the order notifications.
         self::copies($mails, fn () => Setting::newDishEmail(), fn () => Setting::newDishGoogleChat());
+    }
+
+    // Run by the queue worker for announcement(). Claiming it and writing the rows commit
+    // together, so a retry sends it exactly once; a cancelled one writes nothing.
+    public static function deliverAnnouncement(int $announcementId): void
+    {
+        $mails = [];
+
+        DB::transaction(function () use ($announcementId, &$mails) {
+            if (! Announcement::claim($announcementId)) {
+                return;
+            }
+
+            $announcement = Announcement::findById($announcementId);
+            $rows = [];
+
+            foreach (Announcement::recipients($announcement) as $person) {
+                $rows[] = ['user_id' => $person->id, 'type' => self::ANNOUNCEMENT, 'title' => $announcement->title, 'body' => $announcement->message, 'url' => null, 'order_id' => null];
+                $mails[] = self::mailRow($person, $announcement->title, $announcement->message, null, null, self::ANNOUNCEMENT);
+            }
+
+            // In chunks: one INSERT has a limit on how many values it takes.
+            foreach (array_chunk($rows, 500) as $chunk) {
+                UserNotification::insertMany($chunk);
+            }
+
+            Announcement::setRecipientsCount($announcementId, count($rows));
+        });
+
+        // Email and Chat jobs stop after 120 s and are never retried: keep each one small.
+        foreach (array_chunk($mails, 50) as $batch) {
+            self::copies($batch);
+        }
     }
 
     public static function deliverSoldOut(array $sessionDishIds, int $sessionId, ?int $actorId): void

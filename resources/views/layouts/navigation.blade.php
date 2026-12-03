@@ -323,8 +323,8 @@
             @endcanany
 
             {{-- Access --}}
-            @canany(['view roles', 'view users', 'view companies', 'view settings', 'view audit-logs'])
-                <div class="pt-3" data-nav-group="access" @if (request()->routeIs('roles.*', 'users.*', 'companies.*', 'settings.*', 'audit-logs.*')) data-has-active @endif>
+            @canany(['view roles', 'view users', 'view companies', 'view settings', 'view audit-logs', 'send announcements'])
+                <div class="pt-3" data-nav-group="access" @if (request()->routeIs('roles.*', 'users.*', 'companies.*', 'settings.*', 'audit-logs.*', 'announcements.*')) data-has-active @endif>
                     <div class="nav-group-panel space-y-1">
                     {{-- The title is a button: it folds the group (state: html[data-nav-closed], kept in
                          localStorage, see layouts/app.blade.php). The icon rail has no room for it, so a
@@ -370,6 +370,17 @@
                        class="sidebar-link flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('companies.*') ? 'bg-accent text-accent-on shadow-sm' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white' }}">
                         <svg class="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.75 21h16.5M4.5 3h15M5.25 3v18m13.5-18v18M9 6.75h1.5m-1.5 3h1.5m-1.5 3h1.5m3-6H15m-1.5 3H15m-1.5 3H15M9 21v-3.375c0-.621.504-1.125 1.125-1.125h3.75c.621 0 1.125.504 1.125 1.125V21" /></svg>
                         <span class="sidebar-label">{{ __('Companies') }}</span>
+                    </a>
+                @endcan
+
+                @can('send announcements')
+                    <a href="{{ route('announcements.index') }}"
+                       @click="open = false"
+                       title="{{ __('Announcements') }}"
+                       @if (request()->routeIs('announcements.*')) aria-current="page" @endif
+                       class="sidebar-link flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('announcements.*') ? 'bg-accent text-accent-on shadow-sm' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white' }}">
+                        <svg class="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" /></svg>
+                        <span class="sidebar-label">{{ __('Announcements') }}</span>
                     </a>
                 @endcan
 

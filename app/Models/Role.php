@@ -62,6 +62,8 @@ class Role extends SpatieRole
         'view dashboard-my-new-dishes', 'view dashboard-my-discounts',
         // The search box that jumps to a page. Not for the Customer role.
         'view quick-links',
+        // A message to every account.
+        'send announcements',
     ];
 
     // How the roles page groups the permissions: section => the resources in it
@@ -74,7 +76,7 @@ class Role extends SpatieRole
         'Pre-orders' => [
             'pre-order-sessions', 'pre-order-menu', 'pre-orders', 'my pre-orders', 'pre-order-payments',
         ],
-        'Administration' => ['roles', 'users', 'companies', 'settings', 'audit-logs', 'quick-links'],
+        'Administration' => ['roles', 'users', 'companies', 'settings', 'audit-logs', 'quick-links', 'announcements'],
         // The rows named by the widgets of config/dashboard.php and config/analytics.php.
         'Dashboard and analytics' => [
             'dashboard', 'my dashboard', 'system checks', 'sales analytics', 'money analytics', 'kitchen analytics',

@@ -6,6 +6,10 @@ Newest first. One entry per feature / fix / error resolved / schema or permissio
 
 ## [Unreleased]
 
+- change: **every time field has the app's own time list** (`ui/time-picker.js`) instead of the browser's picker: announcements, Ready-To-Eat / Snack Cart / pre-order session forms and the default window in System Configuration. Times are now picked, not typed.
+
+- feat: **announcements**: a page (Access group) where someone with the new `send announcements` permission sends a title and message to everyone, or to chosen roles or companies, now or at a set time, through the bell, email and Google Chat (email / Chat in jobs of 50). The page keeps a history and can cancel a waiting one. New table `announcements`. Line breaks now show on the Notifications page. After pulling: `php artisan migrate`, `npm run build`, `php artisan queue:restart`.
+
 - change: **Trolley Cart is now Snack Cart** everywhere (screens, URLs `/snack-cart-sessions`, permissions, session type, setting). Migration `2026_12_03_130000` moves existing data, keeping role grants. Old `/trolley-cart-sessions` links answer 404. After pulling: `php artisan migrate`, `php artisan queue:restart`, `npm run build`.
 
 - change: on the menu, snack cart dishes show a **Snack Cart badge** instead of "(Snack Cart)" in the dish name.
