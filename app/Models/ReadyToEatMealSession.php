@@ -29,8 +29,20 @@ class ReadyToEatMealSession extends Model
     // Primary key of the table.
     protected $primaryKey = 'ready_to_eat_meal_session_id';
 
+    // The two kinds of session. They share the tables, stock and orders; each has its own staff
+    // page and permissions (`resource`), and one session of EACH kind may be open at a time.
+    public const READY_TO_EAT = 'ready_to_eat';
+
+    public const SNACK_CART = 'snack_cart';
+
+    public const KINDS = [
+        self::READY_TO_EAT => ['resource' => 'ready-to-eat-meal-sessions', 'name' => 'Ready-To-Eat', 'label' => 'Ready-To-Eat Meal Session'],
+        self::SNACK_CART => ['resource' => 'snack-cart-sessions', 'name' => 'Snack Cart', 'label' => 'Snack Cart Session'],
+    ];
+
     // Insertable and updatable columns.
     protected const COLUMNS = [
+        'session_type',
         'order_date',
         'start_time',
         'end_time',
@@ -84,6 +96,7 @@ class ReadyToEatMealSession extends Model
             ->whereNull(self::TABLE . '.deleted_at')
             ->select([
                 self::TABLE . '.ready_to_eat_meal_session_id',
+                self::TABLE . '.session_type',
                 self::TABLE . '.order_date',
                 self::TABLE . '.start_time',
                 self::TABLE . '.end_time',
@@ -110,6 +123,7 @@ class ReadyToEatMealSession extends Model
             ->whereNull(self::TABLE . '.deleted_at')
             ->first([
                 self::TABLE . '.ready_to_eat_meal_session_id',
+                self::TABLE . '.session_type',
                 self::TABLE . '.order_date',
                 self::TABLE . '.start_time',
                 self::TABLE . '.end_time',
@@ -167,24 +181,46 @@ class ReadyToEatMealSession extends Model
             ->all();
     }
 
-    // The session the menu offers right now, or null when nothing is running.
-    public static function live(): ?object
+    // The session of this kind the menu offers right now, or null when none is running.
+    public static function live(string $type = self::READY_TO_EAT): ?object
     {
-        return self::getAll()->first(fn (object $session) => $session->status === 'live');
+        return self::getAll()->first(fn (object $session) => $session->session_type === $type && $session->status === 'live');
     }
 
-    // Does another session that is still open overlap this window? The menu offers ONE
-    // live session (live() returns the first), so two windows must never run together:
+    // The staff page of a session, or null for someone who may not see its kind.
+    public static function showUrl(?string $type, int $sessionId, ?User $user, bool $absolute = true): ?string
+    {
+        $resource = self::KINDS[$type ?? self::READY_TO_EAT]['resource'];
+
+        return $user?->can('view ' . $resource) ? route($resource . '.show', $sessionId, $absolute) : null;
+    }
+
+    // What follows a snack cart order's date and time wherever its session is printed; nothing for a
+    // meal session. No " · " in here: the Orders table splits the label on it.
+    public static function suffix(?string $type, bool $withLocation = false): string
+    {
+        if ($type !== self::SNACK_CART) {
+            return '';
+        }
+
+        $location = $withLocation ? Setting::snackCartLocation() : '';
+
+        return ' (' . self::KINDS[$type]['name'] . ($location !== '' ? ', at ' . $location : '') . ')';
+    }
+
+    // Does another open session of the SAME kind overlap this window? The menu offers ONE
+    // live session of each kind (live() returns the first), so two windows must never run together:
     // the customer would see one and the other would silently take no orders.
     // Ended sessions (closed by hand, switched off or past) do not count, and a window
     // that only touches the other (09:00-12:00 then 12:00-14:00) is fine.
     // $ignoreId is the session being edited. Same rule as PreOrderSession::overlaps().
-    public static function overlaps(string $orderDate, string $startTime, string $endTime, ?int $ignoreId = null): bool
+    public static function overlaps(string $orderDate, string $startTime, string $endTime, ?int $ignoreId = null, string $type = self::READY_TO_EAT): bool
     {
         $start = Carbon::parse($orderDate . ' ' . $startTime);
         $end = Carbon::parse($orderDate . ' ' . $endTime);
 
         return DB::table(self::TABLE)
+            ->where('session_type', $type)
             ->whereNull('deleted_at')
             ->whereNull('ended_at')
             ->where('is_active', 1)

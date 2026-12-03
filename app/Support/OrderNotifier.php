@@ -8,6 +8,7 @@ use App\Jobs\SendNotificationEmails;
 use App\Models\Dish;
 use App\Models\Order;
 use App\Models\PaymentMethod;
+use App\Models\ReadyToEatMealSession;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\UserNotification;
@@ -332,8 +333,12 @@ class OrderNotifier
 
         $when = Carbon::parse($session->order_date)->format('D, M j') . ' · '
             . Carbon::parse($session->start_time)->format('g:i A') . ' - ' . Carbon::parse($session->end_time)->format('g:i A');
-        $title = __('A new Ready-To-Eat Meal Session is open');
+        $title = __('A new :kind is open', ['kind' => ReadyToEatMealSession::KINDS[$session->session_type]['label']]);
         $body = __('Order from the menu on :when.', ['when' => $when]);
+
+        if ($session->session_type === ReadyToEatMealSession::SNACK_CART && Setting::snackCartLocation() !== '') {
+            $body .= ' ' . __('The cart is at :location.', ['location' => Setting::snackCartLocation()]);
+        }
 
         // What can be ordered: dishes with plates left, first few by name (the text is stored
         // in 500 characters, and the same words go to email and Google Chat).
@@ -456,8 +461,10 @@ class OrderNotifier
         $rows = [];
         $mails = [];
 
+        $type = DB::table('ready_to_eat_meal_sessions')->where('ready_to_eat_meal_session_id', $sessionId)->value('session_type');
+
         foreach (User::query()->whereIn('id', $watchers)->get() as $person) {
-            $url = $person->can('view ready-to-eat-meal-sessions') ? route('ready-to-eat-meal-sessions.show', $sessionId, false) : null;
+            $url = ReadyToEatMealSession::showUrl($type, $sessionId, $person, false);
 
             foreach ($names as $dish) {
                 $title = __(':dish is sold out', ['dish' => $dish->dish_name]);
@@ -578,12 +585,19 @@ class OrderNotifier
 
         $discount = (string) ($order->discount_name ?? '');
 
+        $snack = ($order->session_type ?? null) === ReadyToEatMealSession::SNACK_CART;
+        $location = $snack ? Setting::snackCartLocation() : '';
+        $cart = $location !== '' ? __('the snack cart (:location)', ['location' => $location]) : __('the snack cart');
+
         $text = match ($event) {
             self::PLACED => [
                 __('Order :number placed', ['number' => $number]),
                 trim(($cash
-                    ? __('Total :total · Cash on Pick up. Pay at the counter when you collect it.', ['total' => self::money($order->total_amount)])
-                    : __('Total :total · :method. We will check your payment and let you know.', ['total' => self::money($order->total_amount), 'method' => $method]))
+                    ? ($snack
+                        ? __('Total :total · Cash on Pick up. Ready now: collect it and pay at :cart any time.', ['total' => self::money($order->total_amount), 'cart' => $cart])
+                        : __('Total :total · Cash on Pick up. Pay at the counter when you collect it.', ['total' => self::money($order->total_amount)]))
+                    : __('Total :total · :method. We will check your payment and let you know.', ['total' => self::money($order->total_amount), 'method' => $method])
+                        . ($snack ? ' ' . __('Then collect it at :cart any time.', ['cart' => $cart]) : ''))
                     // The price is final only once staff looked at the ID.
                     . (($order->discount_status ?? 'none') === 'pending' ? ' ' . __('Staff will check your :discount discount first.', ['discount' => $discount]) : '')),
             ],

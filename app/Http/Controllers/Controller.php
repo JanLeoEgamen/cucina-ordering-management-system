@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Payment;
 use App\Models\PaymentMethod;
+use App\Models\ReadyToEatMealSession;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Carbon;
 
@@ -85,8 +86,10 @@ abstract class Controller
         // The session it was placed in (the Orders page lists every session's orders).
         if (isset($order->ready_to_eat_meal_session_id)) {
             $order->session_label = Carbon::parse($order->session_date)->format('M j, Y')
-                . ' · ' . substr((string) $order->session_start, 0, 5) . ' – ' . substr((string) $order->session_end, 0, 5);
-            $order->session_url = $user->can('view ready-to-eat-meal-sessions') ? route('ready-to-eat-meal-sessions.show', $order->ready_to_eat_meal_session_id) : null;
+                . ' · ' . substr((string) $order->session_start, 0, 5) . ' – ' . substr((string) $order->session_end, 0, 5)
+                . ReadyToEatMealSession::suffix($order->session_type ?? null);
+            $order->session_name = ReadyToEatMealSession::KINDS[$order->session_type ?? ReadyToEatMealSession::READY_TO_EAT]['name'];
+            $order->session_url = ReadyToEatMealSession::showUrl($order->session_type ?? null, (int) $order->ready_to_eat_meal_session_id, $user);
         }
 
         // The discount. Its ID picture is private: the row carries a guarded URL, never the path.

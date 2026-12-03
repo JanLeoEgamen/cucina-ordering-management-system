@@ -49,9 +49,9 @@
                     </select>
                 </x-ui.filter-field>
 
-                <x-ui.filter-field :label="__('Ready-To-Eat Meal Session')">
-                    <select id="orders-session-filter" aria-label="{{ __('Ready-To-Eat Meal Session') }}" class="{{ $filter }} sm:!w-full">
-                        <option value="">{{ __('All Ready-To-Eat Meal Sessions') }}</option>
+                <x-ui.filter-field :label="__('Session')">
+                    <select id="orders-session-filter" aria-label="{{ __('Session') }}" class="{{ $filter }} sm:!w-full">
+                        <option value="">{{ __('All sessions') }}</option>
                     </select>
                 </x-ui.filter-field>
 
@@ -72,7 +72,7 @@
                    data-proof-caption="{{ __('Proof of payment') }}"
                    data-items-label="{{ __('Items') }}"
                    data-customer-label="{{ __('Customer') }}"
-                   data-session-label="{{ __('Ready-To-Eat Meal Session') }}"
+                   data-session-label="{{ __('Session') }}"
                    data-method-label="{{ __('Payment Method') }}"
                    data-payment-status-label="{{ __('Payment Status') }}"
                    data-open-label="{{ __('View order') }}"
@@ -83,7 +83,7 @@
                         <th scope="col" data-no-export class="{{ $th }} w-12">#</th>
                         <th scope="col" class="{{ $th }}">{{ __('Order #') }}</th>
                         <th scope="col" class="{{ $th }}">{{ __('Customer') }}</th>
-                        <th scope="col" class="{{ $th }} hidden 2xl:table-cell">{{ __('Ready-To-Eat Meal Session') }}</th>
+                        <th scope="col" class="{{ $th }} hidden 2xl:table-cell">{{ __('Session') }}</th>
                         <th scope="col" class="{{ $th }} hidden md:table-cell">{{ __('Items') }}</th>
                         <th scope="col" class="{{ $th }} text-right">{{ __('Total') }}</th>
                         <th scope="col" class="{{ $th }} hidden sm:table-cell">{{ __('Payment Method') }}</th>

@@ -759,7 +759,7 @@ const start = () => {
                 if (errors) {
                     showErrors(errors, messages(payload));
                 } else {
-                    showToast(messages(payload).join(' ') || 'The Ready-To-Eat Meal Session could not be ended.', 'error');
+                    showToast(messages(payload).join(' ') || 'The session could not be ended.', 'error');
                 }
 
                 return;

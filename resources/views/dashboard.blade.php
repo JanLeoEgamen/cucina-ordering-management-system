@@ -9,6 +9,7 @@
         ['permission' => ['view my orders', 'view my pre-orders'], 'route' => 'my-orders.index', 'title' => __('My Orders'), 'text' => __('Follow what you ordered and how you paid.')],
         ['permission' => 'view pre-order-menu', 'route' => 'pre-order-menu.index', 'title' => __('Pre-Orders'), 'text' => __('Order big quantities for a party or an event.')],
         ['permission' => 'view ready-to-eat-meal-sessions', 'route' => 'ready-to-eat-meal-sessions.index', 'title' => __('Ready-To-Eat Meal Sessions'), 'text' => __('Open a selling window, set its stock, see its orders.')],
+        ['permission' => 'view snack-cart-sessions', 'route' => 'snack-cart-sessions.index', 'title' => __('Snack Cart Sessions'), 'text' => __('Open the snack cart, set its stock, see its orders.')],
         ['permission' => 'view pre-order-sessions', 'route' => 'pre-order-sessions.index', 'title' => __('Pre-Order Sessions'), 'text' => __('Open a window for big orders, with a minimum number of plates.')],
         ['permission' => 'view orders', 'route' => 'orders.index', 'title' => __('Orders'), 'text' => __('Every order of every session: details, complete or cancel.')],
         ['permission' => 'view payments', 'route' => 'payments.index', 'title' => __('Payments'), 'text' => __('Check proofs, verify or reject payments.')],
@@ -94,6 +95,15 @@
                         @can('view ready-to-eat-meal-sessions')
                             <a href="{{ route('ready-to-eat-meal-sessions.index') }}" class="mt-5 inline-flex items-center rounded-full bg-mist px-5 py-2.5 text-sm font-semibold text-ink transition hover:bg-white">{{ __('Plan a session') }}</a>
                         @endcan
+                    @endif
+
+                    @if ($snack)
+                        <p class="mt-4 border-t border-white/20 pt-3 text-sm text-white/80">
+                            {{ __('Snack Cart is open until :time', ['time' => substr($snack->end_time, 0, 5)]) }}
+                            @can('view menu')
+                                · <a href="{{ route('menu.index') }}" class="font-semibold text-white underline">{{ __('Open the menu') }}</a>
+                            @endcan
+                        </p>
                     @endif
                 </div>
 

@@ -20,7 +20,7 @@ import DataTable from 'datatables.net-dt';
 import { initTableToolbar } from '../ui/table-toolbar';
 import { showToast } from '../ui/toast';
 import { escapeHtml, initOrderPopup, money, prettyDateTime } from '../ui/order-popup';
-import { onOrderOpen, openButton, paymentMethodHtml, placedHtml, stacked } from '../ui/order-cells';
+import { onOrderOpen, openButton, paymentMethodHtml, placedHtml, stacked, sessionTag } from '../ui/order-cells';
 
 const start = () => {
     const tableElement = document.querySelector('#orders-table');
@@ -63,7 +63,10 @@ const start = () => {
     };
 
     const numberCell = (value, type, row) => (type === 'display'
+        // From 2xl the Session column shows the day and hours, so only the badge stays here. The
+        // export has that column too, so it skips the whole indicator.
         ? openButton(row, copy, 'whitespace-nowrap font-medium text-gray-900 dark:text-white')
+            + '<span data-export-skip>' + sessionTag(row, '2xl:hidden') + '</span>'
         : value ?? '');
 
     const sessionCell = (data, type, row) => (type === 'display' ? sessionHtml(row) : row.session_label ?? '');
@@ -265,7 +268,7 @@ const start = () => {
             </div>
             <dl class="flex flex-1 flex-col gap-3 p-4 text-sm">
                 <div>${label(copy.customerLabel)}<dd class="text-gray-900 dark:text-white">${escapeHtml(order.customer_name ?? '—')}</dd></div>
-                <div>${label(copy.sessionLabel)}<dd>${sessionHtml(order)}</dd></div>
+                <div>${label(copy.sessionLabel)}<dd>${sessionHtml(order)}${sessionTag(order, 'hidden')}</dd></div>
                 <div>${label(copy.itemsLabel)}<dd class="text-gray-700 dark:text-gray-300">${itemLines(order)}</dd></div>
                 <div>${label(copy.methodLabel)}<dd>${paymentMethodHtml(order, copy)}</dd></div>
                 <div>${label(copy.paymentStatusLabel)}<dd class="mt-1">${order.payment_badge ?? ''}</dd></div>

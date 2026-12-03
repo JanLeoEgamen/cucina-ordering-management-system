@@ -36,6 +36,12 @@
                             <span data-live-label>{{ __('Live stock') }}</span>
                         </span>
                     </p>
+                    @if ($snack)
+                        <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
+                            {{ __('Snack Cart') }} <span class="tabular-nums">{{ substr($snack->start_time, 0, 5) }} – {{ substr($snack->end_time, 0, 5) }}</span>
+                            · {{ $snackCartLocation !== '' ? __('Collect any time at :location', ['location' => $snackCartLocation]) : __('Collect any time at the cart') }}
+                        </p>
+                    @endif
                 @else
                     <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">{{ __('No Ready-To-Eat Meal Session is running right now.') }}</p>
                 @endif
@@ -73,8 +79,10 @@
     --}}
     <div id="menu-root"
          class="container mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8"
-         data-session-id="{{ $session->ready_to_eat_meal_session_id ?? '' }}"
+         data-session-id="{{ $meal->ready_to_eat_meal_session_id ?? '' }}"
+         data-snack-session-id="{{ $snack->ready_to_eat_meal_session_id ?? '' }}"
          data-order-url="{{ route('orders.store') }}"
+         data-snack-pickup="{{ $snackCartLocation !== '' ? __('Collect your Snack Cart items any time at :location.', ['location' => $snackCartLocation]) : __('Collect your Snack Cart items any time at the cart.') }}"
          data-stock-url="{{ route('menu.stock') }}"
          data-live-label="{{ __('Live stock') }}"
          data-offline-label="{{ __('Reconnecting…') }}"
@@ -303,6 +311,16 @@
                         <p id="menu-count" class="hidden shrink-0 px-3 text-xs tabular-nums text-gray-500 lg:block dark:text-gray-400">{{ $dishes->count() }} {{ __('dishes') }}</p>
                     </div>
                 </div>
+                {{-- Both kinds running: tabs narrow the cards to one. The cart is shared by both. --}}
+                @if ($meal && $snack)
+                    <div class="mt-4 inline-flex gap-1 rounded-full border border-gray-200 bg-white p-1 dark:border-gray-700 dark:bg-gray-800" role="group" aria-label="{{ __('Where it is sold') }}">
+                        @foreach (['' => __('Everything'), 'ready_to_eat' => __('Ready-To-Eat'), 'snack_cart' => __('Snack Cart')] as $value => $name)
+                            <button type="button" data-filter-session="{{ $value }}" aria-pressed="{{ $value === '' ? 'true' : 'false' }}"
+                                    class="rounded-full px-4 py-2 text-sm font-medium text-gray-600 transition hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200 aria-pressed:bg-indigo-600 aria-pressed:text-white dark:text-gray-300 dark:hover:bg-gray-700">{{ $name }}</button>
+                        @endforeach
+                    </div>
+                @endif
+
                 {{-- Categories: tick one or several dish types to narrow the menu; All clears them. --}}
                 <div id="menu-types" class="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0"
                      data-chip-on="{{ $chipOn }}" data-chip-off="{{ $chipOff }}">
@@ -347,7 +365,7 @@
                              data-dish-card="{{ $dish->ready_to_eat_meal_session_dish_id }}">
                         <div role="button" tabindex="0"
                              data-dish-view="{{ $dish->ready_to_eat_meal_session_dish_id }}"
-                             aria-label="{{ __('View details of :dish', ['dish' => $dish->dish_name]) }}"
+                             aria-label="{{ __('View details of :dish', ['dish' => $dish->dish_name]) }}{{ isset($dish->session_tag) ? ', ' . $dish->session_tag : '' }}"
                              class="relative block aspect-[5/4] w-full cursor-pointer overflow-hidden bg-gradient-to-br from-gray-200 to-gray-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-gray-900 min-[520px]:aspect-square dark:from-gray-700 dark:to-gray-800">
                             {{-- Shows when the dish has no photo, or it did not load. --}}
                             <svg class="absolute left-1/2 top-[42%] h-10 w-10 -translate-x-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
@@ -380,6 +398,12 @@
 
                             {{-- Name and stock, over the gradient. --}}
                             <div class="absolute inset-x-0 bottom-0 p-4">
+                                @isset($dish->session_tag)
+                                    <span class="mb-1.5 inline-flex items-center gap-1 rounded-full bg-amber-300 px-2.5 py-0.5 text-[11px] font-semibold text-amber-950 shadow-sm">
+                                        <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 7H6M10 20h.01M17 20h.01" /></svg>
+                                        {{ $dish->session_tag }}
+                                    </span>
+                                @endisset
                                 <h3 class="line-clamp-2 text-lg font-bold leading-snug text-white drop-shadow-sm">{{ $dish->dish_name }}</h3>
 
                                 <p class="mt-1 inline-flex items-center text-xs font-medium tabular-nums text-white/85 before:mr-1.5 before:inline-block before:h-1.5 before:w-1.5 before:rounded-full before:bg-emerald-400 data-[level=low]:before:bg-amber-400 data-[level=out]:before:bg-red-400"
@@ -761,6 +785,11 @@
                 <div data-step-panel="confirm" class="hidden">
                     <h4 class="text-sm font-semibold text-gray-900 dark:text-white">{{ __('Confirm your order') }}</h4>
                     <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{{ __('Check the dishes and how you are paying, then place the order.') }}</p>
+
+                    {{-- Shown by menu.js when the cart holds dishes of both kinds. --}}
+                    <p id="checkout-split-note" class="mt-3 hidden rounded-xl bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">
+                        {{ __('This is placed as two orders: your meal, and your Snack Cart items. You pay the total once. The cart items can be collected any time.') }}
+                    </p>
 
                     <div id="confirm-summary" class="mt-3 space-y-3"></div>
                 </div>
