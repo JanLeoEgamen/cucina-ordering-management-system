@@ -645,9 +645,9 @@ class OrderController extends Controller implements HasMiddleware
         $snack = ReadyToEatMealSession::live(ReadyToEatMealSession::SNACK_CART);
         $dishes = $this->offeredBy(array_filter([$meal, $snack]));
 
-        // With both open the same dish can be on twice: the snack one carries a badge wherever it shows.
+        // With both open the same dish can be on twice: each carries a badge of its kind wherever it shows.
         if ($meal && $snack) {
-            foreach ($dishes->where('session_type', ReadyToEatMealSession::SNACK_CART) as $dish) {
+            foreach ($dishes as $dish) {
                 $dish->session_tag = ReadyToEatMealSession::KINDS[$dish->session_type]['name'];
             }
         }

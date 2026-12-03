@@ -7,11 +7,13 @@ use App\Models\Order;
 use App\Models\ReadyToEatMealSession;
 use App\Models\Setting;
 use App\Support\OrderNotifier;
+use App\Support\SessionImport;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Yajra\DataTables\Facades\DataTables;
 
 // The staff pages of one kind of session. SnackCartSessionController extends this with its own
@@ -27,7 +29,7 @@ class ReadyToEatMealSessionController extends Controller implements HasMiddlewar
 
         return [
             new Middleware('permission:view ' . $resource, only: ['index', 'show']),
-            new Middleware('permission:create ' . $resource, only: ['store']),
+            new Middleware('permission:create ' . $resource, only: ['store', 'import', 'importTemplate']),
             new Middleware('permission:edit ' . $resource, only: ['edit', 'update']),
             new Middleware('permission:delete ' . $resource, only: ['destroy']),
             new Middleware('permission:end ' . $resource, only: ['end']),
@@ -195,6 +197,58 @@ class ReadyToEatMealSessionController extends Controller implements HasMiddlewar
         OrderNotifier::sessionOpened($sessionId);
 
         return $this->successResponse($this->kind('label') . ' created successfully.');
+    }
+
+    // The Excel template: blank, or (`?current=1`) filled with this kind's upcoming sessions.
+    public function importTemplate(Request $request)
+    {
+        $current = $request->boolean('current');
+
+        abort_if($current && ! $request->user()->can('view ' . $this->kind('resource')), 403);
+
+        $book = SessionImport::template(static::TYPE, $current);
+
+        return response()->streamDownload(function () use ($book) {
+            (new Xlsx($book))->save('php://output');
+        }, $this->kind('resource') . ($current ? '' : '-template') . '.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    // Import sessions from an Excel file, all or nothing (422 with one line per row to fix).
+    // `mode` = add (default) or update, which also needs the edit permission; `preview` = only check.
+    public function import(Request $request)
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'extensions:xlsx', 'max:2048'],
+            'mode' => ['nullable', 'in:' . SessionImport::MODE_ADD . ',' . SessionImport::MODE_UPDATE],
+            'preview' => ['nullable', 'boolean'],
+        ], [
+            'file.required' => 'Choose the Excel file to import.',
+            'file.extensions' => 'The file must be an Excel workbook (.xlsx). Download the template to start.',
+            'file.max' => 'The file may not be larger than 2 MB.',
+        ]);
+
+        $mode = $request->input('mode') ?: SessionImport::MODE_ADD;
+
+        abort_if($mode === SessionImport::MODE_UPDATE && ! $request->user()->can('edit ' . $this->kind('resource')), 403);
+
+        $result = SessionImport::read($request->file('file')->getRealPath(), static::TYPE, $mode);
+
+        if ($result['errors']) {
+            throw ValidationException::withMessages(['file' => $result['errors']]);
+        }
+
+        if ($request->boolean('preview')) {
+            $response = $this->successResponse(SessionImport::summary($result, false));
+
+            // The review step also lists each session of the file.
+            return $response->setData($response->getData(true) + ['details' => $result['details']]);
+        }
+
+        SessionImport::store($result, static::TYPE, (int) auth()->id());
+
+        return $this->successResponse(SessionImport::summary($result, true));
     }
 
     // Update a session and replace the dishes it offers.

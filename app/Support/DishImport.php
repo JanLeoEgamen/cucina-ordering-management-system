@@ -35,6 +35,7 @@ use Throwable;
 // them. The import is all or nothing: `read()` judges EVERY row of both tables first and reports every
 // problem with its row number, so a bad file never leaves half a menu behind. Pictures are not part of
 // the file (a spreadsheet cell cannot hold one safely): staff add them afterwards from the dish's Edit drawer.
+// The cell helpers (header, put, validation, grid, locateColumns, normalise, text, fold) are public: SessionImport uses them too.
 class DishImport
 {
     // What an upload does with a dish that is already on the menu.
@@ -113,7 +114,7 @@ class DishImport
         return $book;
     }
 
-    private static function header(Worksheet $sheet, string $range): void
+    public static function header(Worksheet $sheet, string $range): void
     {
         $sheet->getStyle($range)->applyFromArray([
             'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
@@ -163,7 +164,7 @@ class DishImport
 
     // A cell written as TEXT: a dish named "=1+1" must come out as that text, never as a formula (a
     // spreadsheet runs formulas), and a number stays a number. Null leaves the cell empty.
-    private static function put(Worksheet $sheet, string $coordinate, mixed $value): void
+    public static function put(Worksheet $sheet, string $coordinate, mixed $value): void
     {
         if ($value === null) {
             return;
@@ -275,7 +276,7 @@ class DishImport
         self::validation($sheet, $range('calories'), DataValidation::TYPE_WHOLE, '0', '100000', 'Calories must be a whole number of 0 or more.');
     }
 
-    private static function validation(Worksheet $sheet, string $range, string $type, string $first, ?string $second, string $message, string $style = DataValidation::STYLE_STOP): void
+    public static function validation(Worksheet $sheet, string $range, string $type, string $first, ?string $second, string $message, string $style = DataValidation::STYLE_STOP): void
     {
         $rule = new DataValidation();
         $rule->setType($type)
@@ -339,7 +340,7 @@ class DishImport
     }
 
     // A sheet's cells as a plain array (row 1 = the headings), after a size check. Formulas are not calculated.
-    private static function grid(Worksheet $sheet, int $maxRows, string $what): array
+    public static function grid(Worksheet $sheet, int $maxRows, string $what): array
     {
         $lastRow = $sheet->getHighestDataRow();
         $lastColumn = $sheet->getHighestDataColumn();
@@ -896,7 +897,7 @@ class DishImport
 
     // Which sheet column holds which field, found from the headings in row 1 (so the order of the
     // columns does not matter, and "Dish Name *" or "dish name" both work).
-    private static function locateColumns(array $headings, array $byHeading): array
+    public static function locateColumns(array $headings, array $byHeading): array
     {
         $columns = [];
 
@@ -912,13 +913,13 @@ class DishImport
     }
 
     // "Dish Name *" -> "dishname".
-    private static function normalise(string $heading): string
+    public static function normalise(string $heading): string
     {
         return preg_replace('/[^a-z]/', '', strtolower($heading)) ?? '';
     }
 
     // Compare names without caring about case or surrounding spaces ("Mains" = "mains ").
-    private static function fold(string $name): string
+    public static function fold(string $name): string
     {
         return mb_strtolower(trim($name));
     }
@@ -935,7 +936,7 @@ class DishImport
     }
 
     // A cell as trimmed text. Whole numbers lose their ".0" (a calories cell reads 480, not 480.0).
-    private static function text(mixed $value): string
+    public static function text(mixed $value): string
     {
         if ($value === null) {
             return '';

@@ -20,6 +20,7 @@
  * knows how far along they are.
  */
 import { showToast } from '../ui/toast';
+import { confirmDiscard, forgetChanges } from '../ui/unsaved-guard';
 import { panelIsOpen, setPanel } from '../ui/panel';
 
 const start = () => {
@@ -372,9 +373,9 @@ const start = () => {
     const stepButton = 'flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 text-lg leading-none text-gray-500 transition hover:bg-gray-100 disabled:opacity-40 dark:border-gray-600 hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-300 dark:hover:bg-gray-700 dark:hover:text-white';
     const riceButton = 'flex h-7 w-7 items-center justify-center rounded-full border border-gray-200 text-sm leading-none text-gray-500 transition hover:bg-gray-100 disabled:opacity-40 dark:border-gray-600 hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-300 dark:hover:bg-gray-700 dark:hover:text-white';
 
-    // "Snack Cart" beside a dish name in the cart, the summary and the dish popup.
+    // The session's kind beside a dish name in the cart, the summary and the dish popup.
     const tagHtml = (tag) => (tag
-        ? ` <span class="inline-block whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 align-middle text-[11px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">${escapeHtml(tag)}</span>`
+        ? ` <span class="inline-block whitespace-nowrap rounded-full px-2 py-0.5 align-middle text-[11px] font-semibold ${tag === 'Snack Cart' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200' : 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200'}">${escapeHtml(tag)}</span>`
         : '');
 
     const lineTemplate = (line) => {
@@ -2177,6 +2178,7 @@ const start = () => {
             renderMethods();
             renderReceipt();
             showStep('placed');
+            forgetChanges(backButton);
             applyStock(payload.stock ?? {});
 
             checkoutTotal.textContent = money(receipt.total);
@@ -2277,7 +2279,7 @@ const start = () => {
         showErrors([]);
 
         if (step === 'review') {
-            emit('close-modal', 'checkout-modal');
+            confirmDiscard(backButton).then((yes) => yes && emit('close-modal', 'checkout-modal'));
 
             return;
         }

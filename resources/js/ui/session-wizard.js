@@ -244,7 +244,7 @@ export function initSessionWizard({ form, errors, send, busy, showErrors, messag
             }
         });
 
-        back.classList.toggle('invisible', step === 1);
+        back.classList.toggle('hidden', step === 1);
         next.classList.toggle('hidden', step === LAST_STEP);
         submit.classList.toggle('hidden', step !== LAST_STEP);
 

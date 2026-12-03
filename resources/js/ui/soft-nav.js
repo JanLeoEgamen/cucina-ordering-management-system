@@ -25,6 +25,8 @@
  * back to a normal full page load of that URL, so a soft visit can never leave a blank page.
  */
 
+import { confirmDiscard, hasUnsavedChanges } from './unsaved-guard';
+
 // One lazy chunk per page module; the key is './../pages/<name>.js'.
 const modules = import.meta.glob('../pages/*.js');
 
@@ -390,7 +392,22 @@ if (document.getElementById(ROOT_ID)) {
             return;
         }
 
-        visit(location.href, { push: false, scrollY: event.state?.scrollY ?? 0 });
+        if (!hasUnsavedChanges()) {
+            visit(location.href, { push: false, scrollY: event.state?.scrollY ?? 0 });
+
+            return;
+        }
+
+        // Back / Forward already moved: put the address back, and move again only if they agree.
+        const wanted = location.href;
+
+        history.pushState(null, '', currentPath);
+        confirmDiscard().then((yes) => {
+            if (yes) {
+                history.replaceState(null, '', wanted);
+                visit(wanted, { push: false });
+            }
+        });
     });
 
     const first = () => mount(namesIn(document));

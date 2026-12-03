@@ -1,6 +1,14 @@
 <x-app-layout>
     <x-slot name="header">
-        <x-page-header title="{{ __(':kinds', ['kind' => $kind['label']]) }}" action-label="{{ __('Add Session') }}" action-id="create-ready-to-eat-meal-session" />
+        <x-page-header title="{{ __(':kinds', ['kind' => $kind['label']]) }}" action-label="{{ __('Add Session') }}" action-id="create-ready-to-eat-meal-session">
+            @can('create ' . $kind['resource'])
+                <button type="button" id="import-sessions"
+                        class="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 focus:outline-none focus:ring-4 focus:ring-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600 dark:focus:ring-gray-700">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0 0l-4-4m4 4l4-4" /></svg>
+                    {{ __('Import') }}
+                </button>
+            @endcan
+        </x-page-header>
     </x-slot>
 
     @php
@@ -229,14 +237,12 @@
                 </section>
             </div>
 
-            <div class="sticky bottom-0 flex items-center justify-between gap-3 border-t border-gray-100 bg-white px-6 py-4 dark:border-gray-700 dark:bg-gray-800">
-                <button type="button" data-wizard-back class="{{ $cancelButton }} invisible">{{ __('Back') }}</button>
-                <div class="flex gap-3">
-                    <button type="button" class="{{ $cancelButton }}" x-on:click="show = false">{{ __('Cancel') }}</button>
-                    <button type="button" data-wizard-next class="{{ $submitButton }}">{{ __('Next') }}</button>
-                    <button type="submit" id="create-ready-to-eat-meal-session-submit" data-wizard-submit class="{{ $submitButton }} hidden whitespace-nowrap"
-                            data-loading-label="{{ __('Creating...') }}">{{ __('Create Session') }}</button>
-                </div>
+            <div class="sticky bottom-0 flex items-center justify-end gap-3 border-t border-gray-100 bg-white px-6 py-4 dark:border-gray-700 dark:bg-gray-800">
+                <button type="button" class="{{ $cancelButton }}" x-on:click="show = false">{{ __('Cancel') }}</button>
+                <button type="button" data-wizard-back class="{{ $cancelButton }} hidden">{{ __('Back') }}</button>
+                <button type="button" data-wizard-next class="{{ $submitButton }}">{{ __('Next') }}</button>
+                <button type="submit" id="create-ready-to-eat-meal-session-submit" data-wizard-submit class="{{ $submitButton }} hidden whitespace-nowrap"
+                        data-loading-label="{{ __('Creating...') }}">{{ __('Create Session') }}</button>
             </div>
         </form>
     </x-ui.modal>
@@ -308,6 +314,8 @@
                 </div>
             </form>
     </x-ui.modal>
+
+    @include('ready-to-eat-meal-sessions.import')
 
     <x-delete-confirmation-modal
         title="{{ __('Confirm Delete') }}"

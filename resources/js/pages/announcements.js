@@ -1,4 +1,5 @@
 import { confirmDialog } from '../ui/confirm-dialog';
+import { forgetChanges } from '../ui/unsaved-guard';
 
 // Ask before sending or cancelling, then post the form once.
 const start = () => {
@@ -14,6 +15,7 @@ const start = () => {
 
             form.querySelector('[type="submit"]').disabled = true;
             // submit() does not fire this event again.
+            forgetChanges(form);
             form.submit();
         });
     });

@@ -1,7 +1,7 @@
 # Testing
 
 ```
-php artisan test                      # all (baseline 2026-12-03: 1113 passed)
+php artisan test                      # all (baseline 2026-12-03: 1121 tests, incl. SessionImportTest)
 php artisan test --filter=DishTest    # one class
 php scripts/harness.php               # docs drift check + full suite
 npm run test:browser                  # builds the assets, then the browser tests (not part of the harness)

@@ -404,8 +404,10 @@
                             {{-- Name and stock, over the gradient. --}}
                             <div class="absolute inset-x-0 bottom-0 p-4">
                                 @isset($dish->session_tag)
-                                    <span class="mb-1.5 inline-flex items-center gap-1 rounded-full bg-amber-300 px-2.5 py-0.5 text-[11px] font-semibold text-amber-950 shadow-sm">
-                                        <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 7H6M10 20h.01M17 20h.01" /></svg>
+                                    @php($isCart = $dish->session_type === \App\Models\ReadyToEatMealSession::SNACK_CART)
+                                    <span class="mb-1.5 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold shadow-sm {{ $isCart ? 'bg-amber-300 text-amber-950' : 'bg-white text-gray-900' }}">
+                                        {{-- A cart, or a cloche for a meal. --}}
+                                        <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $isCart ? 'M3 3h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 7H6M10 20h.01M17 20h.01' : 'M3 18h18M5 18a7 7 0 0 1 14 0M12 11V8m-1.5 0h3' }}" /></svg>
                                         {{ $dish->session_tag }}
                                     </span>
                                 @endisset
@@ -534,7 +536,7 @@
                 </dl>
             </div>
 
-            <div class="flex items-center justify-between gap-3 border-t border-gray-100 px-6 py-4 dark:border-gray-700">
+            <div class="flex items-center justify-end gap-3 border-t border-gray-100 px-6 py-4 dark:border-gray-700">
                 <button type="button" id="dish-modal-close"
                         class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600">
                     {{ __('Close') }}

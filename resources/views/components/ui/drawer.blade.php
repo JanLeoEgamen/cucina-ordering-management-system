@@ -40,6 +40,7 @@ $slide = $placement === 'right' ? 'translate-x-full' : '-translate-x-full';
 @endphp
 
 <div
+    data-overlay="{{ $name }}"
     x-data="{ show: @js($show) }"
     x-init="$watch('show', value => {
         if (value) { document.body.classList.add('overflow-hidden'); }

@@ -6,17 +6,24 @@ Newest first. One entry per feature / fix / error resolved / schema or permissio
 
 ## [Unreleased]
 
+- change: modal / drawer footers use one order, **Cancel, Back, Next** on the right (session wizard, both Excel imports, the menu's dish popup); closing with unsaved input is confirmed **inline** ("Click again to discard") instead of in a popup.
+
+- feat: **"Discard changes?" confirmation** (`ui/unsaved-guard.js`): typed input is no longer lost silently. Asked when a drawer / modal with changes is closed (X, Cancel, backdrop, Escape on a modal), when a link or Back leaves the page, and (browser's own wording) on reload / tab close. Sign-in forms are not guarded.
+
+- feat: **import Ready-To-Eat Meal and Snack Cart Sessions from Excel** (session page → Import): template with dropdowns (date, times, dish), check before saving (a card per session with its dishes and stock, old → new on updates), add or update, today and later only. No new permission, no migration, no notifications. The dish import wizard script moved to `ui/import-wizard.js` so both share it. After pulling: `npm run build`. — `Support/SessionImport`, `ReadyToEatMealSessionController`, routes, `config/audit.php`, `config/guides.php`, `SessionImportTest`, api / security / frontend / architecture / testing docs
+
 - change: **page header buttons** (My Orders, Pre-Orders, Notifications, Audit Trail, session pages) are compact pills beside the title instead of full-width bars on a phone, sharing one `.header-pill` style.
 
-- change: **menu header** rebalanced: *My Orders* is a compact pill beside the title (was a full-width button), the date and *Live stock* share one line, each running session (Ready-To-Eat, Snack Cart) is one plain line with an icon and its hours (no repeated "Open until"), and from large screens the kind tabs and dish type chips share one row.
-
 - change: **every time field has the app's own time list** (`ui/time-picker.js`) instead of the browser's picker: announcements, Ready-To-Eat / Snack Cart / pre-order session forms and the default window in System Configuration. Times are now picked, not typed.
+
+- change: **menu header** rebalanced: *My Orders* is a compact pill beside the title (was a full-width button), the date and *Live stock* share one line, each running session (Ready-To-Eat, Snack Cart) is one plain line with an icon and its hours (no repeated "Open until"), and from large screens the kind tabs and dish type chips share one row.
 
 - feat: **announcements**: a page (Access group) where someone with the new `send announcements` permission sends a title and message to everyone, or to chosen roles or companies, now or at a set time, through the bell, email and Google Chat (email / Chat in jobs of 50). The page keeps a history and can cancel a waiting one. New table `announcements`. Line breaks now show on the Notifications page. After pulling: `php artisan migrate`, `npm run build`, `php artisan queue:restart`.
 
 - change: **Trolley Cart is now Snack Cart** everywhere (screens, URLs `/snack-cart-sessions`, permissions, session type, setting). Migration `2026_12_03_130000` moves existing data, keeping role grants. Old `/trolley-cart-sessions` links answer 404. After pulling: `php artisan migrate`, `php artisan queue:restart`, `npm run build`.
 
 - change: on the menu, snack cart dishes show a **Snack Cart badge** instead of "(Snack Cart)" in the dish name.
+- change: while both sessions run, meal dishes on the menu show a **Ready-To-Eat badge** too (card, cart, checkout summary, dish popup).
 
 - change: **Orders** and **Payments** show which session each order is from (a Ready-To-Eat / Snack Cart badge with the day and hours under the order number); their session column and filter are now labelled "Session".
 

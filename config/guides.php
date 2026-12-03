@@ -89,6 +89,7 @@ return [
             ['Set when it runs', 'A session is the window in which customers can order. Press Add Session and choose its date, start time and end time. Only one session can be live at a time.', 'Add Session', ['form', 'When', null, ['Session Date|Dec 2', 'Start Time|09:00', 'End Time|12:00'], null], 'create ready-to-eat-meal-sessions'],
             ['Pick the dishes and stock', 'Tick the dishes this session sells and say how many plates of each. Give every ticked dish the same stock in one go, then adjust the ones that differ.', 'Next', ['form', 'Dishes and Stock', null, ['Chicken Adobo|30', 'Pancit|20'], null], 'create ready-to-eat-meal-sessions'],
             ['Review and create', 'Check the date, the hours and the stock once, then create it. Customers are told a new session is open and can order as soon as it is live.', 'Create Ready-To-Eat Meal Session', ['card', 'Review', null, ['Dec 2|09:00 to 12:00', 'Dishes|2', 'Total stock|50'], 'Session created'], 'create ready-to-eat-meal-sessions'],
+            ['Add many at once', 'Press Import to add sessions from an Excel file: one row per dish, picked from dropdowns. The file is checked first and only today or later is accepted.', 'Import', ['card', 'Check file', null, ['Sessions to add|5', 'Skipped|0'], 'Sessions imported'], 'create ready-to-eat-meal-sessions'],
             ['Read the status', 'Scheduled has not started yet, Live is selling now and Ended is closed. Use the status filter to see only the ones you need.', 'Status', ['list', 'December', 'top', ['Dec 2|Scheduled', 'Dec 1|Live', 'Nov 30|Ended'], null]],
             ['Look inside', 'Press View on a session to see its stock and every order placed in it, and to act on those orders.', 'View', ['list', 'December', 'row', ['Dec 1|Live', 'Nov 30|Ended'], null]],
         ],
@@ -110,6 +111,7 @@ return [
         'steps' => [
             ['Open the cart', 'A session is the window in which the snack cart sells. Press Add Session and choose its date, start time and end time. One snack cart session can be live at a time, alongside a meal session.', 'Add Session', ['form', 'When', null, ['Session Date|Dec 2', 'Start Time|09:00', 'End Time|12:00'], null], 'create snack-cart-sessions'],
             ['Load the cart', 'Tick the dishes the cart carries and say how many plates of each. Customers order them from the same menu and cart as the meals.', 'Next', ['form', 'Dishes and Stock', null, ['Siomai|30', 'Lumpia|20'], null], 'create snack-cart-sessions'],
+            ['Add many at once', 'Press Import to add sessions from an Excel file: one row per dish, picked from dropdowns. The file is checked first and only today or later is accepted.', 'Import', ['card', 'Check file', null, ['Sessions to add|5', 'Skipped|0'], 'Sessions imported'], 'create snack-cart-sessions'],
             ['Follow the orders', 'A snack cart order is ready as soon as it is placed: the customer collects it any time. Press View to see the orders, check payments and complete them.', 'View', ['list', 'December', 'row', ['Dec 1|Live', 'Nov 30|Ended'], null]],
         ],
     ],

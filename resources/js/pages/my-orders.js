@@ -18,6 +18,7 @@
  * customer can try again.
  */
 import { showToast } from '../ui/toast';
+import { forgetChanges } from '../ui/unsaved-guard';
 import { initOrderCards } from '../ui/order-cards';
 
 const start = () => {
@@ -94,6 +95,7 @@ const start = () => {
         const { ok, payload } = await post(url, body);
 
         if (ok) {
+            forgetChanges();
             showToast(payload.message ?? '', 'success');
             // A moment to read the toast, then the card shows the new state.
             setTimeout(() => window.location.reload(), 900);
