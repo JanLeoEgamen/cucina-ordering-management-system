@@ -266,7 +266,7 @@ class PlanningWidgets
     public static function pairings(User $user, Period $period): array
     {
         $pairs = $period->remember(
-            ['order_items', 'orders', 'session_dishes', 'dishes'],
+            ['order_items', 'orders', 'ready_to_eat_meal_session_dishes', 'dishes'],
             'pairs',
             fn () => OrderItem::dishPairs($period->startAt(), $period->endAt(), self::PAIR_MIN_ORDERS, $period->limit(10))
         );
@@ -276,7 +276,7 @@ class PlanningWidgets
         }
 
         $perDish = $period->remember(
-            ['order_items', 'orders', 'session_dishes'],
+            ['order_items', 'orders', 'ready_to_eat_meal_session_dishes'],
             'orders_per_dish',
             fn () => OrderItem::ordersPerDish($period->startAt(), $period->endAt())
         );

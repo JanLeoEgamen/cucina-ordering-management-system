@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use App\Models\Dish;
 use App\Models\DishType;
 use App\Models\Order;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\PaymentMethod;
 use App\Models\Role;
 use App\Models\User;
@@ -109,15 +109,15 @@ class TableCacheTest extends TestCase
     public function test_a_session_status_follows_the_clock_even_when_its_rows_are_cached(): void
     {
         Carbon::setTestNow('2026-11-23 06:00:00');
-        OrderSession::factory()->create(['order_date' => '2026-11-23', 'start_time' => '09:00:00', 'end_time' => '11:00:00']);
+        ReadyToEatMealSession::factory()->create(['order_date' => '2026-11-23', 'start_time' => '09:00:00', 'end_time' => '11:00:00']);
 
-        $this->assertSame('scheduled', OrderSession::getAll()->first()->status);
+        $this->assertSame('scheduled', ReadyToEatMealSession::getAll()->first()->status);
 
         Carbon::setTestNow('2026-11-23 10:00:00'); // no write in between
-        $this->assertSame('live', OrderSession::getAll()->first()->status);
+        $this->assertSame('live', ReadyToEatMealSession::getAll()->first()->status);
 
         Carbon::setTestNow('2026-11-23 12:00:00');
-        $this->assertSame('ended', OrderSession::getAll()->first()->status);
+        $this->assertSame('ended', ReadyToEatMealSession::getAll()->first()->status);
 
         Carbon::setTestNow();
     }

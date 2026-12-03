@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -21,7 +21,7 @@ class TableToolbarTest extends TestCase
     {
         return [
             'dishes' => ['dishes.index', 4, true, ['table', 'card']],
-            'order sessions' => ['order-sessions.index', 5, true, ['table', 'card', 'calendar']],
+            'Ready-To-Eat Meal Sessions' => ['ready-to-eat-meal-sessions.index', 5, true, ['table', 'card', 'calendar']],
             'payment methods' => ['payment-methods.index', 3, true, ['table', 'card']],
             'payments' => ['payments.index', 6, true, ['table', 'card']],
             'roles' => ['roles.index', 3, false, []],
@@ -89,7 +89,7 @@ class TableToolbarTest extends TestCase
             ->assertSee('id="dish-status-filter"', false)
             ->assertSee('id="dish-type-filter"', false);
 
-        $this->actingAs($admin)->get(route('order-sessions.index'))->assertSee('id="session-status-filter"', false);
+        $this->actingAs($admin)->get(route('ready-to-eat-meal-sessions.index'))->assertSee('id="session-status-filter"', false);
         $this->actingAs($admin)->get(route('payment-methods.index'))->assertSee('id="method-status-filter"', false);
         $this->actingAs($admin)->get(route('users.index'))->assertSee('id="user-role-filter"', false);
 
@@ -103,10 +103,10 @@ class TableToolbarTest extends TestCase
 
     public function test_the_orders_table_of_a_session_has_the_toolbar_too(): void
     {
-        $session = OrderSession::factory()->create();
+        $session = ReadyToEatMealSession::factory()->create();
 
         $html = $this->actingAs($this->superAdmin())
-            ->get(route('order-sessions.show', $session->session_id))
+            ->get(route('ready-to-eat-meal-sessions.show', $session->ready_to_eat_meal_session_id))
             ->assertOk()
             ->getContent();
 

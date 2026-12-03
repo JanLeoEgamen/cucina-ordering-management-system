@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Support\Dashboard;
 use App\Support\Memo;
 use Illuminate\Http\Request;
@@ -16,7 +16,7 @@ class DashboardController extends Controller
         // One pass for the banner and the widgets: the sessions are read once for both.
         $data = Memo::during(fn () => [
             // The session that is running right now.
-            'live' => OrderSession::live(),
+            'live' => ReadyToEatMealSession::live(),
             // Only the widgets this person may see, each with its data.
             'widgets' => Dashboard::widgetsFor($request->user()),
         ]);

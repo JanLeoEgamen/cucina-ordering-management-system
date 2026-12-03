@@ -44,13 +44,14 @@ class DeliverNotification implements ShouldQueue
         return [5, 30];
     }
 
+    // `session_id`: a job queued before the Ready-To-Eat Meals rename still carries the old key.
     public function handle(): void
     {
         match ($this->kind) {
             'ready' => OrderNotifier::deliverReady($this->data['order_ids'], $this->actorId),
-            'session-opened' => OrderNotifier::deliverSessionOpened($this->data['session_id'], $this->actorId),
+            'session-opened' => OrderNotifier::deliverSessionOpened($this->data['ready_to_eat_meal_session_id'] ?? $this->data['session_id'], $this->actorId),
             'dish-added' => OrderNotifier::deliverDishAdded($this->data['dish_id'], $this->actorId),
-            'sold-out' => OrderNotifier::deliverSoldOut($this->data['session_dish_ids'], $this->data['session_id'], $this->actorId),
+            'sold-out' => OrderNotifier::deliverSoldOut($this->data['session_dish_ids'], $this->data['ready_to_eat_meal_session_id'] ?? $this->data['session_id'], $this->actorId),
             default => OrderNotifier::deliver($this->data['order_id'], $this->data['event'], $this->data['context'] ?? [], $this->actorId),
         };
     }

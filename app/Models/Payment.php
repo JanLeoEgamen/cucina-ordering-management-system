@@ -83,7 +83,7 @@ class Payment extends Model
     // Newest first.
     public static function getAll(): Collection
     {
-        return TableCache::remember(['orders', 'users', 'order_sessions', 'payments', 'payment_methods', 'order_items', 'session_dishes', 'dishes'], 'payment.all', fn () => self::loadAll());
+        return TableCache::remember(['orders', 'users', 'ready_to_eat_meal_sessions', 'payments', 'payment_methods', 'order_items', 'ready_to_eat_meal_session_dishes', 'dishes'], 'payment.all', fn () => self::loadAll());
     }
 
     // The queries behind getAll().
@@ -415,7 +415,7 @@ class Payment extends Model
             // The Payments page's one status filter is the PAYMENT's status.
             ->when($filters['status'] !== '', fn ($q) => $q->where(self::TABLE . '.payment_status', $filters['status']))
             ->when($filters['method'] > 0, fn ($q) => $q->where(self::TABLE . '.payment_method_id', $filters['method']))
-            ->when($filters['session'] > 0, fn ($q) => $q->where('orders.session_id', $filters['session']))
+            ->when($filters['session'] > 0, fn ($q) => $q->where('orders.ready_to_eat_meal_session_id', $filters['session']))
             ->when($filters['from'] !== '', fn ($q) => $q->whereDate(self::TABLE . '.created_at', '>=', $filters['from']))
             ->when($filters['to'] !== '', fn ($q) => $q->whereDate(self::TABLE . '.created_at', '<=', $filters['to']));
 
@@ -436,7 +436,7 @@ class Payment extends Model
         return DB::table(self::TABLE)
             ->join('orders', 'orders.order_id', '=', self::TABLE . '.order_id')
             ->join('users', 'users.id', '=', 'orders.user_id')
-            ->leftJoin('order_sessions', 'order_sessions.session_id', '=', 'orders.session_id')
+            ->leftJoin('ready_to_eat_meal_sessions', 'ready_to_eat_meal_sessions.ready_to_eat_meal_session_id', '=', 'orders.ready_to_eat_meal_session_id')
             ->leftJoin('payment_methods', 'payment_methods.method_id', '=', self::TABLE . '.payment_method_id')
             ->leftJoin('users as verifiers', 'verifiers.id', '=', self::TABLE . '.verified_by')
             ->whereNull(self::TABLE . '.deleted_at')
@@ -453,12 +453,12 @@ class Payment extends Model
                 'orders.order_number',
                 'orders.order_status',
                 'orders.discount_status',
-                'orders.session_id',
+                'orders.ready_to_eat_meal_session_id',
                 self::TABLE . '.payment_method_id',
-                'order_sessions.start_time',
-                'order_sessions.end_time',
+                'ready_to_eat_meal_sessions.start_time',
+                'ready_to_eat_meal_sessions.end_time',
                 DB::raw(User::fullNameSql('users') . ' as customer_name'),
-                'order_sessions.order_date as session_date',
+                'ready_to_eat_meal_sessions.order_date as session_date',
                 'payment_methods.method_name',
                 DB::raw(User::fullNameSql('verifiers') . ' as verified_by_name'),
             ]);

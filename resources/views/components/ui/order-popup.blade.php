@@ -1,6 +1,6 @@
 {{--
     Order popup: one order's details with its actions (Complete / Cancel / Verify inline, Reject with
-    its own reason popup). Shared by the order session page and the Orders page (staff, with actions)
+    its own reason popup). Shared by the Ready-To-Eat Meal Session page and the Orders page (staff, with actions)
     and by My Orders / My Pre-Orders (a customer's own order: read only, see order-cards.js); wired by
     resources/js/ui/order-popup.js (`initOrderPopup({ onChange }).open(row)`). The copy the script
     needs sits in #order-popup-copy, so the page does not have to pass it.
@@ -50,7 +50,7 @@
                 <dd id="order-details-placed" class="mt-1 text-sm text-gray-900 dark:text-white"></dd>
             </div>
             <div class="sm:col-span-2">
-                <dt class="{{ $label }}">{{ __('Order Session') }}</dt>
+                <dt class="{{ $label }}">{{ __('Ready-To-Eat Meal Session') }}</dt>
                 <dd class="mt-1 text-sm">
                     <a id="order-details-session" href="#" class="font-medium text-indigo-600 underline-offset-2 hover:underline dark:text-indigo-400"></a>
                 </dd>

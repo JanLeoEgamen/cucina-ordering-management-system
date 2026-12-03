@@ -300,7 +300,7 @@ class PaymentTest extends TestCase
         // Method and session by id, the session's times for its label, and the day
         // the payment was made.
         $this->assertSame($payment->payment_method_id, $row['payment_method_id']);
-        $this->assertSame($order->session_id, $row['session_id']);
+        $this->assertSame($order->ready_to_eat_meal_session_id, $row['ready_to_eat_meal_session_id']);
         $this->assertNotEmpty($row['session_date']);
         $this->assertNotEmpty($row['start_time']);
         $this->assertNotEmpty($row['end_time']);

@@ -19,9 +19,9 @@ class Setting
     protected const CACHE_KEY = 'settings.all';
 
     // The keys the app knows, with the value used until one is saved.
-    public const SESSION_START_TIME = 'order_session.default_start_time';
+    public const SESSION_START_TIME = 'ready_to_eat_meal_session.default_start_time';
 
-    public const SESSION_END_TIME = 'order_session.default_end_time';
+    public const SESSION_END_TIME = 'ready_to_eat_meal_session.default_end_time';
 
     // The users who receive a copy of EVERY notification (a JSON list of user ids).
     public const NOTIFICATION_WATCHERS = 'notifications.watchers';
@@ -215,7 +215,7 @@ class Setting
         return self::brand()['logo_url'];
     }
 
-    // The default window of a new order session, as H:i strings.
+    // The default window of a new Ready-To-Eat Meal Session, as H:i strings.
     public static function sessionWindow(): array
     {
         return [
@@ -547,7 +547,7 @@ class Setting
         DB::afterCommit(fn () => Cache::forget(self::CACHE_KEY));
     }
 
-    // Save the default order session window.
+    // Save the default Ready-To-Eat Meal Session window.
     public static function setSessionWindow(string $start, string $end): void
     {
         DB::transaction(function () use ($start, $end) {

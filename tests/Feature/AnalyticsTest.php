@@ -6,11 +6,11 @@ use App\Models\Dish;
 use App\Models\DishType;
 use App\Models\Order;
 use App\Models\OrderItem;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\Payment;
 use App\Models\PaymentMethod;
 use App\Models\Role;
-use App\Models\SessionDish;
+use App\Models\ReadyToEatMealSessionDish;
 use App\Models\User;
 use App\Support\Analytics;
 use App\Support\Analytics\KitchenWidgets;
@@ -479,7 +479,7 @@ class AnalyticsTest extends TestCase
         $this->dish('Sisig', '2026-11-25', 9, 1);
         // Taken off the menu with 2 ordered: those count, its untouched stock does not.
         $pulled = $this->dish('Pulled', '2026-11-25', 8, 2);
-        DB::table('session_dishes')->where('session_dish_id', $pulled->session_dish_id)->update(['is_available' => false]);
+        DB::table('ready_to_eat_meal_session_dishes')->where('ready_to_eat_meal_session_dish_id', $pulled->ready_to_eat_meal_session_dish_id)->update(['is_available' => false]);
         // Still running (09:00-17:00, it is noon) and not started yet.
         $this->dish('Adobo', '2026-11-26', 50, 0);
         $this->dish('Adobo', '2026-11-27', 50, 0);
@@ -527,7 +527,7 @@ class AnalyticsTest extends TestCase
         $this->order('2026-11-25 11:00:00', 'pending', 50);
         $this->order('2026-11-25 12:00:00', 'cancelled', 999);
 
-        $data = KitchenWidgets::scorecard($this->userWith('view order-sessions'), $this->between('2026-11-20', '2026-11-26'));
+        $data = KitchenWidgets::scorecard($this->userWith('view ready-to-eat-meal-sessions'), $this->between('2026-11-20', '2026-11-26'));
 
         $this->assertSame(['Thu, Nov 26', 'Wed, Nov 25'], array_column($data['sessions'], 'date'));
         [$running, $ended] = $data['sessions'];

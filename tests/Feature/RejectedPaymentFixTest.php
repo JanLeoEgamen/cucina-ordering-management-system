@@ -4,10 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\Order;
 use App\Models\OrderItem;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\Payment;
 use App\Models\PaymentMethod;
-use App\Models\SessionDish;
+use App\Models\ReadyToEatMealSessionDish;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -31,17 +31,17 @@ class RejectedPaymentFixTest extends TestCase
      */
     private function rejectedOrder(User $customer, string $method = 'GCash', string $orderStatus = 'pending'): Order
     {
-        $session = OrderSession::factory()->create();
-        $line = SessionDish::factory()->create(['session_id' => $session->session_id, 'available_stock' => 7, 'reserved_stock' => 3]);
+        $session = ReadyToEatMealSession::factory()->create();
+        $line = ReadyToEatMealSessionDish::factory()->create(['ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id, 'available_stock' => 7, 'reserved_stock' => 3]);
 
         $order = Order::factory()->create([
             'user_id' => $customer->id,
-            'session_id' => $session->session_id,
+            'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
             'order_status' => $orderStatus,
             'payment_status' => 'rejected',
         ]);
 
-        OrderItem::factory()->create(['order_id' => $order->order_id, 'session_dish_id' => $line->session_dish_id, 'quantity' => 3]);
+        OrderItem::factory()->create(['order_id' => $order->order_id, 'ready_to_eat_meal_session_dish_id' => $line->ready_to_eat_meal_session_dish_id, 'quantity' => 3]);
 
         Payment::factory()->create([
             'order_id' => $order->order_id,
@@ -106,7 +106,7 @@ class RejectedPaymentFixTest extends TestCase
             ->postJson(route('my-orders.payment.proof', $order->order_id), $this->proof())
             ->assertOk();
 
-        $line = SessionDish::query()->where('session_id', $order->session_id)->first();
+        $line = ReadyToEatMealSessionDish::query()->where('ready_to_eat_meal_session_id', $order->ready_to_eat_meal_session_id)->first();
 
         $this->assertSame(7, (int) $line->available_stock);
         $this->assertSame(3, (int) $line->reserved_stock);

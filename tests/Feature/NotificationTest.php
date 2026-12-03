@@ -5,10 +5,10 @@ namespace Tests\Feature;
 use App\Models\Dish;
 use App\Models\Order;
 use App\Models\OrderItem;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\Payment;
 use App\Models\PaymentMethod;
-use App\Models\SessionDish;
+use App\Models\ReadyToEatMealSessionDish;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\UserNotification;
@@ -42,13 +42,13 @@ class NotificationTest extends TestCase
     }
 
     /**
-     * @return array{0: OrderSession, 1: SessionDish, 2: PaymentMethod, 3: PaymentMethod}
+     * @return array{0: ReadyToEatMealSession, 1: ReadyToEatMealSessionDish, 2: PaymentMethod, 3: PaymentMethod}
      */
     private function menu(int $stock = 10): array
     {
-        $session = OrderSession::factory()->create();
-        $line = SessionDish::factory()->create([
-            'session_id' => $session->session_id,
+        $session = ReadyToEatMealSession::factory()->create();
+        $line = ReadyToEatMealSessionDish::factory()->create([
+            'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
             'dish_id' => Dish::factory()->create(['dish_name' => 'Adobo', 'price' => 50])->dish_id,
             'available_stock' => $stock,
         ]);
@@ -59,14 +59,14 @@ class NotificationTest extends TestCase
     }
 
     // The customer places an order through the real endpoint. Returns the order id.
-    private function place(User $customer, OrderSession $session, SessionDish $line, PaymentMethod $method, int $quantity = 1): int
+    private function place(User $customer, ReadyToEatMealSession $session, ReadyToEatMealSessionDish $line, PaymentMethod $method, int $quantity = 1): int
     {
         Storage::fake('public');
 
         $payload = [
-            'session_id' => $session->session_id,
+            'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
             'payment_method_id' => $method->method_id,
-            'items' => [$line->session_dish_id => $quantity],
+            'items' => [$line->ready_to_eat_meal_session_dish_id => $quantity],
         ];
 
         if ($method->method_name !== PaymentMethod::CASH_ON_PICKUP) {
@@ -202,9 +202,9 @@ class NotificationTest extends TestCase
         [$session, $line, $cash] = $this->menu();
         $customer = $this->customer();
         $payload = [
-            'session_id' => $session->session_id,
+            'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
             'payment_method_id' => $cash->method_id,
-            'items' => [$line->session_dish_id => 1],
+            'items' => [$line->ready_to_eat_meal_session_dish_id => 1],
             'idempotency_key' => 'same-cart',
         ];
 
@@ -224,9 +224,9 @@ class NotificationTest extends TestCase
 
         $this->actingAs($customer)
             ->postJson(route('orders.store'), [
-                'session_id' => $session->session_id,
+                'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
                 'payment_method_id' => $cash->method_id,
-                'items' => [$line->session_dish_id => 1],
+                'items' => [$line->ready_to_eat_meal_session_dish_id => 1],
             ])
             ->assertOk()
             ->assertJsonPath('status', 'success');
@@ -331,10 +331,10 @@ class NotificationTest extends TestCase
 
     private function rejectedOrder(User $customer, PaymentMethod $method): int
     {
-        $session = OrderSession::factory()->create();
-        $line = SessionDish::factory()->create(['session_id' => $session->session_id, 'available_stock' => 7, 'reserved_stock' => 3]);
-        $order = Order::factory()->create(['user_id' => $customer->id, 'session_id' => $session->session_id, 'payment_status' => 'rejected']);
-        OrderItem::factory()->create(['order_id' => $order->order_id, 'session_dish_id' => $line->session_dish_id, 'quantity' => 3]);
+        $session = ReadyToEatMealSession::factory()->create();
+        $line = ReadyToEatMealSessionDish::factory()->create(['ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id, 'available_stock' => 7, 'reserved_stock' => 3]);
+        $order = Order::factory()->create(['user_id' => $customer->id, 'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id, 'payment_status' => 'rejected']);
+        OrderItem::factory()->create(['order_id' => $order->order_id, 'ready_to_eat_meal_session_dish_id' => $line->ready_to_eat_meal_session_dish_id, 'quantity' => 3]);
         Payment::factory()->create(['order_id' => $order->order_id, 'payment_method_id' => $method->method_id, 'payment_status' => 'rejected']);
 
         return (int) $order->order_id;
@@ -378,14 +378,14 @@ class NotificationTest extends TestCase
     {
         [$session, $line, $cash] = $this->menu(2);
         $customer = $this->customer();
-        $watcher = $this->watcher('view order-sessions');
+        $watcher = $this->watcher('view ready-to-eat-meal-sessions');
 
         $this->place($customer, $session, $line, $cash, 2);
 
         $row = $this->rowsFor($watcher, OrderNotifier::SOLD_OUT)->first();
 
         $this->assertSame('Adobo is sold out', $row->title);
-        $this->assertSame('/order-sessions/' . $session->session_id, $row->url);
+        $this->assertSame('/ready-to-eat-meal-sessions/' . $session->ready_to_eat_meal_session_id, $row->url);
         $this->assertCount(0, $this->rowsFor($customer, OrderNotifier::SOLD_OUT));
     }
 
@@ -405,8 +405,8 @@ class NotificationTest extends TestCase
         $watcher = $this->watcher();
         $this->withoutDefer();
 
-        OrderNotifier::soldOut([$line->session_dish_id], (int) $session->session_id);
-        OrderNotifier::soldOut([$line->session_dish_id], (int) $session->session_id);
+        OrderNotifier::soldOut([$line->ready_to_eat_meal_session_dish_id], (int) $session->ready_to_eat_meal_session_id);
+        OrderNotifier::soldOut([$line->ready_to_eat_meal_session_dish_id], (int) $session->ready_to_eat_meal_session_id);
 
         $this->assertCount(1, $this->rowsFor($watcher, OrderNotifier::SOLD_OUT));
     }
@@ -417,10 +417,10 @@ class NotificationTest extends TestCase
     {
         $customer = $this->customer();
         $kitchen = $this->userWith('view orders');
-        $admin = $this->userWith('view menu', 'create order-sessions');
+        $admin = $this->userWith('view menu', 'create ready-to-eat-meal-sessions');
         $dish = Dish::factory()->create(['dish_name' => 'Adobo', 'price' => 50]);
 
-        $this->actingAs($admin)->postJson(route('order-sessions.store'), [
+        $this->actingAs($admin)->postJson(route('ready-to-eat-meal-sessions.store'), [
             'order_date' => now()->addDay()->toDateString(),
             'start_time' => '10:00',
             'end_time' => '12:00',
@@ -430,7 +430,7 @@ class NotificationTest extends TestCase
 
         $row = $this->rowsFor($customer, OrderNotifier::SESSION_OPENED)->first();
 
-        $this->assertSame('A new order session is open', $row->title);
+        $this->assertSame('A new Ready-To-Eat Meal Session is open', $row->title);
         $this->assertStringContainsString('10:00 AM - 12:00 PM', $row->body);
         $this->assertStringContainsString('Available: Adobo ₱50.00', $row->body);
         $this->assertSame('/menu', $row->url);

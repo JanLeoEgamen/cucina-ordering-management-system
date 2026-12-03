@@ -8,7 +8,7 @@ use App\Models\PreOrderSessionDish;
 use App\Models\Dish;
 use App\Models\Order;
 use App\Models\PaymentMethod;
-use App\Models\SessionDish;
+use App\Models\ReadyToEatMealSessionDish;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -149,11 +149,11 @@ class PreOrderCheckoutTest extends TestCase
         $this->actingAs($this->userWith('view menu'))
             ->get(route('menu.index'))
             ->assertOk()
-            ->assertSee('No order session is running');
+            ->assertSee('No Ready-To-Eat Meal Session is running');
 
         // ...and a live ORDER session must not turn the pre-order menu on.
         PreOrderSession::query()->delete();
-        \App\Models\OrderSession::factory()->create();
+        \App\Models\ReadyToEatMealSession::factory()->create();
         $this->actingAs($this->customer())
             ->get(route('pre-order-menu.index'))
             ->assertOk()
@@ -189,7 +189,7 @@ class PreOrderCheckoutTest extends TestCase
         $this->assertSame(1440.0, $order->items[0]['sub_total']);
         // Not an ordinary order: nothing in the regular tables.
         $this->assertSame(0, Order::query()->count());
-        $this->assertSame(0, SessionDish::query()->count());
+        $this->assertSame(0, ReadyToEatMealSessionDish::query()->count());
     }
 
     public function test_a_price_change_afterwards_does_not_touch_a_placed_order(): void

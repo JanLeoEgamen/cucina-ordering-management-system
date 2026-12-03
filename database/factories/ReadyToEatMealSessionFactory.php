@@ -2,21 +2,21 @@
 
 namespace Database\Factories;
 
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\OrderSession>
+ * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\ReadyToEatMealSession>
  */
-class OrderSessionFactory extends Factory
+class ReadyToEatMealSessionFactory extends Factory
 {
     /**
      * The name of the factory's corresponding model.
      *
      * @var string
      */
-    protected $model = OrderSession::class;
+    protected $model = ReadyToEatMealSession::class;
 
     /**
      * Define the model's default state.

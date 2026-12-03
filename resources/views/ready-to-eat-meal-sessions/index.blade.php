@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <x-page-header title="{{ __('Order Sessions') }}" action-label="{{ __('Add Session') }}" action-id="create-order-session" />
+        <x-page-header title="{{ __('Ready-To-Eat Meal Sessions') }}" action-label="{{ __('Add Session') }}" action-id="create-ready-to-eat-meal-session" />
     </x-slot>
 
     @php
@@ -18,7 +18,7 @@
             {{-- Search, sort, filter and the view tabs (resources/js/ui/table-toolbar.js). A session is
                  scheduled before its window opens, live inside it, and ended once its end time went past
                  or its creator closed it by hand. --}}
-            <x-ui.table-toolbar :export-title="__('Order Sessions')" :views="['table', 'card', 'calendar']" :sorts="[
+            <x-ui.table-toolbar :export-title="__('Ready-To-Eat Meal Sessions')" :views="['table', 'card', 'calendar']" :sorts="[
                 [__('Date: newest first'), 1, 'desc'],
                 [__('Date: oldest first'), 1, 'asc'],
                 [__('Most orders'), 4, 'desc'],
@@ -36,9 +36,9 @@
             </x-ui.table-toolbar>
 
             {{-- Rows come from this route's AJAX response (client side table);
-                 `data-endpoint` is read by resources/js/pages/order-sessions.js. --}}
-            <table id="order-sessions-table"
-                   data-endpoint="{{ route('order-sessions.index') }}"
+                 `data-endpoint` is read by resources/js/pages/ready-to-eat-meal-sessions.js. --}}
+            <table id="ready-to-eat-meal-sessions-table"
+                   data-endpoint="{{ route('ready-to-eat-meal-sessions.index') }}"
                    class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                 <thead class="bg-gray-50/70 dark:bg-gray-900/40">
                     <tr>
@@ -55,16 +55,16 @@
                 <tbody class="divide-y divide-gray-100 bg-white dark:divide-gray-700 dark:bg-gray-800"></tbody>
             </table>
 
-            {{-- Card grid for the card view; populated by resources/js/pages/order-sessions.js --}}
-            <div id="order-sessions-cards"
+            {{-- Card grid for the card view; populated by resources/js/pages/ready-to-eat-meal-sessions.js --}}
+            <div id="ready-to-eat-meal-sessions-cards"
                  class="hidden grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
                  data-empty="{{ __('No data available yet') }}"></div>
 
             {{-- Calendar for the calendar view: a month grid, filled by
-                 resources/js/pages/order-sessions.js from the same rows the table
+                 resources/js/pages/ready-to-eat-meal-sessions.js from the same rows the table
                  holds (so the search box and the status filter apply to it too).
                  A session is a chip on its day and links to its page. --}}
-            <div id="order-sessions-calendar" class="hidden p-4">
+            <div id="ready-to-eat-meal-sessions-calendar" class="hidden p-4">
                 <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <div class="flex items-center gap-2">
                         <button type="button" data-cal-nav="prev" aria-label="{{ __('Previous month') }}"
@@ -98,10 +98,10 @@
 
     {{-- Create: a three step modal (when, dishes and stock, review). The steps, the checks and the
          request are resources/js/ui/session-wizard.js; its copy travels on the form's data-*. --}}
-    <x-ui.modal name="create-order-session-modal" size="2xl">
+    <x-ui.modal name="create-ready-to-eat-meal-session-modal" size="2xl">
         <div class="sticky top-0 z-10 border-b border-gray-100 bg-white px-6 pb-4 pt-5 dark:border-gray-700 dark:bg-gray-800">
             <div class="flex items-center justify-between">
-                <h3 class="text-lg font-semibold text-gray-900 dark:text-white">{{ __('Create Order Session') }}</h3>
+                <h3 class="text-lg font-semibold text-gray-900 dark:text-white">{{ __('Create Ready-To-Eat Meal Session') }}</h3>
                 <button type="button"
                         class="rounded-full border border-gray-200 p-2 text-gray-500 transition hover:bg-gray-100 dark:border-gray-600 hover:text-gray-900 focus:outline-none focus:ring-4 focus:ring-gray-200 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-white"
                         x-on:click="show = false">
@@ -126,8 +126,8 @@
         </div>
 
         {{-- novalidate: the browser cannot point at a field on a hidden step; the script says it. --}}
-        <form id="create-order-session-form" method="POST" action="{{ route('order-sessions.store') }}" novalidate
-              data-modal="create-order-session-modal"
+        <form id="create-ready-to-eat-meal-session-form" method="POST" action="{{ route('ready-to-eat-meal-sessions.store') }}" novalidate
+              data-modal="create-ready-to-eat-meal-session-modal"
               data-default-start="{{ $sessionWindow['start_time'] }}"
               data-default-end="{{ $sessionWindow['end_time'] }}"
               data-missing="{{ __('Fill in the date, the start time and the end time.') }}"
@@ -140,11 +140,11 @@
               data-tick-first="{{ __('Tick the dishes first, then give them all the same stock.') }}"
               data-bad-stock="{{ __('Stock must be a whole number, 0 or more.') }}"
               data-zero-stock="{{ __('Dishes with no stock: :count. They will show as sold out.') }}"
-              data-failed="{{ __('The order session could not be created. Try again.') }}">
+              data-failed="{{ __('The Ready-To-Eat Meal Session could not be created. Try again.') }}">
             @csrf
 
             <div class="px-6 py-5">
-                <div id="create-order-session-errors" role="alert" class="mb-4 hidden rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300"></div>
+                <div id="create-ready-to-eat-meal-session-errors" role="alert" class="mb-4 hidden rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300"></div>
 
                 {{-- Step 1: the day and the window. --}}
                 <section data-wizard-step="1" class="space-y-5">
@@ -234,17 +234,18 @@
                 <div class="flex gap-3">
                     <button type="button" class="{{ $cancelButton }}" x-on:click="show = false">{{ __('Cancel') }}</button>
                     <button type="button" data-wizard-next class="{{ $submitButton }}">{{ __('Next') }}</button>
-                    <button type="submit" id="create-order-session-submit" data-wizard-submit class="{{ $submitButton }} hidden whitespace-nowrap"
+                    <button type="submit" id="create-ready-to-eat-meal-session-submit" data-wizard-submit class="{{ $submitButton }} hidden whitespace-nowrap"
                             data-loading-label="{{ __('Creating...') }}">{{ __('Create Session') }}</button>
                 </div>
             </div>
         </form>
     </x-ui.modal>
 
-    {{-- Edit drawer --}}
-    <x-ui.drawer name="edit-order-session-drawer" placement="right" size="lg">
-        <div class="flex items-center justify-between border-b border-gray-100 px-6 py-4 dark:border-gray-700">
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-white">{{ __('Edit Order Session') }}</h3>
+    {{-- Edit modal. The errors sit in the sticky header, so a refused save is seen from the bottom too. --}}
+    <x-ui.modal name="edit-ready-to-eat-meal-session-modal" size="2xl">
+        <div class="sticky top-0 z-10 border-b border-gray-100 bg-white px-6 py-4 dark:border-gray-700 dark:bg-gray-800">
+            <div class="flex items-center justify-between">
+            <h3 class="text-lg font-semibold text-gray-900 dark:text-white">{{ __('Edit Ready-To-Eat Meal Session') }}</h3>
             <button type="button"
                     class="rounded-full border border-gray-200 p-2.5 text-gray-500 transition hover:bg-gray-100 dark:border-gray-600 hover:text-gray-900 focus:outline-none focus:ring-4 focus:ring-gray-200 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-white"
                     x-on:click="show = false">
@@ -253,21 +254,21 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 6L6 18M6 6l12 12" />
                 </svg>
             </button>
+            </div>
+            <div id="edit-ready-to-eat-meal-session-errors" role="alert" class="mt-3 hidden rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300"></div>
         </div>
 
-        <div class="flex-1 overflow-y-auto p-6">
-            <div id="edit-order-session-errors" class="mb-4 hidden rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300"></div>
-
-            <form id="edit-order-session-form" method="POST" action=""
-                  data-drawer="edit-order-session-drawer"
-                  data-load-error="{{ __('Unable to load this order session.') }}"
+            <form id="edit-ready-to-eat-meal-session-form" method="POST" action=""
+                  data-modal="edit-ready-to-eat-meal-session-modal"
+                  data-load-error="{{ __('Unable to load this Ready-To-Eat Meal Session.') }}"
                   data-subject-field="order_date"
                   data-confirm-title="{{ __('Confirm Update') }}"
-                  data-confirm-message="{{ __('Are you sure you want to save the changes to this order session?') }}"
-                  data-confirm-label="{{ __('Update Session') }}"
-                  class="space-y-5">
+                  data-confirm-message="{{ __('Are you sure you want to save the changes to this Ready-To-Eat Meal Session?') }}"
+                  data-confirm-label="{{ __('Update Session') }}">
                 @csrf
                 @method('PUT')
+
+                <div class="space-y-5 px-6 py-5">
 
                 <div>
                     <label for="edit-order-date" class="{{ $label }}">{{ __('Session Date') }}</label>
@@ -297,20 +298,20 @@
                     <p class="mb-2 mt-1 text-xs text-gray-500 dark:text-gray-400">
                         {{ __('A dish you untick leaves the session. The stock you set here is what the menu offers from now on.') }}
                     </p>
-                    <x-ui.dish-stock-list prefix="edit" :dishes="$dishes" />
+                    <x-ui.dish-stock-list prefix="edit" :dishes="$dishes" height="max-h-[29vh]" />
+                </div>
                 </div>
 
-                <div class="flex justify-end gap-3 border-t border-gray-200 pt-4 dark:border-gray-700">
+                <div class="sticky bottom-0 flex justify-end gap-3 border-t border-gray-100 bg-white px-6 py-4 dark:border-gray-700 dark:bg-gray-800">
                     <button type="button" class="{{ $cancelButton }}" x-on:click="show = false">{{ __('Cancel') }}</button>
-                    <button type="submit" id="edit-order-session-submit" class="{{ $submitButton }}">{{ __('Update Session') }}</button>
+                    <button type="submit" id="edit-ready-to-eat-meal-session-submit" class="{{ $submitButton }}">{{ __('Update Session') }}</button>
                 </div>
             </form>
-        </div>
-    </x-ui.drawer>
+    </x-ui.modal>
 
     <x-delete-confirmation-modal
         title="{{ __('Confirm Delete') }}"
-        message="{{ __('Are you sure you want to delete this order session? This will soft-delete it and take its dishes off the menu.') }}"
+        message="{{ __('Are you sure you want to delete this Ready-To-Eat Meal Session? This will soft-delete it and take its dishes off the menu.') }}"
         confirm-label="{{ __('Delete') }}"
     />
 
@@ -318,7 +319,7 @@
          form to send before opening it. (Creating confirms on the modal's own Review step.) --}}
     <x-edit-confirmation-modal
         title="{{ __('Confirm Update') }}"
-        message="{{ __('Are you sure you want to save the changes to this order session?') }}"
+        message="{{ __('Are you sure you want to save the changes to this Ready-To-Eat Meal Session?') }}"
         confirm-label="{{ __('Update Session') }}"
     />
 
@@ -326,14 +327,14 @@
          the session before opening the confirmation modal. --}}
     <form id="end-session-form" method="POST" action=""
           data-confirm-title="{{ __('Confirm End') }}"
-          data-confirm-message="{{ __('Are you sure you want to end this order session? Orders already placed are kept, and its dishes come off the menu.') }}"
+          data-confirm-message="{{ __('Are you sure you want to end this Ready-To-Eat Meal Session? Orders already placed are kept, and its dishes come off the menu.') }}"
           data-confirm-label="{{ __('End Session') }}"
           class="hidden">
         @csrf
     </form>
 
     @push('scripts')
-        {{-- Page behaviour lives in resources/js/pages/order-sessions.js; started by resources/js/ui/soft-nav.js. --}}
-        <x-page-module name="order-sessions" />
+        {{-- Page behaviour lives in resources/js/pages/ready-to-eat-meal-sessions.js; started by resources/js/ui/soft-nav.js. --}}
+        <x-page-module name="ready-to-eat-meal-sessions" />
     @endpush
 </x-app-layout>

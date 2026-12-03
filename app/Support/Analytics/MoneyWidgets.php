@@ -96,7 +96,7 @@ class MoneyWidgets
                 'amount' => (float) $order->total_amount,
                 'session' => $order->session_date ? Carbon::parse($order->session_date)->translatedFormat('M j') : null,
                 'ready' => $order->ready_at !== null,
-                'url' => $user->can('view order-sessions') ? route('order-sessions.show', $order->session_id) : route('orders.index'),
+                'url' => $user->can('view ready-to-eat-meal-sessions') ? route('ready-to-eat-meal-sessions.show', $order->ready_to_eat_meal_session_id) : route('orders.index'),
             ])->all(),
         ];
     }

@@ -6,12 +6,12 @@ use App\Models\Dish;
 use App\Models\DishType;
 use App\Models\Discount;
 use App\Models\OrderItem;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\PaymentMethod;
 use App\Models\PreOrderItem;
 use App\Models\PreOrderSession;
 use App\Models\PreOrderSessionDish;
-use App\Models\SessionDish;
+use App\Models\ReadyToEatMealSessionDish;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -27,9 +27,9 @@ class AlaCarteTest extends TestCase
 {
     use RefreshDatabase;
 
-    private OrderSession $session;
+    private ReadyToEatMealSession $session;
 
-    private SessionDish $line;
+    private ReadyToEatMealSessionDish $line;
 
     private PaymentMethod $cash;
 
@@ -40,10 +40,10 @@ class AlaCarteTest extends TestCase
         Storage::fake('public');
         Storage::fake('local');
 
-        $this->session = OrderSession::factory()->create();
+        $this->session = ReadyToEatMealSession::factory()->create();
         // A dish at ₱100 that comes with rice.
-        $this->line = SessionDish::factory()->create([
-            'session_id' => $this->session->session_id,
+        $this->line = ReadyToEatMealSessionDish::factory()->create([
+            'ready_to_eat_meal_session_id' => $this->session->ready_to_eat_meal_session_id,
             'dish_id' => Dish::factory()->withRice()->create(['dish_name' => 'Adobo', 'price' => 100])->dish_id,
             'available_stock' => 10,
         ]);
@@ -61,9 +61,9 @@ class AlaCarteTest extends TestCase
     private function place(array $extra = [], int $quantity = 3, ?User $customer = null)
     {
         return $this->actingAs($customer ?? $this->customer())->postJson(route('orders.store'), $extra + [
-            'session_id' => $this->session->session_id,
+            'ready_to_eat_meal_session_id' => $this->session->ready_to_eat_meal_session_id,
             'payment_method_id' => $this->cash->method_id,
-            'items' => [$this->line->session_dish_id => $quantity],
+            'items' => [$this->line->ready_to_eat_meal_session_dish_id => $quantity],
         ]);
     }
 
@@ -74,7 +74,7 @@ class AlaCarteTest extends TestCase
 
     private function stock(): int
     {
-        return (int) DB::table('session_dishes')->where('session_dish_id', $this->line->session_dish_id)->value('available_stock');
+        return (int) DB::table('ready_to_eat_meal_session_dishes')->where('ready_to_eat_meal_session_dish_id', $this->line->ready_to_eat_meal_session_dish_id)->value('available_stock');
     }
 
     /* -------- the settings -------- */
@@ -198,16 +198,16 @@ class AlaCarteTest extends TestCase
 
     public function test_the_menu_tells_the_page_which_dishes_can_go_without_rice(): void
     {
-        $plain = SessionDish::factory()->create([
-            'session_id' => $this->session->session_id,
+        $plain = ReadyToEatMealSessionDish::factory()->create([
+            'ready_to_eat_meal_session_id' => $this->session->ready_to_eat_meal_session_id,
             'dish_id' => Dish::factory()->create(['price' => 100])->dish_id,
         ]);
 
         $html = $this->actingAs($this->customer())->get(route('menu.index'))->assertOk()->getContent();
 
         $this->assertStringContainsString('data-ala-carte=', $html);
-        $this->assertMatchesRegularExpression('/data-ala-carte=\'\{"enabled":true,"rice_price":20,"dishes":\[' . $this->line->session_dish_id . '\]\}\'/', $html);
-        $this->assertStringNotContainsString('"dishes":[' . $plain->session_dish_id, $html);
+        $this->assertMatchesRegularExpression('/data-ala-carte=\'\{"enabled":true,"rice_price":20,"dishes":\[' . $this->line->ready_to_eat_meal_session_dish_id . '\]\}\'/', $html);
+        $this->assertStringNotContainsString('"dishes":[' . $plain->ready_to_eat_meal_session_dish_id, $html);
     }
 
     public function test_a_dish_that_costs_no_more_than_the_rice_is_not_offered_without_it(): void
@@ -219,12 +219,12 @@ class AlaCarteTest extends TestCase
 
     public function test_the_stock_poll_carries_the_switch_and_the_rice_price(): void
     {
-        $this->actingAs($this->customer())->getJson(route('menu.stock', ['session_id' => $this->session->session_id]))
+        $this->actingAs($this->customer())->getJson(route('menu.stock', ['ready_to_eat_meal_session_id' => $this->session->ready_to_eat_meal_session_id]))
             ->assertOk()->assertJsonPath('ala_carte.enabled', true)->assertJsonPath('ala_carte.rice_price', 20);
 
         Setting::setAlaCarte('off', 20);
 
-        $this->actingAs($this->customer())->getJson(route('menu.stock', ['session_id' => $this->session->session_id]))
+        $this->actingAs($this->customer())->getJson(route('menu.stock', ['ready_to_eat_meal_session_id' => $this->session->ready_to_eat_meal_session_id]))
             ->assertJsonPath('ala_carte.enabled', false);
     }
 
@@ -232,7 +232,7 @@ class AlaCarteTest extends TestCase
 
     public function test_plates_without_rice_are_their_own_cheaper_line(): void
     {
-        $this->place(['ala_carte' => [$this->line->session_dish_id => 1], 'expected_rice_price' => 20])
+        $this->place(['ala_carte' => [$this->line->ready_to_eat_meal_session_dish_id => 1], 'expected_rice_price' => 20])
             ->assertOk()
             // 2 x 100 + 1 x (100 - 20)
             ->assertJsonPath('total_amount', 280);
@@ -253,7 +253,7 @@ class AlaCarteTest extends TestCase
 
     public function test_every_plate_without_rice_and_no_ala_carte_at_all_still_work(): void
     {
-        $this->place(['ala_carte' => [$this->line->session_dish_id => 3]])->assertOk()->assertJsonPath('total_amount', 240);
+        $this->place(['ala_carte' => [$this->line->ready_to_eat_meal_session_dish_id => 3]])->assertOk()->assertJsonPath('total_amount', 240);
         $this->assertCount(1, OrderItem::ofOrder($this->orderId()));
 
         // Nothing asked: a plain order, exactly as before.
@@ -267,7 +267,7 @@ class AlaCarteTest extends TestCase
         $discount = Discount::factory()->create(['discount_name' => 'Staff', 'percent' => 10, 'requires_proof' => false]);
 
         // 2 x 100 + 1 x 80 = 280; 10% off = 252
-        $this->place(['ala_carte' => [$this->line->session_dish_id => 1], 'discount_id' => $discount->discount_id])
+        $this->place(['ala_carte' => [$this->line->ready_to_eat_meal_session_dish_id => 1], 'discount_id' => $discount->discount_id])
             ->assertOk()->assertJsonPath('subtotal_amount', 280)->assertJsonPath('total_amount', 252);
 
         $this->assertEquals(280, DB::table('orders')->where('order_id', $this->orderId())->value('subtotal_amount'));
@@ -277,7 +277,7 @@ class AlaCarteTest extends TestCase
     {
         Setting::setAlaCarte('off', 20);
 
-        $this->place(['ala_carte' => [$this->line->session_dish_id => 1]])
+        $this->place(['ala_carte' => [$this->line->ready_to_eat_meal_session_dish_id => 1]])
             ->assertStatus(422)
             ->assertJsonPath('ala_carte.enabled', false)
             ->assertJsonStructure(['stock', 'prices', 'ala_carte' => ['enabled', 'rice_price', 'dishes']]);
@@ -290,7 +290,7 @@ class AlaCarteTest extends TestCase
     {
         Setting::setAlaCarte('pre_orders', 20);
 
-        $this->place(['ala_carte' => [$this->line->session_dish_id => 1]])->assertStatus(422);
+        $this->place(['ala_carte' => [$this->line->ready_to_eat_meal_session_dish_id => 1]])->assertStatus(422);
         $this->assertDatabaseCount('orders', 0);
     }
 
@@ -298,7 +298,7 @@ class AlaCarteTest extends TestCase
     {
         DB::table('dishes')->where('dish_id', $this->line->dish_id)->update(['includes_rice' => false]);
 
-        $this->place(['ala_carte' => [$this->line->session_dish_id => 1]])
+        $this->place(['ala_carte' => [$this->line->ready_to_eat_meal_session_dish_id => 1]])
             ->assertStatus(422)
             ->assertJsonPath('ala_carte.dishes', [])
             ->assertJsonFragment(['message' => 'Adobo cannot be ordered without rice. Please review your cart.']);
@@ -308,7 +308,7 @@ class AlaCarteTest extends TestCase
 
     public function test_more_plates_without_rice_than_ordered_are_refused(): void
     {
-        $this->place(['ala_carte' => [$this->line->session_dish_id => 4]], 3)->assertStatus(422);
+        $this->place(['ala_carte' => [$this->line->ready_to_eat_meal_session_dish_id => 4]], 3)->assertStatus(422);
         $this->assertDatabaseCount('orders', 0);
     }
 
@@ -316,7 +316,7 @@ class AlaCarteTest extends TestCase
     {
         DB::table('dishes')->where('dish_id', $this->line->dish_id)->update(['price' => 20]);
 
-        $this->place(['ala_carte' => [$this->line->session_dish_id => 1]])->assertStatus(422);
+        $this->place(['ala_carte' => [$this->line->ready_to_eat_meal_session_dish_id => 1]])->assertStatus(422);
         $this->assertDatabaseCount('orders', 0);
     }
 
@@ -324,28 +324,28 @@ class AlaCarteTest extends TestCase
     {
         Setting::setAlaCarte('orders', 30);
 
-        $this->place(['ala_carte' => [$this->line->session_dish_id => 1], 'expected_rice_price' => 20])
+        $this->place(['ala_carte' => [$this->line->ready_to_eat_meal_session_dish_id => 1], 'expected_rice_price' => 20])
             ->assertStatus(422)
             ->assertJsonPath('ala_carte.rice_price', 30)
-            ->assertJsonPath('ala_carte.dishes', [$this->line->session_dish_id]);
+            ->assertJsonPath('ala_carte.dishes', [$this->line->ready_to_eat_meal_session_dish_id]);
 
         $this->assertDatabaseCount('orders', 0);
 
         // With the price the customer now sees, it goes through at the new price.
-        $this->place(['ala_carte' => [$this->line->session_dish_id => 1], 'expected_rice_price' => 30])
+        $this->place(['ala_carte' => [$this->line->ready_to_eat_meal_session_dish_id => 1], 'expected_rice_price' => 30])
             ->assertOk()->assertJsonPath('total_amount', 270);
     }
 
     public function test_a_posted_price_cannot_be_trusted_the_server_prices_it(): void
     {
         // The client can only say HOW MANY plates; there is no field for a price.
-        $this->place(['ala_carte' => [$this->line->session_dish_id => 1], 'unit_price' => 1, 'total_amount' => 1])
+        $this->place(['ala_carte' => [$this->line->ready_to_eat_meal_session_dish_id => 1], 'unit_price' => 1, 'total_amount' => 1])
             ->assertOk()->assertJsonPath('total_amount', 280);
     }
 
     public function test_changing_the_rice_price_later_never_rewrites_a_placed_order(): void
     {
-        $this->place(['ala_carte' => [$this->line->session_dish_id => 1]])->assertOk();
+        $this->place(['ala_carte' => [$this->line->ready_to_eat_meal_session_dish_id => 1]])->assertOk();
         $orderId = $this->orderId();
 
         Setting::setAlaCarte('orders', 50);
@@ -359,10 +359,10 @@ class AlaCarteTest extends TestCase
 
     public function test_cancelling_gives_back_the_plates_of_both_lines(): void
     {
-        $this->place(['ala_carte' => [$this->line->session_dish_id => 1]])->assertOk();
+        $this->place(['ala_carte' => [$this->line->ready_to_eat_meal_session_dish_id => 1]])->assertOk();
         $this->assertSame(7, $this->stock());
 
-        $this->assertSame([$this->line->session_dish_id => 3], OrderItem::takenByOrder($this->orderId()));
+        $this->assertSame([$this->line->ready_to_eat_meal_session_dish_id => 3], OrderItem::takenByOrder($this->orderId()));
 
         $this->actingAs($this->superAdmin())->postJson(route('orders.cancel', $this->orderId()))->assertOk();
 
@@ -371,7 +371,7 @@ class AlaCarteTest extends TestCase
 
     public function test_the_order_feeds_print_the_line_as_no_rice(): void
     {
-        $this->place(['ala_carte' => [$this->line->session_dish_id => 1]])->assertOk();
+        $this->place(['ala_carte' => [$this->line->ready_to_eat_meal_session_dish_id => 1]])->assertOk();
 
         $items = OrderItem::itemsByOrder([$this->orderId()])->get($this->orderId());
 

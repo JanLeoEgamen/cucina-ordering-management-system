@@ -57,7 +57,7 @@ $rows = [];
 foreach ($uris as $uri) {
     foreach ([false, true] as $ajax) {
         // Only the index routes have a feed; skip the rest for the AJAX pass.
-        if ($ajax && ! preg_match('#^/(companies|discounts|dishes|dish-types|orders|order-sessions|payments|payment-methods|pre-order-sessions|users|roles|audit-logs|notifications|menu/stock)#', $uri)) {
+        if ($ajax && ! preg_match('#^/(companies|discounts|dishes|dish-types|orders|ready-to-eat-meal-sessions|payments|payment-methods|pre-order-sessions|users|roles|audit-logs|notifications|menu/stock)#', $uri)) {
             continue;
         }
 

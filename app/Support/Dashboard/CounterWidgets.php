@@ -3,10 +3,10 @@
 namespace App\Support\Dashboard;
 
 use App\Models\Order;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\Payment;
 use App\Models\PaymentMethod;
-use App\Models\SessionDish;
+use App\Models\ReadyToEatMealSessionDish;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -81,7 +81,7 @@ class CounterWidgets
                 'number' => $order->order_number,
                 'customer' => $order->customer_name,
                 'waiting' => Carbon::parse($order->ready_at)->diffForHumans(),
-                'url' => $user->can('view order-sessions') ? route('order-sessions.show', $order->session_id) : route('orders.index'),
+                'url' => $user->can('view ready-to-eat-meal-sessions') ? route('ready-to-eat-meal-sessions.show', $order->ready_to_eat_meal_session_id) : route('orders.index'),
             ])->all(),
             'total' => $ready->count(),
         ];
@@ -165,7 +165,7 @@ class CounterWidgets
     // The running session's stock, dish by dish, the ones running out first.
     public static function liveSession(User $user): ?array
     {
-        $live = OrderSession::live();
+        $live = ReadyToEatMealSession::live();
 
         if (! $live) {
             return null;
@@ -173,7 +173,7 @@ class CounterWidgets
 
         $rank = ['sold_out' => 0, 'low' => 1, 'ok' => 2, 'off' => 3];
 
-        $dishes = SessionDish::stockForDashboard((int) $live->session_id)
+        $dishes = ReadyToEatMealSessionDish::stockForDashboard((int) $live->ready_to_eat_meal_session_id)
             // A dish taken off the menu still shows while orders hold its plates.
             ->filter(fn (object $dish) => $dish->offered || $dish->reserved > 0)
             ->map(fn (object $dish) => [
@@ -195,7 +195,7 @@ class CounterWidgets
             'dishes' => $dishes->all(),
             'ordered' => $dishes->sum('ordered'),
             'prepared' => $dishes->sum('prepared'),
-            'url' => $user->can('view order-sessions') ? route('order-sessions.show', $live->session_id) : null,
+            'url' => $user->can('view ready-to-eat-meal-sessions') ? route('ready-to-eat-meal-sessions.show', $live->ready_to_eat_meal_session_id) : null,
         ];
     }
 
@@ -225,7 +225,7 @@ class CounterWidgets
             return false;
         }
 
-        return OrderSession::statusOf((object) [
+        return ReadyToEatMealSession::statusOf((object) [
             'order_date' => $order->session_date,
             'start_time' => $order->session_start,
             'end_time' => $order->session_end,

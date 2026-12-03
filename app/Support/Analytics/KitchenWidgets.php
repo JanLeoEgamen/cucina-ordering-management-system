@@ -5,8 +5,8 @@ namespace App\Support\Analytics;
 use App\Models\Dish;
 use App\Models\Order;
 use App\Models\OrderItem;
-use App\Models\OrderSession;
-use App\Models\SessionDish;
+use App\Models\ReadyToEatMealSession;
+use App\Models\ReadyToEatMealSessionDish;
 use App\Models\User;
 use App\Support\Memo;
 use App\Support\TableCache;
@@ -14,7 +14,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 // The Kitchen tab. Two sources: the order LINES of orders placed in the range (what sold), and the
-// STOCK of the order sessions held in the range (what was prepared). A session that has not
+// STOCK of the Ready-To-Eat Meal Sessions held in the range (what was prepared). A session that has not
 // started is never counted.
 class KitchenWidgets
 {
@@ -97,7 +97,7 @@ class KitchenWidgets
         $prepared = (int) $rows->sum('prepared');
 
         return [
-            'sessions' => $rows->unique('session_id')->count(),
+            'sessions' => $rows->unique('ready_to_eat_meal_session_id')->count(),
             'prepared' => $prepared,
             'ordered' => (int) $rows->sum('ordered'),
             'left' => (int) $rows->sum('left'),
@@ -119,9 +119,9 @@ class KitchenWidgets
         }
 
         $last = $period->remember(
-            ['order_items', 'orders', 'order_sessions'],
+            ['order_items', 'orders', 'ready_to_eat_meal_sessions'],
             'last_ordered',
-            fn () => SessionDish::lastOrderedBetween($period->fromDate(), $period->toDate())
+            fn () => ReadyToEatMealSessionDish::lastOrderedBetween($period->fromDate(), $period->toDate())
         );
 
         $dishes = self::selloutStats($rows, $last)
@@ -140,13 +140,13 @@ class KitchenWidgets
     public static function scorecard(User $user, Period $period): array
     {
         $totals = $period->remember(
-            ['orders', 'order_sessions'],
+            ['orders', 'ready_to_eat_meal_sessions'],
             'by_session',
             fn () => Order::totalsBySession($period->fromDate(), $period->toDate())
         );
 
         $sessions = self::sessionDishes($period)
-            ->groupBy('session_id')
+            ->groupBy('ready_to_eat_meal_session_id')
             ->map(function (Collection $rows, int $sessionId) use ($totals, $user) {
                 $first = $rows->first();
                 $prepared = (int) $rows->sum('prepared');
@@ -164,7 +164,7 @@ class KitchenWidgets
                     'soldOut' => $rows->filter(fn (object $row) => $row->soldOut)->count(),
                     // Still running: what is left is not left over yet.
                     'left' => $first->ended ? (int) $rows->sum('left') : null,
-                    'url' => $user->can('view order-sessions') ? route('order-sessions.show', $sessionId) : null,
+                    'url' => $user->can('view ready-to-eat-meal-sessions') ? route('ready-to-eat-meal-sessions.show', $sessionId) : null,
                 ];
             })
             ->sortByDesc('startsAt')
@@ -188,7 +188,7 @@ class KitchenWidgets
 
         $with = (int) $rows->where('no_rice', 0)->sum('plates');
         $without = (int) $rows->where('no_rice', 1)->sum('plates');
-        $sessions = self::sessionDishes($period)->unique('session_id')->count();
+        $sessions = self::sessionDishes($period)->unique('ready_to_eat_meal_session_id')->count();
 
         $dishes = $rows->groupBy('dish_id')
             ->map(function (Collection $mine) {
@@ -221,7 +221,7 @@ class KitchenWidgets
 
     // Per dish id: how often it was offered in these session rows, how often it sold out, and the
     // middle number of minutes from a session's start to the last order of a sold out dish.
-    // $last is SessionDish::lastOrderedBetween() for the same days.
+    // $last is ReadyToEatMealSessionDish::lastOrderedBetween() for the same days.
     public static function selloutStats(Collection $rows, Collection $last): Collection
     {
         return $rows->filter(fn (object $row) => $row->prepared > 0)
@@ -230,8 +230,8 @@ class KitchenWidgets
                 $soldOut = $mine->filter(fn (object $row) => $row->soldOut);
 
                 $minutes = $soldOut
-                    ->filter(fn (object $row) => isset($last[$row->session_dish_id]))
-                    ->map(fn (object $row) => max(0, (int) floor($row->startsAt->diffInMinutes(Carbon::parse($last[$row->session_dish_id]), false))))
+                    ->filter(fn (object $row) => isset($last[$row->ready_to_eat_meal_session_dish_id]))
+                    ->map(fn (object $row) => max(0, (int) floor($row->startsAt->diffInMinutes(Carbon::parse($last[$row->ready_to_eat_meal_session_dish_id]), false))))
                     ->values();
 
                 return [
@@ -252,9 +252,9 @@ class KitchenWidgets
     public static function between(string $fromDate, string $toDate): Collection
     {
         return Memo::get('kitchen.between.' . $fromDate . '.' . $toDate, fn () => self::decorate(TableCache::remember(
-            ['session_dishes', 'order_sessions', 'dishes'],
+            ['ready_to_eat_meal_session_dishes', 'ready_to_eat_meal_sessions', 'dishes'],
             'analytics.session_rows.' . $fromDate . '.' . $toDate,
-            fn () => SessionDish::ofSessionsBetween($fromDate, $toDate)
+            fn () => ReadyToEatMealSessionDish::ofSessionsBetween($fromDate, $toDate)
         )));
     }
 
@@ -270,9 +270,9 @@ class KitchenWidgets
     public static function lastOrdered(string $fromDate, string $toDate): Collection
     {
         return Memo::get('kitchen.last_ordered.' . $fromDate . '.' . $toDate, fn () => TableCache::remember(
-            ['order_items', 'orders', 'order_sessions'],
+            ['order_items', 'orders', 'ready_to_eat_meal_sessions'],
             'analytics.last_ordered.' . $fromDate . '.' . $toDate,
-            fn () => SessionDish::lastOrderedBetween($fromDate, $toDate)
+            fn () => ReadyToEatMealSessionDish::lastOrderedBetween($fromDate, $toDate)
         ));
     }
 
@@ -285,9 +285,9 @@ class KitchenWidgets
 
         return Memo::get($key, function () use ($period) {
             $rows = $period->remember(
-                ['session_dishes', 'order_sessions', 'dishes'],
-                'session_dishes',
-                fn () => SessionDish::ofSessionsBetween($period->fromDate(), $period->toDate())
+                ['ready_to_eat_meal_session_dishes', 'ready_to_eat_meal_sessions', 'dishes'],
+                'ready_to_eat_meal_session_dishes',
+                fn () => ReadyToEatMealSessionDish::ofSessionsBetween($period->fromDate(), $period->toDate())
             );
 
             return self::decorate($rows)->filter(fn (object $row) => $row->status !== 'scheduled')->values();
@@ -313,7 +313,7 @@ class KitchenWidgets
     protected static function lines(Period $period): Collection
     {
         return $period->remember(
-            ['order_items', 'orders', 'session_dishes', 'dishes'],
+            ['order_items', 'orders', 'ready_to_eat_meal_session_dishes', 'dishes'],
             'sold',
             fn () => OrderItem::soldBetween($period->startAt(), $period->endAt())
         );
@@ -325,8 +325,8 @@ class KitchenWidgets
         $states = [];
 
         return $rows->map(function (object $row) use (&$states) {
-            $state = $states[$row->session_id] ??= [
-                'status' => OrderSession::statusOf((object) [
+            $state = $states[$row->ready_to_eat_meal_session_id] ??= [
+                'status' => ReadyToEatMealSession::statusOf((object) [
                     'order_date' => $row->order_date,
                     'start_time' => $row->start_time,
                     'end_time' => $row->end_time,
@@ -341,8 +341,8 @@ class KitchenWidgets
             $left = $offered ? (int) $row->available_stock : 0;
 
             return (object) [
-                'session_dish_id' => (int) $row->session_dish_id,
-                'session_id' => (int) $row->session_id,
+                'ready_to_eat_meal_session_dish_id' => (int) $row->ready_to_eat_meal_session_dish_id,
+                'ready_to_eat_meal_session_id' => (int) $row->ready_to_eat_meal_session_id,
                 'dish_id' => (int) $row->dish_id,
                 'dish_name' => $row->dish_name,
                 'start_time' => $row->start_time,

@@ -8,10 +8,10 @@ use App\Exceptions\StockRanOutException;
 use App\Models\Discount;
 use App\Models\Order;
 use App\Models\OrderItem;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\Payment;
 use App\Models\PaymentMethod;
-use App\Models\SessionDish;
+use App\Models\ReadyToEatMealSessionDish;
 use App\Models\Setting;
 use App\Support\AlaCarte;
 use App\Support\OrderDiscount;
@@ -30,7 +30,7 @@ use Throwable;
 use Yajra\DataTables\Facades\DataTables;
 
 // The ordering side: the menu of the session that is running, and the orders
-// placed from it. The order session module owns the sessions themselves.
+// placed from it. The Ready-To-Eat Meal Session module owns the sessions themselves.
 class OrderController extends Controller implements HasMiddleware
 {
     // Why completing / announcing an order is refused while staff have not decided its discount.
@@ -391,7 +391,7 @@ class OrderController extends Controller implements HasMiddleware
 
             // The stock goes back through the one place that moves it.
             foreach (OrderItem::ofOrder($orderId) as $line) {
-                SessionDish::release($line['session_dish_id'], $line['quantity']);
+                ReadyToEatMealSessionDish::release($line['ready_to_eat_meal_session_dish_id'], $line['quantity']);
             }
 
             if ($payment && $payment->payment_status === 'pending') {
@@ -631,9 +631,9 @@ class OrderController extends Controller implements HasMiddleware
     // The menu: the dishes the running session offers, and what is left of each.
     public function index()
     {
-        $session = OrderSession::live();
+        $session = ReadyToEatMealSession::live();
 
-        $dishes = $session ? SessionDish::offeredForSession($session->session_id) : collect();
+        $dishes = $session ? ReadyToEatMealSessionDish::offeredForSession($session->ready_to_eat_meal_session_id) : collect();
 
         return view('menu.index', [
             'session' => $session,
@@ -641,7 +641,7 @@ class OrderController extends Controller implements HasMiddleware
             // One with no stock left stays, so the menu shows it as sold out.
             'dishes' => $dishes,
             // Whether a plate can be ordered without rice, the deduction, and which dishes (see AlaCarte).
-            'alaCarte' => AlaCarte::state('orders', $dishes, 'session_dish_id'),
+            'alaCarte' => AlaCarte::state('orders', $dishes, 'ready_to_eat_meal_session_dish_id'),
             // Checkout offers two ways to pay: cash on pickup (one method, paid
             // when the order is collected) and bank / e-wallet (the list below).
             'cash' => PaymentMethod::cashOption(),
@@ -656,17 +656,17 @@ class OrderController extends Controller implements HasMiddleware
     // cancel). Only numbers travel; `live` turns false once the session closes.
     public function stock(Request $request)
     {
-        $sessionId = (int) $request->query('session_id');
-        $session = $sessionId > 0 ? OrderSession::findById($sessionId) : null;
+        $sessionId = (int) $request->query('ready_to_eat_meal_session_id');
+        $session = $sessionId > 0 ? ReadyToEatMealSession::findById($sessionId) : null;
         $live = $session !== null && $session->status === 'live';
 
         return response()
             ->json([
                 'status' => 'success',
                 'live' => $live,
-                'stock' => $live ? SessionDish::stockOfSession($sessionId) : [],
+                'stock' => $live ? ReadyToEatMealSessionDish::stockOfSession($sessionId) : [],
                 // Prices too: an admin may change one while customers browse.
-                'prices' => $live ? SessionDish::pricesOfSession($sessionId) : [],
+                'prices' => $live ? ReadyToEatMealSessionDish::pricesOfSession($sessionId) : [],
                 // The rice deduction and the switch too (cached settings: no query). Which dishes
                 // can go without rice only comes with a refused order, to keep this poll cheap.
                 'ala_carte' => AlaCarte::settings('orders'),
@@ -676,7 +676,7 @@ class OrderController extends Controller implements HasMiddleware
     }
 
     // Place an order on the running session. The lines arrive as
-    // items[session_dish_id] = quantity, and the payment method is picked at
+    // items[ready_to_eat_meal_session_dish_id] = quantity, and the payment method is picked at
     // checkout. Stock is taken in the same request, so the menu cannot oversell.
     //
     // Many customers press Place Order at the same moment, so this method only
@@ -721,20 +721,20 @@ class OrderController extends Controller implements HasMiddleware
     // order in one transaction.
     protected function placeOrder(Request $request, array $validated)
     {
-        $session = OrderSession::findById($validated['session_id']);
+        $session = ReadyToEatMealSession::findById($validated['ready_to_eat_meal_session_id']);
 
         if (! $session) {
-            return $this->errorResponse('Order session not found.', 404);
+            return $this->errorResponse('Ready-To-Eat Meal Session not found.', 404);
         }
 
         if ($session->status !== 'live') {
-            return $this->errorResponse('This order session is not running.', 422);
+            return $this->errorResponse('This Ready-To-Eat Meal Session is not running.', 422);
         }
 
         // What the menu offered when the page was loaded. The stock is only a
         // heads up here: the reservation below is what actually holds it.
-        $offered = SessionDish::offeredForSession($validated['session_id'])
-            ->keyBy('session_dish_id');
+        $offered = ReadyToEatMealSessionDish::offeredForSession($validated['ready_to_eat_meal_session_id'])
+            ->keyBy('ready_to_eat_meal_session_dish_id');
 
         // The prices the customer saw (and, for a bank or e-wallet order, paid).
         // The order is charged at the price of NOW, so when an admin changed a
@@ -796,7 +796,7 @@ class OrderController extends Controller implements HasMiddleware
             // rice. Cents, not floats: 3 x 0.10 must be 0.30 and not 0.30000000000000004.
             foreach (AlaCarte::lines((float) $dish->price, (int) $quantity, $withoutRice[(int) $sessionDishId] ?? 0, $rice) as $split) {
                 $lines[] = [
-                    'session_dish_id' => (int) $dish->session_dish_id,
+                    'ready_to_eat_meal_session_dish_id' => (int) $dish->ready_to_eat_meal_session_dish_id,
                     'name' => $dish->dish_name,
                 ] + $split;
 
@@ -822,7 +822,7 @@ class OrderController extends Controller implements HasMiddleware
         // Always reserve in the same order (lowest id first). Two customers who
         // order the same dishes in a different order would otherwise lock the
         // rows crosswise and MySQL kills one of them with a deadlock.
-        usort($lines, fn (array $a, array $b) => $a['session_dish_id'] <=> $b['session_dish_id']);
+        usort($lines, fn (array $a, array $b) => $a['ready_to_eat_meal_session_dish_id'] <=> $b['ready_to_eat_meal_session_dish_id']);
 
         // The proof of payment a bank or e-wallet customer uploaded. Cash on
         // pickup sends none, and nothing is stored for it.
@@ -856,7 +856,7 @@ class OrderController extends Controller implements HasMiddleware
         // never fail the order: see OrderNotifier.
         OrderNotifier::placed($orderId);
         // A dish ordered both with and without rice has two lines: tell about it once.
-        OrderNotifier::soldOut(array_values(array_unique(array_column($lines, 'session_dish_id'))), (int) $session->session_id);
+        OrderNotifier::soldOut(array_values(array_unique(array_column($lines, 'ready_to_eat_meal_session_dish_id'))), (int) $session->ready_to_eat_meal_session_id);
 
         return response()->json([
             'status' => 'success',
@@ -870,7 +870,7 @@ class OrderController extends Controller implements HasMiddleware
             'discount_status' => $discountFields['discount_status'] ?? 'none',
             // The menu moves its stock numbers on with this, so the cards show
             // what is left after the order.
-            'stock' => SessionDish::stockOfSession((int) $session->session_id),
+            'stock' => ReadyToEatMealSessionDish::stockOfSession((int) $session->ready_to_eat_meal_session_id),
         ]);
     }
 
@@ -893,7 +893,7 @@ class OrderController extends Controller implements HasMiddleware
                     foreach ($lines as $line) {
                         // The stock is re-checked inside the statement, so two orders
                         // cannot take the last plate at the same time.
-                        if (! SessionDish::reserve($line['session_dish_id'], $line['quantity'])) {
+                        if (! ReadyToEatMealSessionDish::reserve($line['ready_to_eat_meal_session_dish_id'], $line['quantity'])) {
                             throw new StockRanOutException($line['name'] . ' ran out while you were checking out.');
                         }
                     }
@@ -902,7 +902,7 @@ class OrderController extends Controller implements HasMiddleware
                     $orderNumber = Order::nextOrderNumber();
 
                     $orderId = Order::createOrder($discountFields + [
-                        'session_id' => (int) $session->session_id,
+                        'ready_to_eat_meal_session_id' => (int) $session->ready_to_eat_meal_session_id,
                         'user_id' => auth()->id(),
                         'order_number' => $orderNumber,
                         'order_date' => now(),
@@ -945,13 +945,13 @@ class OrderController extends Controller implements HasMiddleware
         return response()->json([
             'status' => 'error',
             'message' => $message . ' Please review your cart.',
-            'stock' => SessionDish::stockOfSession((int) $session->session_id),
-            'prices' => SessionDish::pricesOfSession((int) $session->session_id),
+            'stock' => ReadyToEatMealSessionDish::stockOfSession((int) $session->ready_to_eat_meal_session_id),
+            'prices' => ReadyToEatMealSessionDish::pricesOfSession((int) $session->ready_to_eat_meal_session_id),
             // The discounts on offer now: the menu drops the one that went away and takes the new percent.
             'discounts' => $this->offeredDiscounts(),
             // Ala carte as it is now: the menu takes the new rice price and drops "no rice" from a dish
             // that can no longer go without it.
-            'ala_carte' => $this->alaCarteState((int) $session->session_id),
+            'ala_carte' => $this->alaCarteState((int) $session->ready_to_eat_meal_session_id),
         ], 422);
     }
 
@@ -964,7 +964,7 @@ class OrderController extends Controller implements HasMiddleware
             return $settings + ['dishes' => []];
         }
 
-        return AlaCarte::state('orders', SessionDish::offeredForSession($sessionId), 'session_dish_id');
+        return AlaCarte::state('orders', ReadyToEatMealSessionDish::offeredForSession($sessionId), 'ready_to_eat_meal_session_dish_id');
     }
 
     // The discounts a customer can pick on the menu right now (none while System Configuration has them off).
@@ -994,7 +994,7 @@ class OrderController extends Controller implements HasMiddleware
         }
 
         $request->merge([
-            'session_id' => (int) $request->input('session_id'),
+            'ready_to_eat_meal_session_id' => (int) $request->input('ready_to_eat_meal_session_id'),
             'items' => $items,
             'ala_carte' => AlaCarte::clean($request->input('ala_carte')),
         ]);
@@ -1006,13 +1006,13 @@ class OrderController extends Controller implements HasMiddleware
         $proofRule = $method && PaymentMethod::isCashOnPickup($method) ? 'nullable' : 'required';
 
         return $request->validate([
-            'session_id' => ['required', 'integer'],
+            'ready_to_eat_meal_session_id' => ['required', 'integer'],
             // Only a method that is active and not deleted right now: the old
             // `exists` rule also accepted a method an admin had just turned off.
             'payment_method_id' => ['required', 'integer', Rule::in(PaymentMethod::activeOptions()->pluck('method_id')->map(fn ($id) => (int) $id)->all())],
             // Sent by the menu once per checkout; see store().
             'idempotency_key' => ['nullable', 'string', 'max:64'],
-            // expected_prices[session_dish_id]: the unit price the cart showed.
+            // expected_prices[ready_to_eat_meal_session_dish_id]: the unit price the cart showed.
             'expected_prices' => ['nullable', 'array'],
             'expected_prices.*' => ['numeric', 'min:0'],
             // The discount the customer picked, the percent the cart showed, and the ID. Whether the

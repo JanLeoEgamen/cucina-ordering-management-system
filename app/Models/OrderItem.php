@@ -19,7 +19,7 @@ class OrderItem extends Model
     // Table names, used by the query builder methods and by Eloquent.
     protected const TABLE = 'order_items';
 
-    protected const TABLE_SESSION_DISH = 'session_dishes';
+    protected const TABLE_SESSION_DISH = 'ready_to_eat_meal_session_dishes';
 
     protected const TABLE_DISH = 'dishes';
 
@@ -31,7 +31,7 @@ class OrderItem extends Model
     // Insertable and updatable columns.
     protected const COLUMNS = [
         'order_id',
-        'session_dish_id',
+        'ready_to_eat_meal_session_dish_id',
         'quantity',
         'unit_price',
         'sub_total',
@@ -64,7 +64,7 @@ class OrderItem extends Model
 
         return \App\Support\TableCache::remember($tables, 'dashboard.popular.' . $since . '.' . $limit . '.' . $minBuyers, fn () => DB::table(self::TABLE)
             ->join('orders', 'orders.order_id', '=', self::TABLE . '.order_id')
-            ->join(self::TABLE_SESSION_DISH, self::TABLE_SESSION_DISH . '.session_dish_id', '=', self::TABLE . '.session_dish_id')
+            ->join(self::TABLE_SESSION_DISH, self::TABLE_SESSION_DISH . '.ready_to_eat_meal_session_dish_id', '=', self::TABLE . '.ready_to_eat_meal_session_dish_id')
             ->join(self::TABLE_DISH, self::TABLE_DISH . '.dish_id', '=', self::TABLE_SESSION_DISH . '.dish_id')
             ->whereNull(self::TABLE . '.deleted_at')
             ->whereNull('orders.deleted_at')
@@ -93,12 +93,12 @@ class OrderItem extends Model
             ->whereNull('orders.deleted_at')
             ->where('orders.order_status', '!=', 'cancelled')
             ->whereBetween('orders.order_date', [$startAt, $endAt])
-            ->selectRaw('order_items.session_dish_id, order_items.no_rice, SUM(order_items.quantity) as plates, SUM(order_items.sub_total) as amount')
-            ->groupBy(self::TABLE . '.session_dish_id', self::TABLE . '.no_rice');
+            ->selectRaw('order_items.ready_to_eat_meal_session_dish_id, order_items.no_rice, SUM(order_items.quantity) as plates, SUM(order_items.sub_total) as amount')
+            ->groupBy(self::TABLE . '.ready_to_eat_meal_session_dish_id', self::TABLE . '.no_rice');
 
         return DB::query()
             ->fromSub($perOffer, 'sold')
-            ->join(self::TABLE_SESSION_DISH, self::TABLE_SESSION_DISH . '.session_dish_id', '=', 'sold.session_dish_id')
+            ->join(self::TABLE_SESSION_DISH, self::TABLE_SESSION_DISH . '.ready_to_eat_meal_session_dish_id', '=', 'sold.ready_to_eat_meal_session_dish_id')
             ->join(self::TABLE_DISH, self::TABLE_DISH . '.dish_id', '=', self::TABLE_SESSION_DISH . '.dish_id')
             ->selectRaw('dishes.dish_id, dishes.dish_name, dishes.includes_rice, sold.no_rice, SUM(sold.plates) as plates, SUM(sold.amount) as amount')
             ->groupBy(self::TABLE_DISH . '.dish_id', self::TABLE_DISH . '.dish_name', self::TABLE_DISH . '.includes_rice', 'sold.no_rice')
@@ -114,8 +114,8 @@ class OrderItem extends Model
         $counted = DB::table('orders')
             ->join(self::TABLE . ' as first_line', 'first_line.order_id', '=', 'orders.order_id')
             ->join(self::TABLE . ' as other_line', 'other_line.order_id', '=', 'orders.order_id')
-            ->join(self::TABLE_SESSION_DISH . ' as first_offer', 'first_offer.session_dish_id', '=', 'first_line.session_dish_id')
-            ->join(self::TABLE_SESSION_DISH . ' as other_offer', 'other_offer.session_dish_id', '=', 'other_line.session_dish_id')
+            ->join(self::TABLE_SESSION_DISH . ' as first_offer', 'first_offer.ready_to_eat_meal_session_dish_id', '=', 'first_line.ready_to_eat_meal_session_dish_id')
+            ->join(self::TABLE_SESSION_DISH . ' as other_offer', 'other_offer.ready_to_eat_meal_session_dish_id', '=', 'other_line.ready_to_eat_meal_session_dish_id')
             ->whereColumn('first_offer.dish_id', '<', 'other_offer.dish_id')
             ->whereNull('first_line.deleted_at')
             ->whereNull('other_line.deleted_at')
@@ -143,13 +143,13 @@ class OrderItem extends Model
     {
         return DB::table(self::TABLE)
             ->join('orders', 'orders.order_id', '=', self::TABLE . '.order_id')
-            ->join(self::TABLE_SESSION_DISH, self::TABLE_SESSION_DISH . '.session_dish_id', '=', self::TABLE . '.session_dish_id')
+            ->join(self::TABLE_SESSION_DISH, self::TABLE_SESSION_DISH . '.ready_to_eat_meal_session_dish_id', '=', self::TABLE . '.ready_to_eat_meal_session_dish_id')
             ->whereNull(self::TABLE . '.deleted_at')
             ->whereNull('orders.deleted_at')
             ->where('orders.order_status', '!=', 'cancelled')
             ->whereBetween('orders.order_date', [$startAt, $endAt])
             ->groupBy(self::TABLE_SESSION_DISH . '.dish_id')
-            ->selectRaw('session_dishes.dish_id, COUNT(DISTINCT order_items.order_id) as order_count')
+            ->selectRaw('ready_to_eat_meal_session_dishes.dish_id, COUNT(DISTINCT order_items.order_id) as order_count')
             ->pluck('order_count', 'dish_id');
     }
 
@@ -163,7 +163,7 @@ class OrderItem extends Model
         }
 
         return DB::table(self::TABLE)
-            ->join(self::TABLE_SESSION_DISH, self::TABLE_SESSION_DISH . '.session_dish_id', '=', self::TABLE . '.session_dish_id')
+            ->join(self::TABLE_SESSION_DISH, self::TABLE_SESSION_DISH . '.ready_to_eat_meal_session_dish_id', '=', self::TABLE . '.ready_to_eat_meal_session_dish_id')
             ->join(self::TABLE_DISH, self::TABLE_DISH . '.dish_id', '=', self::TABLE_SESSION_DISH . '.dish_id')
             ->whereIn(self::TABLE . '.order_id', $orderIds)
             ->whereNull(self::TABLE . '.deleted_at')
@@ -171,7 +171,7 @@ class OrderItem extends Model
             ->get([
                 self::TABLE . '.order_item_id',
                 self::TABLE . '.order_id',
-                self::TABLE . '.session_dish_id',
+                self::TABLE . '.ready_to_eat_meal_session_dish_id',
                 self::TABLE . '.quantity',
                 self::TABLE . '.unit_price',
                 self::TABLE . '.sub_total',
@@ -180,7 +180,7 @@ class OrderItem extends Model
             ])
             ->map(fn (object $item) => [
                 'order_id' => (int) $item->order_id,
-                'session_dish_id' => (int) $item->session_dish_id,
+                'ready_to_eat_meal_session_dish_id' => (int) $item->ready_to_eat_meal_session_dish_id,
                 // A plate sold without rice reads "Adobo (no rice)" everywhere a line is printed
                 // (popups, exports, notifications, Chat), so no screen needs to know about it.
                 'dish_name' => $item->dish_name . ($item->no_rice ? AlaCarte::suffix() : ''),
@@ -197,14 +197,14 @@ class OrderItem extends Model
     public static function ofOrder(int $orderId): array
     {
         return DB::table(self::TABLE)
-            ->join(self::TABLE_SESSION_DISH, self::TABLE_SESSION_DISH . '.session_dish_id', '=', self::TABLE . '.session_dish_id')
+            ->join(self::TABLE_SESSION_DISH, self::TABLE_SESSION_DISH . '.ready_to_eat_meal_session_dish_id', '=', self::TABLE . '.ready_to_eat_meal_session_dish_id')
             ->join(self::TABLE_DISH, self::TABLE_DISH . '.dish_id', '=', self::TABLE_SESSION_DISH . '.dish_id')
             ->where(self::TABLE . '.order_id', $orderId)
             ->whereNull(self::TABLE . '.deleted_at')
             ->orderBy(self::TABLE . '.order_item_id')
             ->get([
                 self::TABLE . '.order_item_id',
-                self::TABLE . '.session_dish_id',
+                self::TABLE . '.ready_to_eat_meal_session_dish_id',
                 self::TABLE . '.quantity',
                 self::TABLE . '.unit_price',
                 self::TABLE . '.sub_total',
@@ -212,7 +212,7 @@ class OrderItem extends Model
                 self::TABLE_DISH . '.dish_name',
             ])
             ->map(fn (object $item) => [
-                'session_dish_id' => (int) $item->session_dish_id,
+                'ready_to_eat_meal_session_dish_id' => (int) $item->ready_to_eat_meal_session_dish_id,
                 'dish_name' => $item->dish_name . ($item->no_rice ? AlaCarte::suffix() : ''),
                 'no_rice' => (bool) $item->no_rice,
                 'quantity' => (int) $item->quantity,
@@ -223,7 +223,7 @@ class OrderItem extends Model
             ->all();
     }
 
-    // How much of each session dish an order takes, keyed by session_dish_id
+    // How much of each session dish an order takes, keyed by ready_to_eat_meal_session_dish_id
     // (a cancelled order gives it all back). A dish can have two lines (with and without rice):
     // they are added up, never overwritten.
     public static function takenByOrder(int $orderId): array
@@ -231,8 +231,8 @@ class OrderItem extends Model
         return DB::table(self::TABLE)
             ->where('order_id', $orderId)
             ->whereNull('deleted_at')
-            ->get(['session_dish_id', 'quantity'])
-            ->groupBy('session_dish_id')
+            ->get(['ready_to_eat_meal_session_dish_id', 'quantity'])
+            ->groupBy('ready_to_eat_meal_session_dish_id')
             ->map(fn (Collection $rows) => (int) $rows->sum('quantity'))
             ->mapWithKeys(fn (int $quantity, $sessionDishId) => [(int) $sessionDishId => $quantity])
             ->all();
@@ -241,7 +241,7 @@ class OrderItem extends Model
     /* -------- Writes -------- */
 
     // Write the lines of an order. Each line is
-    // [session_dish_id, quantity, unit_price, sub_total].
+    // [ready_to_eat_meal_session_dish_id, quantity, unit_price, sub_total].
     public static function createItems(int $orderId, array $lines): void
     {
         $now = now();

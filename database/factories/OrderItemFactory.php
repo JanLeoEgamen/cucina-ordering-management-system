@@ -4,7 +4,7 @@ namespace Database\Factories;
 
 use App\Models\Order;
 use App\Models\OrderItem;
-use App\Models\SessionDish;
+use App\Models\ReadyToEatMealSessionDish;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -31,7 +31,7 @@ class OrderItemFactory extends Factory
 
         return [
             'order_id' => Order::factory(),
-            'session_dish_id' => SessionDish::factory(),
+            'ready_to_eat_meal_session_dish_id' => ReadyToEatMealSessionDish::factory(),
             'quantity' => $quantity,
             'unit_price' => $unitPrice,
             'sub_total' => round($quantity * $unitPrice, 2),

@@ -2,6 +2,8 @@
     'name' => 'modal',
     'show' => false,
     'size' => 'md',
+    // A modal opened on top of another one (a confirmation): drawn above it, and Escape closes only this.
+    'stacked' => false,
 ])
 
 @php
@@ -37,18 +39,22 @@ $widthClasses = [
     })"
     x-on:open-modal.window="$event.detail === '{{ $name }}' ? show = true : null"
     x-on:close-modal.window="$event.detail === '{{ $name }}' ? show = false : null"
-    x-on:keydown.escape.window="show = false"
+    @if ($stacked)
+        x-on:keydown.escape.window.capture="if (show) { show = false; $event.stopImmediatePropagation(); }"
+    @else
+        x-on:keydown.escape.window="show = false"
+    @endif
 >
     {{-- Backdrop --}}
     <div
         x-bind:class="{ 'opacity-100': show, 'opacity-0 pointer-events-none': ! show }"
         x-bind:aria-hidden="show ? 'false' : 'true'"
         x-on:click="show = false"
-        class="fixed inset-0 z-[80] bg-gray-900/60 opacity-0 backdrop-blur-sm transition-opacity duration-300 ease-out"
+        class="fixed inset-0 {{ $stacked ? 'z-[92]' : 'z-[80]' }} bg-gray-900/60 opacity-0 backdrop-blur-sm transition-opacity duration-300 ease-out"
     ></div>
 
     {{-- Centring wrapper --}}
-    <div class="pointer-events-none fixed inset-0 z-[90] flex items-center justify-center p-4">
+    <div class="pointer-events-none fixed inset-0 {{ $stacked ? 'z-[94]' : 'z-[90]' }} flex items-center justify-center p-4">
         <div
             x-bind:class="{ '!opacity-100 !scale-100 !pointer-events-auto': show }"
             x-bind:aria-hidden="show ? 'false' : 'true'"

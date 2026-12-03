@@ -8,14 +8,14 @@
         ['permission' => 'view menu', 'route' => 'menu.index', 'title' => __('Order Menu'), 'text' => __('Browse the live menu and place an order.')],
         ['permission' => ['view my orders', 'view my pre-orders'], 'route' => 'my-orders.index', 'title' => __('My Orders'), 'text' => __('Follow what you ordered and how you paid.')],
         ['permission' => 'view pre-order-menu', 'route' => 'pre-order-menu.index', 'title' => __('Pre-Orders'), 'text' => __('Order big quantities for a party or an event.')],
-        ['permission' => 'view order-sessions', 'route' => 'order-sessions.index', 'title' => __('Order Sessions'), 'text' => __('Open a selling window, set its stock, see its orders.')],
+        ['permission' => 'view ready-to-eat-meal-sessions', 'route' => 'ready-to-eat-meal-sessions.index', 'title' => __('Ready-To-Eat Meal Sessions'), 'text' => __('Open a selling window, set its stock, see its orders.')],
         ['permission' => 'view pre-order-sessions', 'route' => 'pre-order-sessions.index', 'title' => __('Pre-Order Sessions'), 'text' => __('Open a window for big orders, with a minimum number of plates.')],
         ['permission' => 'view orders', 'route' => 'orders.index', 'title' => __('Orders'), 'text' => __('Every order of every session: details, complete or cancel.')],
         ['permission' => 'view payments', 'route' => 'payments.index', 'title' => __('Payments'), 'text' => __('Check proofs, verify or reject payments.')],
         ['permission' => 'view dishes', 'route' => 'dishes.index', 'title' => __('Dish Masterlist'), 'text' => __('Dishes with their photos and prices, and the types they are sorted by.')],
         ['permission' => 'view payment-methods', 'route' => 'payment-methods.index', 'title' => __('Payment Methods'), 'text' => __('How customers can pay, with account details and QR.')],
         ['permission' => 'view users', 'route' => 'users.index', 'title' => __('Users'), 'text' => __('Accounts and the roles they hold.')],
-        ['permission' => 'view settings', 'route' => 'settings.index', 'title' => __('System Configuration'), 'text' => __('Defaults the app starts from, like the order session times.')],
+        ['permission' => 'view settings', 'route' => 'settings.index', 'title' => __('System Configuration'), 'text' => __('Defaults the app starts from, like the Ready-To-Eat Meal Session times.')],
         ['permission' => 'view roles', 'route' => 'roles.index', 'title' => __('Roles'), 'text' => __('Who may do what.')],
     ])->filter(fn (array $tile) => $user->canAny((array) $tile['permission']))->values();
 
@@ -66,7 +66,7 @@
             {{-- What is happening right now --}}
             <section class="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 <div class="animate-fade-up rounded-2xl bg-hero p-6 text-white shadow-card dark:bg-gray-800 dark:ring-1 dark:ring-white/10 {{ isset($widgets['attention']) ? 'lg:col-span-2' : 'lg:col-span-3' }}">
-                    <p class="text-xs font-semibold uppercase tracking-wider text-white/60">{{ __('Order session') }}</p>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-white/60">{{ __('Ready-To-Eat Meal Session') }}</p>
 
                     @if ($live)
                         <div class="mt-3 flex flex-wrap items-center gap-3">
@@ -83,16 +83,16 @@
                             @can('view menu')
                                 <a href="{{ route('menu.index') }}" class="inline-flex items-center rounded-full bg-mist px-5 py-2.5 text-sm font-semibold text-ink transition hover:bg-white">{{ __('Open the menu') }}</a>
                             @endcan
-                            @can('view order-sessions')
-                                <a href="{{ route('order-sessions.show', $live->session_id) }}" class="inline-flex items-center rounded-full border border-white/25 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10">{{ __('View session') }}</a>
+                            @can('view ready-to-eat-meal-sessions')
+                                <a href="{{ route('ready-to-eat-meal-sessions.show', $live->ready_to_eat_meal_session_id) }}" class="inline-flex items-center rounded-full border border-white/25 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10">{{ __('View session') }}</a>
                             @endcan
                         </div>
                     @else
                         <p class="mt-3 text-2xl font-bold">{{ __('No session is running') }}</p>
-                        <p class="mt-2 text-sm text-white/70">{{ __('The menu opens when an order session starts.') }}</p>
+                        <p class="mt-2 text-sm text-white/70">{{ __('The menu opens when a Ready-To-Eat Meal Session starts.') }}</p>
 
-                        @can('view order-sessions')
-                            <a href="{{ route('order-sessions.index') }}" class="mt-5 inline-flex items-center rounded-full bg-mist px-5 py-2.5 text-sm font-semibold text-ink transition hover:bg-white">{{ __('Plan a session') }}</a>
+                        @can('view ready-to-eat-meal-sessions')
+                            <a href="{{ route('ready-to-eat-meal-sessions.index') }}" class="mt-5 inline-flex items-center rounded-full bg-mist px-5 py-2.5 text-sm font-semibold text-ink transition hover:bg-white">{{ __('Plan a session') }}</a>
                         @endcan
                     @endif
                 </div>

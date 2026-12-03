@@ -20,7 +20,7 @@ abstract class Controller
         return $this->badge($active ? 'active' : 'inactive', $active ? __('Active') : __('Inactive'));
     }
 
-    // Badge for an order session: scheduled before its window, live inside it,
+    // Badge for a Ready-To-Eat Meal Session: scheduled before its window, live inside it,
     // ended once it was closed by hand or its end time went past.
     protected function sessionBadge(string $status): string
     {
@@ -72,7 +72,7 @@ abstract class Controller
     // An order feed row as the order popup needs it (resources/js/ui/order-popup.js): the
     // badges are rendered here so the table and cards print markup, the proof travels as a
     // URL, and each action has a URL only while it applies AND the user may take it. Used by
-    // the order session page and the Orders page, so both offer the same actions.
+    // the Ready-To-Eat Meal Session page and the Orders page, so both offer the same actions.
     protected function orderRow(object $order): object
     {
         $user = auth()->user();
@@ -83,10 +83,10 @@ abstract class Controller
         $order->proof_url = Payment::proofUrl($order->proof_of_payment);
 
         // The session it was placed in (the Orders page lists every session's orders).
-        if (isset($order->session_id)) {
+        if (isset($order->ready_to_eat_meal_session_id)) {
             $order->session_label = Carbon::parse($order->session_date)->format('M j, Y')
                 . ' · ' . substr((string) $order->session_start, 0, 5) . ' – ' . substr((string) $order->session_end, 0, 5);
-            $order->session_url = $user->can('view order-sessions') ? route('order-sessions.show', $order->session_id) : null;
+            $order->session_url = $user->can('view ready-to-eat-meal-sessions') ? route('ready-to-eat-meal-sessions.show', $order->ready_to_eat_meal_session_id) : null;
         }
 
         // The discount. Its ID picture is private: the row carries a guarded URL, never the path.

@@ -4,7 +4,7 @@
 // and names go to fixtures.json, which the specs read.
 
 use App\Models\Dish;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\PreOrderSession;
 use App\Models\Role;
 use App\Models\Setting;
@@ -54,7 +54,7 @@ Setting::setPreOrderLimits(1, null);
 
 $window = ['created_by' => $adminId, 'order_date' => now()->toDateString(), 'start_time' => '00:00:00', 'end_time' => '23:59:59'];
 
-$sessionId = OrderSession::createSession($window, [$riceId => 20, $plainId => 20]);
+$sessionId = ReadyToEatMealSession::createSession($window, [$riceId => 20, $plainId => 20]);
 $preSessionId = PreOrderSession::createSession($window + ['title' => 'Browser pre-order', 'min_quantity' => 1], [$riceId, $plainId]);
 
 $line = fn (string $table, string $key, string $sessionKey, int $session, int $dishId) => (int) DB::table($table)
@@ -62,8 +62,8 @@ $line = fn (string $table, string $key, string $sessionKey, int $session, int $d
 
 file_put_contents(getenv('BROWSER_TEST_DIR') . '/fixtures.json', json_encode([
     'menu' => [
-        'rice' => $line('session_dishes', 'session_dish_id', 'session_id', $sessionId, $riceId),
-        'plain' => $line('session_dishes', 'session_dish_id', 'session_id', $sessionId, $plainId),
+        'rice' => $line('ready_to_eat_meal_session_dishes', 'ready_to_eat_meal_session_dish_id', 'ready_to_eat_meal_session_id', $sessionId, $riceId),
+        'plain' => $line('ready_to_eat_meal_session_dishes', 'ready_to_eat_meal_session_dish_id', 'ready_to_eat_meal_session_id', $sessionId, $plainId),
     ],
     'preOrder' => [
         'rice' => $line('pre_order_session_dishes', 'pre_order_session_dish_id', 'pre_order_session_id', $preSessionId, $riceId),

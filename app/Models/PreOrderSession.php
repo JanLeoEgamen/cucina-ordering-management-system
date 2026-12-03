@@ -13,9 +13,9 @@ use Illuminate\Support\Facades\DB;
 
 // Pre-order sessions: the window in which customers may place big orders (a minimum
 // number of plates each) from their own menu. It is deliberately NOT an
-// OrderSession with a type flag: the regular menu, the dashboard and the orders
+// ReadyToEatMealSession with a type flag: the regular menu, the dashboard and the orders
 // pages all assume one kind of session, and a pre-order session has no stock.
-// Same shape as OrderSession: query builder reads and writes, with the soft
+// Same shape as ReadyToEatMealSession: query builder reads and writes, with the soft
 // delete filter written in every method.
 class PreOrderSession extends Model
 {
@@ -172,7 +172,7 @@ class PreOrderSession extends Model
 
     // The session's state: scheduled before it starts, live inside its window,
     // ended once it was closed by hand or its end time went past. Same rule as
-    // OrderSession::statusOf, so nothing needs a scheduler.
+    // ReadyToEatMealSession::statusOf, so nothing needs a scheduler.
     public static function statusOf(object $session): string
     {
         if ($session->ended_at !== null || ! (bool) $session->is_active) {
@@ -191,7 +191,7 @@ class PreOrderSession extends Model
 
     // Does another pre-order session that is still open overlap this window? The menu
     // shows ONE live pre-order session, so two windows must never run together (the
-    // regular order sessions follow the same rule: OrderSession::overlaps()).
+    // regular Ready-To-Eat Meal Sessions follow the same rule: ReadyToEatMealSession::overlaps()).
     // $ignoreId is the session being edited.
     public static function overlaps(string $orderDate, string $startTime, string $endTime, ?int $ignoreId = null): bool
     {
@@ -287,7 +287,7 @@ class PreOrderSession extends Model
     // Replace the session's dish list: a dish the form no longer lists leaves the
     // session, but its row stays (soft deleted) because the order lines point at
     // it. Re-offering a dish restores its row. No stock to carry, unlike
-    // OrderSession::syncStocks.
+    // ReadyToEatMealSession::syncStocks.
     public static function syncDishes(int $preOrderSessionId, array $dishIds): void
     {
         $now = now();

@@ -50,9 +50,9 @@
                     </select>
                 </x-ui.filter-field>
             
-                <x-ui.filter-field :label="__('Order Session')">
-                    <select id="payment-session-filter" aria-label="{{ __('Order Session') }}" class="{{ $filter }} sm:!w-full">
-                        <option value="">{{ __('All order sessions') }}</option>
+                <x-ui.filter-field :label="__('Ready-To-Eat Meal Session')">
+                    <select id="payment-session-filter" aria-label="{{ __('Ready-To-Eat Meal Session') }}" class="{{ $filter }} sm:!w-full">
+                        <option value="">{{ __('All Ready-To-Eat Meal Sessions') }}</option>
                     </select>
                 </x-ui.filter-field>
             
@@ -101,7 +101,7 @@
         </div>
     </div>
 
-    {{-- View popup (with Verify / Reject / Undo): shared with the order session page. --}}
+    {{-- View popup (with Verify / Reject / Undo): shared with the Ready-To-Eat Meal Session page. --}}
     <x-ui.payment-popup />
 
     <x-delete-confirmation-modal

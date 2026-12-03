@@ -3,9 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Dish;
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\PaymentMethod;
-use App\Models\SessionDish;
+use App\Models\ReadyToEatMealSessionDish;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -16,13 +16,13 @@ class OrderProofTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * @return array{0: OrderSession, 1: SessionDish}
+     * @return array{0: ReadyToEatMealSession, 1: ReadyToEatMealSessionDish}
      */
     private function liveSession(): array
     {
-        $session = OrderSession::factory()->create();
-        $line = SessionDish::factory()->create([
-            'session_id' => $session->session_id,
+        $session = ReadyToEatMealSession::factory()->create();
+        $line = ReadyToEatMealSessionDish::factory()->create([
+            'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
             'dish_id' => Dish::factory()->create()->dish_id,
             'available_stock' => 10,
         ]);
@@ -37,15 +37,15 @@ class OrderProofTest extends TestCase
 
         $this->actingAs($this->superAdmin())
             ->postJson(route('orders.store'), [
-                'session_id' => $session->session_id,
+                'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
                 'payment_method_id' => $method->method_id,
-                'items' => [$line->session_dish_id => 1],
+                'items' => [$line->ready_to_eat_meal_session_dish_id => 1],
             ])
             ->assertStatus(422)
             ->assertJsonValidationErrors('proof_of_payment');
 
         $this->assertDatabaseCount('orders', 0);
-        $this->assertSame(10, (int) SessionDish::query()->find($line->session_dish_id)->available_stock);
+        $this->assertSame(10, (int) ReadyToEatMealSessionDish::query()->find($line->ready_to_eat_meal_session_dish_id)->available_stock);
     }
 
     public function test_a_bank_order_with_proof_is_placed(): void
@@ -56,9 +56,9 @@ class OrderProofTest extends TestCase
 
         $this->actingAs($this->superAdmin())
             ->postJson(route('orders.store'), [
-                'session_id' => $session->session_id,
+                'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
                 'payment_method_id' => $method->method_id,
-                'items' => [$line->session_dish_id => 1],
+                'items' => [$line->ready_to_eat_meal_session_dish_id => 1],
                 'proof_of_payment' => UploadedFile::fake()->image('proof.jpg'),
             ])
             ->assertOk()
@@ -74,9 +74,9 @@ class OrderProofTest extends TestCase
 
         $this->actingAs($this->superAdmin())
             ->postJson(route('orders.store'), [
-                'session_id' => $session->session_id,
+                'ready_to_eat_meal_session_id' => $session->ready_to_eat_meal_session_id,
                 'payment_method_id' => $method->method_id,
-                'items' => [$line->session_dish_id => 1],
+                'items' => [$line->ready_to_eat_meal_session_dish_id => 1],
             ])
             ->assertOk()
             ->assertJsonPath('status', 'success');

@@ -12,22 +12,22 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-// Order sessions: a stretch of one day during which a set of dishes is offered.
+// Ready-To-Eat Meal Sessions: a stretch of one day during which a set of dishes is offered.
 // Same shape as DishType: query builder reads and writes below, with the soft
 // delete filter written in every method.
-class OrderSession extends Model
+class ReadyToEatMealSession extends Model
 {
     use HasFactory, SoftDeletes;
 
     // Table names, used by the query builder methods and by Eloquent.
-    protected const TABLE = 'order_sessions';
+    protected const TABLE = 'ready_to_eat_meal_sessions';
 
-    protected const TABLE_SESSION_DISH = 'session_dishes';
+    protected const TABLE_SESSION_DISH = 'ready_to_eat_meal_session_dishes';
 
     protected $table = self::TABLE;
 
     // Primary key of the table.
-    protected $primaryKey = 'session_id';
+    protected $primaryKey = 'ready_to_eat_meal_session_id';
 
     // Insertable and updatable columns.
     protected const COLUMNS = [
@@ -58,7 +58,7 @@ class OrderSession extends Model
         // worked out on every call. Inside a read-only pass (Memo: the dashboard, where live()
         // is asked for many times) it is worked out once: with a year of sessions that is
         // hundreds of dates to read each time.
-        return Memo::get('order_session.all', fn () => TableCache::remember(['order_sessions', 'session_dishes', 'orders', 'users'], 'order_session.all', fn () => self::loadRows())
+        return Memo::get('ready_to_eat_meal_session.all', fn () => TableCache::remember(['ready_to_eat_meal_sessions', 'ready_to_eat_meal_session_dishes', 'orders', 'users'], 'ready_to_eat_meal_session.all', fn () => self::loadRows())
             ->map(function (object $session) {
                 $session->status = self::statusOf($session);
 
@@ -71,19 +71,19 @@ class OrderSession extends Model
     {
         $dishes = DB::table(self::TABLE_SESSION_DISH)
             ->selectRaw('count(*)')
-            ->whereColumn('session_id', self::TABLE . '.session_id')
+            ->whereColumn('ready_to_eat_meal_session_id', self::TABLE . '.ready_to_eat_meal_session_id')
             ->whereNull('deleted_at');
 
         $orders = DB::table('orders')
             ->selectRaw('count(*)')
-            ->whereColumn('session_id', self::TABLE . '.session_id')
+            ->whereColumn('ready_to_eat_meal_session_id', self::TABLE . '.ready_to_eat_meal_session_id')
             ->whereNull('deleted_at');
 
         return DB::table(self::TABLE)
             ->leftJoin('users', 'users.id', '=', self::TABLE . '.created_by')
             ->whereNull(self::TABLE . '.deleted_at')
             ->select([
-                self::TABLE . '.session_id',
+                self::TABLE . '.ready_to_eat_meal_session_id',
                 self::TABLE . '.order_date',
                 self::TABLE . '.start_time',
                 self::TABLE . '.end_time',
@@ -106,10 +106,10 @@ class OrderSession extends Model
             // The name of the creator travels with the record: the view drawer
             // prints it.
             ->leftJoin('users', 'users.id', '=', self::TABLE . '.created_by')
-            ->where(self::TABLE . '.session_id', $sessionId)
+            ->where(self::TABLE . '.ready_to_eat_meal_session_id', $sessionId)
             ->whereNull(self::TABLE . '.deleted_at')
             ->first([
-                self::TABLE . '.session_id',
+                self::TABLE . '.ready_to_eat_meal_session_id',
                 self::TABLE . '.order_date',
                 self::TABLE . '.start_time',
                 self::TABLE . '.end_time',
@@ -133,7 +133,7 @@ class OrderSession extends Model
     public static function existsById(int $sessionId): bool
     {
         return DB::table(self::TABLE)
-            ->where('session_id', $sessionId)
+            ->where('ready_to_eat_meal_session_id', $sessionId)
             ->whereNull('deleted_at')
             ->exists();
     }
@@ -144,11 +144,11 @@ class OrderSession extends Model
     {
         return DB::table(self::TABLE_SESSION_DISH)
             ->join('dishes', 'dishes.dish_id', '=', self::TABLE_SESSION_DISH . '.dish_id')
-            ->where(self::TABLE_SESSION_DISH . '.session_id', $sessionId)
+            ->where(self::TABLE_SESSION_DISH . '.ready_to_eat_meal_session_id', $sessionId)
             ->whereNull(self::TABLE_SESSION_DISH . '.deleted_at')
             ->orderBy('dishes.dish_name')
             ->get([
-                self::TABLE_SESSION_DISH . '.session_dish_id',
+                self::TABLE_SESSION_DISH . '.ready_to_eat_meal_session_dish_id',
                 self::TABLE_SESSION_DISH . '.dish_id',
                 self::TABLE_SESSION_DISH . '.available_stock',
                 self::TABLE_SESSION_DISH . '.reserved_stock',
@@ -156,7 +156,7 @@ class OrderSession extends Model
                 'dishes.price',
             ])
             ->map(fn (object $dish) => [
-                'session_dish_id' => (int) $dish->session_dish_id,
+                'ready_to_eat_meal_session_dish_id' => (int) $dish->ready_to_eat_meal_session_dish_id,
                 'dish_id' => (int) $dish->dish_id,
                 'dish_name' => $dish->dish_name,
                 'price' => (float) $dish->price,
@@ -189,7 +189,7 @@ class OrderSession extends Model
             ->whereNull('ended_at')
             ->where('is_active', 1)
             ->whereDate('order_date', $orderDate)
-            ->when($ignoreId !== null, fn ($query) => $query->where('session_id', '!=', $ignoreId))
+            ->when($ignoreId !== null, fn ($query) => $query->where('ready_to_eat_meal_session_id', '!=', $ignoreId))
             ->get(['order_date', 'start_time', 'end_time'])
             ->contains(function (object $other) use ($start, $end) {
                 $otherStart = Carbon::parse($other->order_date . ' ' . $other->start_time);
@@ -248,7 +248,7 @@ class OrderSession extends Model
     {
         return DB::transaction(function () use ($sessionId, $attributes, $stocks, $loaded) {
             $changed = DB::table(self::TABLE)
-                ->where('session_id', $sessionId)
+                ->where('ready_to_eat_meal_session_id', $sessionId)
                 ->whereNull('deleted_at')
                 ->update(self::values($attributes) + ['updated_at' => now()]);
 
@@ -264,13 +264,13 @@ class OrderSession extends Model
         $now = now();
 
         $deleted = DB::table(self::TABLE)
-            ->where('session_id', $sessionId)
+            ->where('ready_to_eat_meal_session_id', $sessionId)
             ->whereNull('deleted_at')
             ->update(['deleted_at' => $now, 'updated_at' => $now]) === 1;
 
         if ($deleted) {
             DB::table(self::TABLE_SESSION_DISH)
-                ->where('session_id', $sessionId)
+                ->where('ready_to_eat_meal_session_id', $sessionId)
                 ->whereNull('deleted_at')
                 ->update(['is_available' => 0, 'is_active' => 0, 'deleted_at' => $now, 'updated_at' => $now]);
         }
@@ -284,7 +284,7 @@ class OrderSession extends Model
         $now = now();
 
         return DB::table(self::TABLE)
-            ->where('session_id', $sessionId)
+            ->where('ready_to_eat_meal_session_id', $sessionId)
             ->whereNull('deleted_at')
             ->whereNull('ended_at')
             ->update(['ended_at' => $now, 'is_active' => 0, 'updated_at' => $now]) === 1;
@@ -312,7 +312,7 @@ class OrderSession extends Model
         // One read for every posted dish and one INSERT for the new ones (it was a read and a write
         // per dish: 3 queries a dish with the validation, ~100 for a 30 dish session).
         $rows = DB::table(self::TABLE_SESSION_DISH)
-            ->where('session_id', $sessionId)
+            ->where('ready_to_eat_meal_session_id', $sessionId)
             ->whereIn('dish_id', $posted)
             ->get()
             ->keyBy('dish_id');
@@ -333,7 +333,7 @@ class OrderSession extends Model
                 }
 
                 DB::table(self::TABLE_SESSION_DISH)
-                    ->where('session_dish_id', $existing->session_dish_id)
+                    ->where('ready_to_eat_meal_session_dish_id', $existing->ready_to_eat_meal_session_dish_id)
                     ->update([
                         'available_stock' => $stockValue,
                         'is_available' => 1,
@@ -346,7 +346,7 @@ class OrderSession extends Model
             }
 
             $new[] = [
-                'session_id' => $sessionId,
+                'ready_to_eat_meal_session_id' => $sessionId,
                 'dish_id' => $dishId,
                 'available_stock' => (int) $stock,
                 'reserved_stock' => 0,
@@ -362,7 +362,7 @@ class OrderSession extends Model
         }
 
         $removed = DB::table(self::TABLE_SESSION_DISH)
-            ->where('session_id', $sessionId)
+            ->where('ready_to_eat_meal_session_id', $sessionId)
             ->whereNull('deleted_at');
 
         if ($posted) {

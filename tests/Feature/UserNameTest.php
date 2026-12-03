@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\OrderSession;
+use App\Models\ReadyToEatMealSession;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -83,10 +83,10 @@ class UserNameTest extends TestCase
     public function test_other_pages_show_the_creator_by_full_name(): void
     {
         $creator = User::factory()->create(['first_name' => 'Cy', 'last_name' => 'Dela Cruz']);
-        OrderSession::factory()->create(['created_by' => $creator->id]);
+        ReadyToEatMealSession::factory()->create(['created_by' => $creator->id]);
 
-        $row = $this->actingAs($this->userWith('view order-sessions'))
-            ->getJson(route('order-sessions.index'), ['X-Requested-With' => 'XMLHttpRequest'])
+        $row = $this->actingAs($this->userWith('view ready-to-eat-meal-sessions'))
+            ->getJson(route('ready-to-eat-meal-sessions.index'), ['X-Requested-With' => 'XMLHttpRequest'])
             ->assertOk()->json('data.0');
 
         $this->assertSame('Cy Dela Cruz', $row['created_by_name']);

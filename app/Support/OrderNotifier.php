@@ -147,12 +147,12 @@ class OrderNotifier
         ], auth()->id())));
     }
 
-    // Staff published an order session: everyone who can see the menu is told (the job
+    // Staff published a Ready-To-Eat Meal Session: everyone who can see the menu is told (the job
     // writes all the rows with one insert, however many customers there are).
     public static function sessionOpened(int $sessionId): void
     {
         rescue(fn () => Bus::dispatch(new DeliverNotification('session-opened', [
-            'session_id' => $sessionId,
+            'ready_to_eat_meal_session_id' => $sessionId,
         ], auth()->id())));
     }
 
@@ -175,11 +175,11 @@ class OrderNotifier
 
         // Most orders sell nothing out: one indexed read here is far cheaper than a
         // queued job (and a worker run) for every order. The job checks again.
-        $soldOut = DB::table('session_dishes')
-            ->whereIn('session_dish_id', $sessionDishIds)
+        $soldOut = DB::table('ready_to_eat_meal_session_dishes')
+            ->whereIn('ready_to_eat_meal_session_dish_id', $sessionDishIds)
             ->where('available_stock', 0)
             ->whereNull('deleted_at')
-            ->pluck('session_dish_id')
+            ->pluck('ready_to_eat_meal_session_dish_id')
             ->all();
 
         if ($soldOut === []) {
@@ -190,7 +190,7 @@ class OrderNotifier
         // destroyed, which is after rescue() has already returned.
         rescue(fn () => Bus::dispatch(new DeliverNotification('sold-out', [
             'session_dish_ids' => array_map('intval', $soldOut),
-            'session_id' => $sessionId,
+            'ready_to_eat_meal_session_id' => $sessionId,
         ], auth()->id())));
     }
 
@@ -324,7 +324,7 @@ class OrderNotifier
     // and staff who may order) except whoever published it.
     public static function deliverSessionOpened(int $sessionId, ?int $actorId): void
     {
-        $session = DB::table('order_sessions')->where('session_id', $sessionId)->whereNull('deleted_at')->first();
+        $session = DB::table('ready_to_eat_meal_sessions')->where('ready_to_eat_meal_session_id', $sessionId)->whereNull('deleted_at')->first();
 
         if (! $session) {
             return;
@@ -332,16 +332,16 @@ class OrderNotifier
 
         $when = Carbon::parse($session->order_date)->format('D, M j') . ' · '
             . Carbon::parse($session->start_time)->format('g:i A') . ' - ' . Carbon::parse($session->end_time)->format('g:i A');
-        $title = __('A new order session is open');
+        $title = __('A new Ready-To-Eat Meal Session is open');
         $body = __('Order from the menu on :when.', ['when' => $when]);
 
         // What can be ordered: dishes with plates left, first few by name (the text is stored
         // in 500 characters, and the same words go to email and Google Chat).
-        $dishes = DB::table('session_dishes')
-            ->join('dishes', 'dishes.dish_id', '=', 'session_dishes.dish_id')
-            ->where('session_dishes.session_id', $sessionId)
-            ->where('session_dishes.available_stock', '>', 0)
-            ->whereNull('session_dishes.deleted_at')
+        $dishes = DB::table('ready_to_eat_meal_session_dishes')
+            ->join('dishes', 'dishes.dish_id', '=', 'ready_to_eat_meal_session_dishes.dish_id')
+            ->where('ready_to_eat_meal_session_dishes.ready_to_eat_meal_session_id', $sessionId)
+            ->where('ready_to_eat_meal_session_dishes.available_stock', '>', 0)
+            ->whereNull('ready_to_eat_meal_session_dishes.deleted_at')
             ->whereNull('dishes.deleted_at')
             ->orderBy('dishes.dish_name')
             ->get(['dishes.dish_name', 'dishes.price']);
@@ -426,13 +426,13 @@ class OrderNotifier
 
         // Only the dishes that really are at zero now; and one announcement per dish
         // for a couple of minutes (two orders can finish together and both see zero).
-        $names = DB::table('session_dishes')
-            ->join('dishes', 'dishes.dish_id', '=', 'session_dishes.dish_id')
-            ->whereIn('session_dishes.session_dish_id', $sessionDishIds)
-            ->where('session_dishes.available_stock', 0)
-            ->whereNull('session_dishes.deleted_at')
-            ->get(['session_dishes.session_dish_id', 'dishes.dish_name'])
-            ->filter(fn (object $dish) => Cache::add('sold-out-notified:' . $dish->session_dish_id, 1, 120));
+        $names = DB::table('ready_to_eat_meal_session_dishes')
+            ->join('dishes', 'dishes.dish_id', '=', 'ready_to_eat_meal_session_dishes.dish_id')
+            ->whereIn('ready_to_eat_meal_session_dishes.ready_to_eat_meal_session_dish_id', $sessionDishIds)
+            ->where('ready_to_eat_meal_session_dishes.available_stock', 0)
+            ->whereNull('ready_to_eat_meal_session_dishes.deleted_at')
+            ->get(['ready_to_eat_meal_session_dishes.ready_to_eat_meal_session_dish_id', 'dishes.dish_name'])
+            ->filter(fn (object $dish) => Cache::add('sold-out-notified:' . $dish->ready_to_eat_meal_session_dish_id, 1, 120));
 
         if ($names->isEmpty()) {
             return;
@@ -443,7 +443,7 @@ class OrderNotifier
         } catch (\Throwable $e) {
             // The retry must be allowed to announce it again (a failed insert wrote nothing).
             foreach ($names as $dish) {
-                Cache::forget('sold-out-notified:' . $dish->session_dish_id);
+                Cache::forget('sold-out-notified:' . $dish->ready_to_eat_meal_session_dish_id);
             }
 
             throw $e;
@@ -457,7 +457,7 @@ class OrderNotifier
         $mails = [];
 
         foreach (User::query()->whereIn('id', $watchers)->get() as $person) {
-            $url = $person->can('view order-sessions') ? route('order-sessions.show', $sessionId, false) : null;
+            $url = $person->can('view ready-to-eat-meal-sessions') ? route('ready-to-eat-meal-sessions.show', $sessionId, false) : null;
 
             foreach ($names as $dish) {
                 $title = __(':dish is sold out', ['dish' => $dish->dish_name]);
