@@ -50,6 +50,16 @@ is not listed below.
 - By design, someone with `edit users` can still change the password of any account with **equal or less** access, customers included.
 - The hidden buttons, the role list in the user drawers and the disabled permission chips are hints; the checks above run on the server. A new way to write users, roles or their pivots must ask `AccessGuard` (`PrivilegeRulesTest`).
 
+**Email invites** (`POST /users/invite`, `create users`) send a link that **grants a role**, so:
+
+- The role is judged by `AccessGuard` when sending **and again when the link is used**: the sender must still exist, hold `create users` and cover the role.
+- The access comes from the **token in the link**, never from the address. Registering the invited address without the link gives Customer only. With the link, only that address can register (read only in the form, checked on the server).
+- 40 random characters; only its SHA-256 is stored (`invitations`). One use (deleted in the same transaction that creates the account), 7 days, and inviting the address again replaces it. The queued job is **encrypted**; the audit trail hides `invite_token` and stores no query string. With `MAIL_MAILER=log` the link is written to the log in plain text.
+- A bad token never falls back to a plain sign-up. Google sign-up ignores invites (it gives Customer), so the button is hidden for other roles.
+- Whoever holds the link can register as that address: a forwarded or mistyped invite is a risk until it is **cancelled** (the pending list in the Invite drawer).
+- The pending list, resend and cancel (`/invitations`) need `create users`; everyone with it sees every pending address. Resend and cancel also need `AccessGuard` to cover the invite's role (403). Resending makes you the sender, so it is your access that is checked when the link is used.
+- There is **no cap** on addresses per request (only 6 requests a minute): `create users` can send any amount of mail. The reply names addresses that already have an account; the Add User form reveals that anyway.
+
 ### Seeded accounts
 
 - The owner comes from `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD` (`config/seed.php`). No email = no owner; no password = a random one printed once. **No real address or password is in the code.** The seeder reads `config()`, not `env()`, so cached config cannot silently drop them (run `config:cache` again after changing `.env`).

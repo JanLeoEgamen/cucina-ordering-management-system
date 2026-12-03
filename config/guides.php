@@ -201,7 +201,8 @@ return [
         'steps' => [
             ['Add a user', 'Enter their name, email, company and a password. Employees need an Employee ID unless the company is Guest.', 'Add User', ['form', 'Create User', null, ['First Name|Maria', 'Email|maria@example.com', 'Company|Guest'], null], 'create users'],
             ['Give them a role', 'Pick at least one role. A user without a role cannot open any page that needs a permission.', 'Create User', ['card', 'Select roles', null, ['Customer|✓', 'Cashier|'], 'User created'], 'create users'],
-            ['Find someone', 'Search by name or email, or filter by role to see who holds it.', 'All roles', ['list', 'maria', 'top', ['Maria Santos|Customer', 'Mario Cruz|Cashier'], null]],
+            ['Invite by email', 'Enter an address and pick a role, add another row for each person, then send. Each gets a one-time link to sign up with that role. Unused invites are listed below, to resend or cancel.', 'Invite', ['form', 'Invite People', null, ['Email address|maria@example.com', 'Role|Customer'], 'Invite sent'], 'create users'],
+            ['Find someone', 'Search by name or email, or filter by role to see who holds it.','All roles', ['list', 'maria', 'top', ['Maria Santos|Customer', 'Mario Cruz|Cashier'], null]],
             ['Change an account', 'Edit details, reset a password or change roles. You cannot change your own roles, so nobody can promote themselves.', 'Edit', ['list', 'maria', 'row', ['Maria Santos|Customer'], null], 'edit users'],
         ],
     ],

@@ -6,6 +6,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PreOrderController;
 use App\Http\Controllers\PreOrderSessionController;
 use App\Http\Controllers\DishController;
+use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LegalPageController;
 use App\Http\Controllers\DishTypeController;
 use App\Http\Controllers\NotificationController;
@@ -226,6 +227,14 @@ Route::middleware(['auth', 'profile.complete'])->group(function () {
     // Users
     Route::get('/users', [UserController::class, 'index'])->name('users.index');
     Route::post('/users', [UserController::class, 'store'])->name('users.store');
+    // Email people a link to sign up (no account or role is created).
+    Route::post('/users/invite', [UserController::class, 'invite'])->middleware('throttle:6,1')->name('users.invite');
+    // Pending invites (the list under the invite form). Resend has its own throttle counter.
+    Route::get('/invitations', [InvitationController::class, 'index'])->name('invitations.index');
+    Route::post('/invitations/{id}/resend', [InvitationController::class, 'resend'])
+        ->whereNumber('id')->middleware('throttle:20,1,invite-resend')->name('invitations.resend');
+    Route::delete('/invitations/{id}', [InvitationController::class, 'destroy'])
+        ->whereNumber('id')->name('invitations.destroy');
     Route::get('/users/{id}/edit', [UserController::class, 'edit'])
         ->whereNumber('id')->name('users.edit');
     Route::put('/users/{id}', [UserController::class, 'update'])

@@ -214,6 +214,17 @@ class User extends Authenticatable
             ->exists();
     }
 
+    // Which of these (lowercase) addresses already belong to an account. Deleted ones count:
+    // `email` stays unique for them, so they could not register again.
+    public static function takenEmails(array $emails): array
+    {
+        return DB::table(self::TABLE)
+            ->whereIn(DB::raw('lower(email)'), $emails)
+            ->pluck('email')
+            ->map(fn (string $email) => strtolower($email))
+            ->all();
+    }
+
     // Whether the user holds the Super Admin role. Such an account is never deleted
     // (UserController::destroy, ProfileController::destroy and deleteUser() all ask).
     public static function isSuperAdmin(int $userId): bool

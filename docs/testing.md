@@ -1,7 +1,7 @@
 # Testing
 
 ```
-php artisan test                      # all (baseline 2026-12-02: 1080 passed)
+php artisan test                      # all (baseline 2026-12-02: 1093 passed)
 php artisan test --filter=DishTest    # one class
 php scripts/harness.php               # docs drift check + full suite
 npm run test:browser                  # builds the assets, then the browser tests (not part of the harness)
@@ -28,6 +28,7 @@ npm run test:browser                  # builds the assets, then the browser test
 |---|---|
 | `soft-navigation.spec.js` | sidebar swaps without a reload, Back / Forward; listeners of a left page are gone and one click sends one request; the menu's stock poll stops |
 | `ala-carte.spec.js` | both menus' "Without rice" controls (bounds, clamping, totals), a rice price changed under an open page (menu: live poll; pre-order: refusal, then retry), the saved order's lines and total |
+| `invite-users.spec.js` | the Invite modal: adding and removing rows, a role per person, sending, the pending list, Resend, Cancel invite, a refusal staying in the modal |
 | `access-rules.spec.js` | the Roles and Users pages for a non Super Admin manager: locked permission chips with Select all / View only, the Customer name, hidden buttons, the offered roles |
 
 **Not covered:** scroll restore and the full-load fallbacks of soft navigation, other pages' modules, a refused *menu* order resetting its rice steppers, bank payments with a proof, phone width and dark mode.

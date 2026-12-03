@@ -12,7 +12,7 @@ use App\Models\User;
 // gets them by registering, and without this a user manager who does not order could not
 // manage a customer.
 //
-// UserController and RoleController ask it before a write; the table buttons and the pickers
+// UserController, RoleController and RegisteredUserController (invites) ask it before a write;the table buttons and the pickers
 // ask it too, but only so they do not offer what the server would refuse.
 class AccessGuard
 {

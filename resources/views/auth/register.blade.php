@@ -2,6 +2,14 @@
     <form method="POST" action="{{ route('register') }}" class="space-y-5">
         @csrf
 
+        @if ($inviteToken)
+            <input type="hidden" name="invite_token" value="{{ $inviteToken }}">
+        @elseif ($deadInvite)
+            <p role="alert" class="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300">
+                {{ __('This invitation is no longer valid. Ask for a new one before you sign up.') }}
+            </p>
+        @endif
+
         <!-- First and last name -->
         <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <div>
@@ -23,7 +31,7 @@
         <!-- Email Address -->
         <div>
             <x-input-label for="email" :value="__('Email')" />
-            <x-text-input id="email" class="mt-1 block w-full" type="email" name="email" :value="old('email')" required autocomplete="username" placeholder="name@example.com" />
+            <x-text-input id="email" class="mt-1 block w-full" type="email" name="email" :value="$invite->email ?? old('email')" :readonly="(bool) $invite" required autocomplete="username" placeholder="name@example.com" />
             <x-input-error :messages="$errors->get('email')" class="mt-2" />
         </div>
 
@@ -53,7 +61,10 @@
         </p>
     </form>
 
-    <x-ui.google-button />
+    {{-- A Google sign-up only ever gets Customer, so it is not offered to someone invited with another role. --}}
+    @unless ($invite && $invite->role_name !== \App\Models\Role::CUSTOMER)
+        <x-ui.google-button />
+    @endunless
 
     <x-slot name="footer">
         {{ __('Already have an account?') }}

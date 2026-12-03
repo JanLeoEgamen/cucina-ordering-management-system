@@ -1,11 +1,25 @@
 <x-app-layout>
     <x-slot name="header">
-        <x-page-header title="{{ __('Users') }}" action-label="{{ __('Add User') }}" action-id="create-user" />
+        <x-page-header title="{{ __('Users') }}" action-label="{{ __('Add User') }}" action-id="create-user">
+            @can('create users')
+                <button type="button" id="invite-users"
+                        class="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 focus:outline-none focus:ring-4 focus:ring-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600 dark:focus:ring-gray-700">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.75 5.25h16.5v13.5H3.75zM3.75 6l8.25 7.5L20.25 6" /></svg>
+                    {{ __('Invite') }}
+                </button>
+            @endcan
+        </x-page-header>
     </x-slot>
 
     @php
         $label = 'block text-sm font-medium text-gray-700 dark:text-gray-300';
         $input = 'block w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm leading-5 text-gray-900 placeholder-gray-400 transition focus:border-gray-900 focus:bg-white focus:outline-none focus:ring-4 focus:ring-gray-200 dark:border-gray-600 dark:bg-gray-700/60 dark:text-white dark:placeholder-gray-400 dark:focus:border-gray-300 dark:focus:bg-gray-700 dark:focus:ring-gray-600';
+        // The invite fields outline in the colour theme (the brand scale), not ink.
+        $inviteInput = str_replace(
+            ['focus:border-gray-900', 'focus:ring-gray-200', 'dark:focus:border-gray-300', 'dark:focus:ring-gray-600'],
+            ['focus:border-indigo-500', 'focus:ring-indigo-100', 'dark:focus:border-indigo-400', 'dark:focus:ring-indigo-400/30'],
+            $input,
+        );
         // A <select> has the input's look; pr-10 keeps the @tailwindcss/forms chevron off the value.
         $select = $input . ' pr-10';
         $th = 'border-b border-gray-100 bg-transparent px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-gray-500 whitespace-nowrap dark:border-gray-700 dark:text-gray-400';
@@ -168,6 +182,105 @@
             </form>
         </div>
     </x-ui.drawer>
+
+    {{-- Invite modal: one row (email + role) per person. It creates no account. --}}
+    @can('create users')
+        <x-ui.modal name="invite-users-modal" size="2xl">
+            <div class="flex items-center justify-between border-b border-gray-100 px-6 py-4 dark:border-gray-700">
+                <h3 class="text-lg font-semibold text-gray-900 dark:text-white">{{ __('Invite People') }}</h3>
+                <button type="button"
+                        class="rounded-full border border-gray-200 p-2.5 text-gray-500 transition hover:bg-gray-100 dark:border-gray-600 hover:text-gray-900 focus:outline-none focus:ring-4 focus:ring-gray-200 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-white"
+                        x-on:click="show = false">
+                    <span class="sr-only">{{ __('Close') }}</span>
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 6L6 18M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <div class="p-6">
+                <div id="invite-users-errors" role="alert" class="mb-4 hidden rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300"></div>
+
+                {{-- Sent as JSON by users.js: a long list as form fields would be cut off by PHP's max_input_vars. --}}
+                <form id="invite-users-form" method="POST" action="{{ route('users.invite') }}" class="space-y-4">
+                    @csrf
+
+                    <div class="hidden gap-2 sm:flex" aria-hidden="true">
+                        <span class="{{ $label }} flex-1">{{ __('Email address') }}</span>
+                        <span class="{{ $label }} w-48">{{ __('Role') }}</span>
+                        <span class="w-10"></span>
+                    </div>
+
+                    <div id="invite-rows" class="!mt-1 space-y-3 sm:space-y-2"></div>
+
+                    <template id="invite-row">
+                        <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                            <div class="min-w-0 flex-1">
+                                <input type="email" data-field="email" maxlength="255" autocomplete="off" aria-label="{{ __('Email address') }}"
+                                       class="{{ $inviteInput }}" placeholder="{{ __('name@example.com') }}">
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <div class="flex-1 sm:w-48 sm:flex-none">
+                                    <select data-field="role_id" aria-label="{{ __('Role') }}" class="{{ $inviteInput }} pr-10">
+                                        <option value="">{{ __('Select a role') }}</option>
+                                        @foreach ($grantableRoles as $role)
+                                            <option value="{{ $role['id'] }}" @selected($role['name'] === \App\Models\Role::CUSTOMER)>{{ $role['name'] }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <button type="button" data-remove-row
+                                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-gray-400 transition hover:bg-red-50 hover:text-red-600 focus:outline-none focus:ring-4 focus:ring-indigo-300 disabled:invisible dark:hover:bg-red-900/30 dark:focus:ring-indigo-400/30">
+                                    <span class="sr-only">{{ __('Remove this person') }}</span>
+                                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 6L6 18M6 6l12 12" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </template>
+
+                    <button type="button" id="add-invite-row"
+                            class="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-gray-300 py-2.5 text-sm font-medium text-gray-600 transition hover:bg-gray-50 focus:outline-none focus:ring-4 focus:ring-indigo-300 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700 dark:focus:ring-indigo-400/30">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.25" d="M12 4v16m8-8H4" />
+                        </svg>
+                        {{ __('Add another') }}
+                    </button>
+
+                    <p class="{{ $hint }}">{{ __('Each person gets a link that works once and expires in 7 days. Inviting an address again replaces its link.') }}</p>
+
+                    <div class="flex justify-end gap-3 border-t border-gray-200 pt-4 dark:border-gray-700">
+                        <button type="button" class="{{ $cancelButton }}" x-on:click="show = false">{{ __('Cancel') }}</button>
+                        <button type="submit" id="invite-users-submit" data-loading-label="{{ __('Sending...') }}" class="{{ $submitButton }}">{{ __('Send Invites') }}</button>
+                    </div>
+                </form>
+
+                {{-- Filled by users.js each time the modal opens. --}}
+                <section id="pending-invites" data-url="{{ route('invitations.index') }}"
+                         data-load-error="{{ __('Unable to load the pending invites.') }}"
+                         class="mt-8 border-t border-gray-200 pt-5 dark:border-gray-700">
+                    <h4 class="text-sm font-semibold text-gray-900 dark:text-white">{{ __('Pending invites') }}</h4>
+                    <p id="pending-invites-status" role="status" data-loading="{{ __('Loading...') }}" data-empty="{{ __('No pending invites.') }}" class="{{ $hint }}"></p>
+                    <ul id="pending-invites-list" class="mt-2 divide-y divide-gray-100 dark:divide-gray-700"></ul>
+
+                    <template id="pending-invite-row">
+                        <li class="flex flex-wrap items-center justify-between gap-2 py-3">
+                            <div class="min-w-0">
+                                <p data-field="email" class="break-all text-sm font-medium text-gray-900 dark:text-white"></p>
+                                <p data-field="details" class="{{ $hint }}"></p>
+                            </div>
+                            <div class="flex gap-2">
+                                <button type="button" data-invite-action="resend" data-loading-label="{{ __('Sending...') }}"
+                                        class="rounded-full border border-gray-300 px-3 py-1.5 text-xs font-medium text-indigo-600 transition hover:bg-indigo-50 focus:outline-none focus:ring-2 focus:ring-indigo-300 dark:border-gray-500 dark:text-indigo-400 dark:hover:bg-indigo-900/30">{{ __('Resend') }}</button>
+                                <button type="button" data-invite-action="cancel" data-loading-label="{{ __('Cancelling...') }}" data-confirm-label="{{ __('Confirm cancel') }}"
+                                        class="rounded-full border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-300 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-900/30">{{ __('Cancel invite') }}</button>
+                            </div>
+                        </li>
+                    </template>
+                </section>
+            </div>
+        </x-ui.modal>
+    @endcan
 
     {{-- Edit drawer --}}
     <x-ui.drawer name="edit-user-drawer" placement="right" size="lg">
