@@ -59,8 +59,11 @@
     </x-slot>
 
     <div class="container mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+        {{-- From xl: orders on the left, the session facts and stock in a narrower column on the right. --}}
+        <div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+        <div class="min-w-0 space-y-6 xl:order-last">
         {{-- Facts --}}
-        <section class="grid grid-cols-2 gap-4 rounded-xl border border-gray-200 bg-white p-4 sm:grid-cols-3 lg:grid-cols-6 dark:border-gray-700 dark:bg-gray-800">
+        <section class="grid grid-cols-2 gap-4 rounded-2xl shadow-card border border-gray-200 bg-white p-4 sm:grid-cols-3 lg:grid-cols-6 xl:grid-cols-2 dark:border-gray-700 dark:bg-gray-800">
             <div>
                 <p class="{{ $label }}">{{ __('Session Date') }}</p>
                 <p class="mt-1 text-sm font-medium text-gray-900 dark:text-white">{{ $date }}</p>
@@ -87,8 +90,8 @@
             </div>
         </section>
 
-        {{-- The stock of the session: collapsed until opened (Alpine, no script file). --}}
-        <section x-data="{ open: false }" class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-card dark:border-gray-700 dark:bg-gray-800">
+        {{-- The stock of the session: open, can be folded away (Alpine, no script file). --}}
+        <section x-data="{ open: true }" class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-card dark:border-gray-700 dark:bg-gray-800">
             <h3>
                 <button type="button" x-on:click="open = ! open" x-bind:aria-expanded="open.toString()" aria-controls="session-dishes-panel"
                         class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 dark:hover:bg-gray-700/40">
@@ -103,31 +106,31 @@
             {{-- Opens and closes by growing its grid row (0fr <-> 1fr), the one way to animate to a
                  height nobody knows, so the orders below glide instead of jumping. Closed it is
                  `inert` (not reachable by keyboard or screen reader). Reduced motion: app.css. --}}
-            <div id="session-dishes-panel" inert x-bind:inert="! open"
-                 class="grid grid-rows-[0fr] opacity-0 transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            <div id="session-dishes-panel" x-bind:inert="! open"
+                 class="grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                  x-bind:class="{ 'grid-rows-[0fr] opacity-0': ! open, 'grid-rows-[1fr] opacity-100': open }">
                 <div class="min-h-0 overflow-hidden">
                 <div class="overflow-x-auto border-t border-gray-200 dark:border-gray-700">
                 <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                     <thead>
                         <tr>
-                            <th scope="col" class="{{ $th }}">{{ __('Dish') }}</th>
-                            <th scope="col" class="{{ $th }} text-right">{{ __('Price') }}</th>
-                            <th scope="col" class="{{ $th }} text-right">{{ __('Stock Left') }}</th>
-                            <th scope="col" class="{{ $th }} text-right">{{ __('Sold') }}</th>
+                            <th scope="col" class="{{ $th }} !px-3">{{ __('Dish') }}</th>
+                            <th scope="col" class="{{ $th }} !px-3 text-right">{{ __('Price') }}</th>
+                            <th scope="col" class="{{ $th }} !px-3 text-right">{{ __('Stock Left') }}</th>
+                            <th scope="col" class="{{ $th }} !px-3 text-right">{{ __('Sold') }}</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100 bg-white dark:divide-gray-700 dark:bg-gray-800">
                         @forelse ($session->dishes as $dish)
                             <tr>
-                                <td class="px-4 py-3 text-sm font-medium text-gray-900 dark:text-white">{{ $dish['dish_name'] }}</td>
-                                <td class="px-4 py-3 text-right text-sm tabular-nums text-gray-600 dark:text-gray-300">₱{{ number_format($dish['price'], 2) }}</td>
-                                <td class="px-4 py-3 text-right text-sm tabular-nums text-gray-600 dark:text-gray-300">{{ $dish['available_stock'] }}</td>
-                                <td class="px-4 py-3 text-right text-sm tabular-nums text-gray-600 dark:text-gray-300">{{ $dish['reserved_stock'] }}</td>
+                                <td class="px-3 py-3 text-sm font-medium text-gray-900 dark:text-white">{{ $dish['dish_name'] }}</td>
+                                <td class="px-3 py-3 text-right text-sm tabular-nums text-gray-600 dark:text-gray-300">₱{{ number_format($dish['price'], 2) }}</td>
+                                <td class="px-3 py-3 text-right text-sm tabular-nums text-gray-600 dark:text-gray-300">{{ $dish['available_stock'] }}</td>
+                                <td class="px-3 py-3 text-right text-sm tabular-nums text-gray-600 dark:text-gray-300">{{ $dish['reserved_stock'] }}</td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="4" class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400">{{ __('This session offers no dishes.') }}</td>
+                                <td colspan="4" class="px-3 py-3 text-sm text-gray-500 dark:text-gray-400">{{ __('This session offers no dishes.') }}</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -136,9 +139,10 @@
                 </div>
             </div>
         </section>
+        </div>
 
         {{-- The orders placed in this session: a table, or cards, like the other lists --}}
-        <section class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-card dark:border-gray-700 dark:bg-gray-800">
+        <section class="min-w-0 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-card dark:border-gray-700 dark:bg-gray-800 [&_.dt-layout-table]:overflow-x-auto">
             {{-- Search, sort, filters and the view tabs (resources/js/ui/table-toolbar.js). --}}
             <x-ui.table-toolbar :export-title="__('Orders') . ' ' . $date" :title="__('Orders')" :views="['table', 'card']" :sorts="[
                 [__('Newest first'), 8, 'desc'],
@@ -200,9 +204,10 @@
 
             {{-- Card grid for the card view; populated by ready-to-eat-meal-session-show.js --}}
             <div id="session-orders-cards"
-                 class="hidden grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+                 class="hidden grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3"
                  data-empty="{{ __('No orders in this session yet.') }}"></div>
         </section>
+        </div>
     </div>
 
     {{-- Order details and the actions on an order (shared with the Orders page). --}}
