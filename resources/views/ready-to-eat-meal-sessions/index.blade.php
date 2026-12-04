@@ -22,85 +22,55 @@
     @endphp
 
     <div class="container mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-card dark:border-gray-700 dark:bg-gray-800">
-            {{-- Search, sort, filter and the view tabs (resources/js/ui/table-toolbar.js). A session is
-                 scheduled before its window opens, live inside it, and ended once its end time went past
-                 or its creator closed it by hand. --}}
-            <x-ui.table-toolbar :export-title="__(':kinds', ['kind' => $kind['label']])" :views="['table', 'card', 'calendar']" :sorts="[
-                [__('Date: newest first'), 1, 'desc'],
-                [__('Date: oldest first'), 1, 'asc'],
-                [__('Most orders'), 4, 'desc'],
-                [__('Most dishes'), 3, 'desc'],
-                [__('Created by: A to Z'), 5, 'asc'],
-            ]">
-                <x-ui.filter-field :label="__('Status')">
-                    <select id="session-status-filter" aria-label="{{ __('Status') }}" class="{{ $filter }} sm:!w-full">
-                        <option value="">{{ __('All statuses') }}</option>
-                        <option value="scheduled">{{ __('Scheduled') }}</option>
-                        <option value="live">{{ __('Live') }}</option>
-                        <option value="ended">{{ __('Ended') }}</option>
-                    </select>
-                </x-ui.filter-field>
-            </x-ui.table-toolbar>
+        <div class="grid grid-cols-1 items-start gap-4 2xl:grid-cols-[minmax(0,1fr)_22rem]">
+            <div class="min-w-0 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-card dark:border-gray-700 dark:bg-gray-800">
+                {{-- Search, sort, filter and the view tabs (resources/js/ui/table-toolbar.js). A session is
+                     scheduled before its window opens, live inside it, and ended once its end time went past
+                     or its creator closed it by hand. --}}
+                <x-ui.table-toolbar :export-title="__(':kinds', ['kind' => $kind['label']])" :views="['table', 'card']" :sorts="[
+                    [__('Date: newest first'), 1, 'desc'],
+                    [__('Date: oldest first'), 1, 'asc'],
+                    [__('Most orders'), 4, 'desc'],
+                    [__('Most dishes'), 3, 'desc'],
+                    [__('Created by: A to Z'), 5, 'asc'],
+                ]">
+                    <x-ui.filter-field :label="__('Status')">
+                        <select id="session-status-filter" aria-label="{{ __('Status') }}" class="{{ $filter }} sm:!w-full">
+                            <option value="">{{ __('All statuses') }}</option>
+                            <option value="scheduled">{{ __('Scheduled') }}</option>
+                            <option value="live">{{ __('Live') }}</option>
+                            <option value="ended">{{ __('Ended') }}</option>
+                        </select>
+                    </x-ui.filter-field>
+                </x-ui.table-toolbar>
 
-            {{-- Rows come from this route's AJAX response (client side table);
-                 `data-endpoint` is read by resources/js/pages/ready-to-eat-meal-sessions.js. --}}
-            <table id="ready-to-eat-meal-sessions-table"
-                   data-endpoint="{{ route($kind['resource'] . '.index') }}"
-                   class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                <thead class="bg-gray-50/70 dark:bg-gray-900/40">
-                    <tr>
-                        <th scope="col" data-no-export class="{{ $th }} w-12">#</th>
-                        <th scope="col" class="{{ $th }}">{{ __('Date') }}</th>
-                        <th scope="col" class="{{ $th }}">{{ __('Time') }}</th>
-                        <th scope="col" class="{{ $th }} hidden sm:table-cell">{{ __('Dishes') }}</th>
-                        <th scope="col" class="{{ $th }} hidden sm:table-cell">{{ __('Orders') }}</th>
-                        <th scope="col" class="{{ $th }} hidden md:table-cell">{{ __('Created By') }}</th>
-                        <th scope="col" class="{{ $th }} hidden sm:table-cell">{{ __('Status') }}</th>
-                        <th scope="col" data-no-export class="{{ $th }} text-right">{{ __('Actions') }}</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-gray-100 bg-white dark:divide-gray-700 dark:bg-gray-800"></tbody>
-            </table>
+                {{-- Rows come from this route's AJAX response (client side table);
+                     `data-endpoint` is read by resources/js/pages/ready-to-eat-meal-sessions.js. --}}
+                <table id="ready-to-eat-meal-sessions-table"
+                       data-endpoint="{{ route($kind['resource'] . '.index') }}"
+                       class="dt-compact min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                    <thead class="bg-gray-50/70 dark:bg-gray-900/40">
+                        <tr>
+                            <th scope="col" data-no-export class="{{ $th }} w-12">#</th>
+                            <th scope="col" class="{{ $th }}">{{ __('Date') }}</th>
+                            <th scope="col" class="{{ $th }}">{{ __('Time') }}</th>
+                            <th scope="col" class="{{ $th }} hidden sm:table-cell">{{ __('Dishes') }}</th>
+                            <th scope="col" class="{{ $th }} hidden sm:table-cell">{{ __('Orders') }}</th>
+                            <th scope="col" class="{{ $th }} hidden md:table-cell">{{ __('Created By') }}</th>
+                            <th scope="col" class="{{ $th }} hidden sm:table-cell">{{ __('Status') }}</th>
+                            <th scope="col" data-no-export class="{{ $th }} text-right">{{ __('Actions') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100 bg-white dark:divide-gray-700 dark:bg-gray-800"></tbody>
+                </table>
 
-            {{-- Card grid for the card view; populated by resources/js/pages/ready-to-eat-meal-sessions.js --}}
-            <div id="ready-to-eat-meal-sessions-cards"
-                 class="hidden grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-                 data-empty="{{ __('No data available yet') }}"></div>
-
-            {{-- Calendar for the calendar view: a month grid, filled by
-                 resources/js/pages/ready-to-eat-meal-sessions.js from the same rows the table
-                 holds (so the search box and the status filter apply to it too).
-                 A session is a chip on its day and links to its page. --}}
-            <div id="ready-to-eat-meal-sessions-calendar" class="hidden p-4">
-                <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex items-center gap-2">
-                        <button type="button" data-cal-nav="prev" aria-label="{{ __('Previous month') }}"
-                                class="rounded-lg border border-gray-300 bg-white p-2 text-gray-600 transition hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600">
-                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
-                        </button>
-                        <button type="button" data-cal-nav="today"
-                                class="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 transition hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600">{{ __('Today') }}</button>
-                        <button type="button" data-cal-nav="next" aria-label="{{ __('Next month') }}"
-                                class="rounded-lg border border-gray-300 bg-white p-2 text-gray-600 transition hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600">
-                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
-                        </button>
-                    </div>
-
-                    <h3 id="calendar-title" class="text-base font-semibold text-gray-900 dark:text-white" aria-live="polite"></h3>
-
-                    <ul class="flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400" aria-label="{{ __('Status') }}">
-                        <li class="inline-flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-full bg-blue-400"></span>{{ __('Scheduled') }}</li>
-                        <li class="inline-flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-full bg-green-500"></span>{{ __('Live') }}</li>
-                        <li class="inline-flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-full bg-gray-400"></span>{{ __('Ended') }}</li>
-                    </ul>
-                </div>
-
-                <div class="overflow-hidden rounded-lg border border-gray-200 dark:border-gray-700">
-                    <div id="calendar-weekdays" class="grid grid-cols-7 bg-gray-50 text-center text-[11px] font-semibold uppercase tracking-wide text-gray-500 sm:text-xs dark:bg-gray-700/50 dark:text-gray-300"></div>
-                    <div id="calendar-grid" class="grid grid-cols-7 gap-px bg-gray-200 dark:bg-gray-700"></div>
-                </div>
+                {{-- Card grid for the card view; populated by resources/js/pages/ready-to-eat-meal-sessions.js --}}
+                <div id="ready-to-eat-meal-sessions-cards"
+                     class="hidden grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-2"
+                     data-empty="{{ __('No data available yet') }}"></div>
             </div>
+
+            <x-ui.session-calendar />
         </div>
     </div>
 

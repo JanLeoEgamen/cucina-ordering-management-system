@@ -21,7 +21,7 @@ class TableToolbarTest extends TestCase
     {
         return [
             'dishes' => ['dishes.index', 4, true, ['table', 'card']],
-            'Ready-To-Eat Meal Sessions' => ['ready-to-eat-meal-sessions.index', 5, true, ['table', 'card', 'calendar']],
+            'Ready-To-Eat Meal Sessions' => ['ready-to-eat-meal-sessions.index', 5, true, ['table', 'card']],
             'payment methods' => ['payment-methods.index', 3, true, ['table', 'card']],
             'payments' => ['payments.index', 6, true, ['table', 'card']],
             'roles' => ['roles.index', 3, false, []],

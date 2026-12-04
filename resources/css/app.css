@@ -1069,7 +1069,8 @@ html {
 /* Row menu (resources/js/ui/row-menu.js): the action buttons inside the three dots dropdown lose
    their button look (border, shadow, lift) and read as plain menu items. The selectors are long on
    purpose: they must beat the per-action rules (and their dark twins) further up. */
-html body [data-row-menu-panel] button[data-row-action] {
+html body [data-row-menu-panel] button[data-row-action],
+html body [data-row-menu-panel] a[data-row-link] {
     width: 100%;
     justify-content: flex-start;
     margin: 0;
@@ -1082,7 +1083,9 @@ html body [data-row-menu-panel] button[data-row-action] {
 }
 
 html body [data-row-menu-panel] button[data-row-action]:hover,
-html body [data-row-menu-panel] button[data-row-action]:focus-visible {
+html body [data-row-menu-panel] a[data-row-link]:hover,
+html body [data-row-menu-panel] button[data-row-action]:focus-visible,
+html body [data-row-menu-panel] a[data-row-link]:focus-visible {
     background-color: theme('colors.gray.100');
     box-shadow: none;
     transform: none;
@@ -1093,13 +1096,16 @@ html body [data-row-menu-panel] button[data-row-action='delete']:focus-visible {
     background-color: theme('colors.red.50');
 }
 
-html.dark body [data-row-menu-panel] button[data-row-action] {
+html.dark body [data-row-menu-panel] button[data-row-action],
+html.dark body [data-row-menu-panel] a[data-row-link] {
     background-color: transparent;
     border-color: transparent;
 }
 
 html.dark body [data-row-menu-panel] button[data-row-action]:hover,
-html.dark body [data-row-menu-panel] button[data-row-action]:focus-visible {
+html.dark body [data-row-menu-panel] a[data-row-link]:hover,
+html.dark body [data-row-menu-panel] button[data-row-action]:focus-visible,
+html.dark body [data-row-menu-panel] a[data-row-link]:focus-visible {
     background-color: theme('colors.gray.700');
 }
 

@@ -6,6 +6,7 @@ Newest first. One entry per feature / fix / error resolved / schema or permissio
 
 ## [Unreleased]
 
+- change: the session calendar is always visible. Ready-To-Eat Meal, Snack Cart and Pre-Order Sessions (which had no calendar before) show it beside the list: list (toolbar unchanged) on the left, calendar on the right (stacked below `2xl`); row actions moved into the three dots menu so the narrower table fits. The *Calendar* view tab is gone; a browser that remembered it falls back to Table or Card.
 - change: the top bar's page search (quick links) has a search icon, a **Ctrl+K** / Cmd+K shortcut, an icon and sidebar group per result and arrow-key selection; opening a result now soft-navigates instead of reloading the page (Enter used `location.assign`).
 
 - fix: the sidebar cut "Ready-To-Eat Meal Sessions" off with "…"; that link now wraps to two lines (`.sidebar-label-wrap`, fixed width so it does not re-wrap while the sidebar animates).

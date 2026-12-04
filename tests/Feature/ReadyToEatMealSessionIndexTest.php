@@ -12,19 +12,22 @@ class ReadyToEatMealSessionIndexTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_the_list_offers_table_card_and_calendar_views(): void
+    public function test_every_session_list_has_the_calendar_always_on_show(): void
     {
-        $this->actingAs($this->userWith('view ready-to-eat-meal-sessions'))
-            ->get(route('ready-to-eat-meal-sessions.index'))
-            ->assertOk()
-            ->assertSee('data-view-mode="table"', false)
-            ->assertSee('data-view-mode="card"', false)
-            ->assertSee('data-view-mode="calendar"', false)
-            ->assertSee('id="ready-to-eat-meal-sessions-cards"', false)
-            ->assertSee('id="ready-to-eat-meal-sessions-calendar"', false)
-            ->assertSee('data-cal-nav="prev"', false)
-            ->assertSee('data-cal-nav="today"', false)
-            ->assertSee('data-cal-nav="next"', false);
+        $admin = $this->superAdmin();
+
+        foreach (['ready-to-eat-meal-sessions', 'snack-cart-sessions', 'pre-order-sessions'] as $page) {
+            $this->actingAs($admin)
+                ->get(route($page . '.index'))
+                ->assertOk()
+                ->assertSee('data-session-calendar', false)
+                ->assertSee('data-calendar-grid', false)
+                ->assertSee('data-cal-nav="prev"', false)
+                ->assertSee('data-cal-nav="today"', false)
+                ->assertSee('data-cal-nav="next"', false)
+                // It is not one of the views any more.
+                ->assertDontSee('data-view-mode="calendar"', false);
+        }
     }
 
     public function test_every_session_row_carries_what_the_calendar_reads(): void
