@@ -121,7 +121,11 @@ const start = () => {
 
     // Search, sort and the filter dropdown above the table.
     initTableToolbar(table);
-    initSessionCalendar(table);
+    const drawCalendar = initSessionCalendar(() => table.rows({ search: 'applied' }).data().toArray());
+
+    if (drawCalendar) {
+        table.on('draw', drawCalendar);
+    }
     initRowMenus();
 
     const reload = () => table.ajax.reload(null, false);

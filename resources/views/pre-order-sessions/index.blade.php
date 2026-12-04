@@ -21,7 +21,7 @@
                 {{-- Search, sort and filter (resources/js/ui/table-toolbar.js). A pre-order session is scheduled
                      before its window opens, live inside it, and ended once its end time went past or its
                      creator closed it by hand. The column numbers below are the table's columns. --}}
-                <x-ui.table-toolbar :export-title="__('Pre-Order Sessions')" :views="['table']" :sorts="[
+                <x-ui.table-toolbar :export-title="__('Pre-Order Sessions')" :views="['table', 'card']" :sorts="[
                     [__('Date: newest first'), 1, 'desc'],
                     [__('Date: oldest first'), 1, 'asc'],
                     [__('Most orders'), 6, 'desc'],
@@ -60,6 +60,11 @@
                     </thead>
                     <tbody class="divide-y divide-gray-100 bg-white dark:divide-gray-700 dark:bg-gray-800"></tbody>
                 </table>
+
+                {{-- Card grid for the card view; populated by resources/js/pages/pre-order-sessions.js --}}
+                <div id="pre-order-sessions-cards"
+                     class="hidden grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-2"
+                     data-empty="{{ __('No data available yet') }}"></div>
             </div>
 
             <x-ui.session-calendar />

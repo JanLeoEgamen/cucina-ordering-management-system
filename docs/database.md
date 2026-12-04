@@ -100,3 +100,5 @@ Seeders use `firstOrCreate` / `insertOrIgnore`, so they can be re-run.
 |---|---|
 | Add a migration | this file (table/column), `Model` `COLUMNS`/`$fillable`, factory, seeder if it needs starter data |
 | Add a status value | enum in migration (a new migration — never edit an applied one), badge helper in `Controller.php`, api.md |
+
+- Migration `2026_12_04_100000_grant_dashboard_calendar_permission`: data only, grants `view dashboard-calendar` to roles that can view a sessions page.

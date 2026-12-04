@@ -124,6 +124,14 @@
                 @endisset
             @endcan
 
+            @can('view dashboard-calendar')
+                @isset($widgets['calendar'])
+                    <section>
+                        @include($widgets['calendar']['view'], $widgets['calendar']['data'])
+                    </section>
+                @endisset
+            @endcan
+
             {{-- The rest of the widgets, one tab per section. What is urgent (above) stays in sight on
                  every tab. Every panel is already on the page, so switching asks the server nothing; the
                  tab last opened is remembered in this browser. --}}

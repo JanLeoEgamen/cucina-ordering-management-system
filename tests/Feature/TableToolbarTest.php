@@ -24,6 +24,7 @@ class TableToolbarTest extends TestCase
             'Ready-To-Eat Meal Sessions' => ['ready-to-eat-meal-sessions.index', 5, true, ['table', 'card']],
             'payment methods' => ['payment-methods.index', 3, true, ['table', 'card']],
             'payments' => ['payments.index', 6, true, ['table', 'card']],
+            'Pre-Order Sessions' => ['pre-order-sessions.index', 6, true, ['table', 'card']],
             'roles' => ['roles.index', 3, false, []],
             'users' => ['users.index', 3, true, []],
         ];

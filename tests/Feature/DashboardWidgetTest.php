@@ -84,6 +84,33 @@ class DashboardWidgetTest extends TestCase
         $this->assertEmpty(array_filter($queries, fn (string $sql) => str_contains($sql, 'from "payments"')));
     }
 
+    public function test_the_calendar_holds_only_the_session_kinds_the_person_may_open(): void
+    {
+        ReadyToEatMealSession::factory()->create();
+        ReadyToEatMealSession::factory()->create(['session_type' => ReadyToEatMealSession::SNACK_CART]);
+
+        $user = $this->userWith('view dashboard-calendar', 'view snack-cart-sessions');
+
+        $this->assertSame(['Snack Cart'], array_column(Dashboard::widgetsFor($user)['calendar']['data']['rows'], 'kind'));
+        $this->assertArrayNotHasKey('calendar', Dashboard::widgetsFor($this->userWith('view dashboard-calendar')));
+        $this->actingAs($user)->get(route('dashboard'))->assertOk()->assertSee('Session calendar');
+    }
+
+    public function test_the_upgrade_gives_the_calendar_to_the_roles_with_a_sessions_page(): void
+    {
+        $this->seedPermissions();
+        DB::table('permissions')->where('name', 'view dashboard-calendar')->delete();
+        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $cook = Role::create(['name' => 'Cook', 'guard_name' => 'web']);
+        $cook->givePermissionTo('view snack-cart-sessions');
+
+        (require database_path('migrations/2026_12_04_100000_grant_dashboard_calendar_permission.php'))->up();
+
+        $this->assertTrue($cook->fresh()->hasPermissionTo('view dashboard-calendar'));
+        $this->assertFalse(Role::findByName(Role::CUSTOMER)->hasPermissionTo('view dashboard-calendar'));
+    }
+
     public function test_the_session_banner_stays_for_everyone_and_guests_are_sent_to_sign_in(): void
     {
         $this->actingAs($this->userWith())->get(route('dashboard'))->assertOk()->assertSee('No session is running');
@@ -110,7 +137,7 @@ class DashboardWidgetTest extends TestCase
         $this->assertSame(['Dashboard', 'My Dashboard', 'System Checks'], array_slice(array_column($section['resources'], 'label'), 0, 3));
         $this->assertSame(
             // In the order of Role::PERMISSIONS: Insights came later.
-            ['Attention', 'Today', 'Live Session', 'Cash Expected', 'Unclaimed Orders', 'Insights'],
+            ['Attention', 'Today', 'Live Session', 'Cash Expected', 'Unclaimed Orders', 'Insights', 'Calendar'],
             array_column($section['resources'][0]['permissions'], 'action')
         );
         // The full name is what the picker's search and its "View only" button read.
