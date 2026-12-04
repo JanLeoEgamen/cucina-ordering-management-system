@@ -1,5 +1,5 @@
 @props([
-    // The view tabs on the left: any of 'table', 'card', 'calendar'. One (or none) hides them.
+    // The view tabs on the left: any of 'table', 'card'. One (or none) hides them.
     'views' => ['table', 'card'],
     // The Sort dropdown: [[label, column index, 'asc'|'desc'], ...]. Empty hides it.
     'sorts' => [],
@@ -28,7 +28,6 @@
     $icons = [
         'table' => ['label' => __('Table'), 'path' => 'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM3 9.75h18M9.5 5v14'],
         'card' => ['label' => __('Card'), 'path' => 'M4 4h6.5v6.5H4V4Zm9.5 0H20v6.5h-6.5V4ZM4 13.5h6.5V20H4v-6.5Zm9.5 0H20V20h-6.5v-6.5Z'],
-        'calendar' => ['label' => __('Calendar'), 'path' => 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2Z'],
     ];
 
     $hasFilters = ! $slot->isEmpty();

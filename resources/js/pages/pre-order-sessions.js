@@ -2,8 +2,7 @@
  * Pre-order sessions list page (staff).
  *
  * One self contained script: table, modal wiring, confirmations, requests. The
- * same flow as resources/js/pages/ready-to-eat-meal-sessions.js without the card and calendar
- * views, and without stock boxes (a pre-order session has no stock). Everything the
+ * same flow as resources/js/pages/ready-to-eat-meal-sessions.js without the card view, and without stock boxes (a pre-order session has no stock). Everything the
  * page needs - copy, URLs - comes from the Blade view through `data-*`.
  *
  * Flow:
@@ -16,6 +15,8 @@
  *   confirm                      -> send the form, toast, reload; failures keep the modal open
  */
 import DataTable from 'datatables.net-dt';
+import { initSessionCalendar } from '../ui/session-calendar';
+import { initRowMenus, rowMenuHtml } from '../ui/row-menu';
 import { initTableToolbar } from '../ui/table-toolbar';
 import { showToast } from '../ui/toast';
 
@@ -168,6 +169,9 @@ const start = () => {
         ? (value ? '<span class="text-gray-900 dark:text-white">' + value + '</span>' : '<span class="text-gray-400">—</span>')
         : value ?? '');
 
+    // Behind a three dots menu: beside the calendar the buttons do not fit. Cards keep plain buttons.
+    const actionsCell = (value, type) => (type === 'display' ? rowMenuHtml(value, 'Actions') : value);
+
     const table = new DataTable(tableElement, {
         processing: true,
         serverSide: false,
@@ -199,21 +203,23 @@ const start = () => {
         columns: [
             // `hidden sm:table-cell` hides the column on phones: className is
             // applied to the header cell as well, so both disappear together.
-            { data: null, orderable: false, searchable: false, className: 'hidden w-12 sm:table-cell', render: indexCell },
+            { data: null, orderable: false, searchable: false, className: 'hidden w-12 sm:table-cell 2xl:hidden', render: indexCell },
             { data: 'order_date', render: dateCell },
             { data: null, orderable: false, searchable: false, render: windowCell },
             { data: 'title', className: 'hidden md:table-cell', render: titleCell },
             { data: 'min_quantity', className: 'hidden sm:table-cell', render: countCell },
             { data: 'dishes_count', className: 'hidden sm:table-cell', render: countCell },
             { data: 'orders_count', className: 'hidden sm:table-cell', render: countCell },
-            { data: 'created_by_name', className: 'hidden md:table-cell' },
+            { data: 'created_by_name', className: 'hidden md:table-cell 2xl:hidden' },
             { data: 'status', className: 'hidden sm:table-cell' },
-            { data: 'action', orderable: false, searchable: false, className: 'whitespace-nowrap text-right' },
+            { data: 'action', orderable: false, searchable: false, className: 'whitespace-nowrap text-right', render: actionsCell },
         ],
     });
 
     // Search, sort and the filter dropdown above the table.
     initTableToolbar(table);
+    initSessionCalendar(table);
+    initRowMenus();
 
     const reload = () => table.ajax.reload(null, false);
 
