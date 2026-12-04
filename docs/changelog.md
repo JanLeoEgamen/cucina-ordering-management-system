@@ -6,6 +6,7 @@ Newest first. One entry per feature / fix / error resolved / schema or permissio
 
 ## [Unreleased]
 
+- change: short tables no longer collapse. With 3 rows or fewer (empty included) the card leaves room for 5 rows; with 4 or more, for 10. Never more than 10, whatever "per page" says. An empty table's message is centred in that space. Table view only. — resources/js/ui/table-toolbar.js, docs/frontend.md
 - change: the session calendar is always visible. Ready-To-Eat Meal, Snack Cart and Pre-Order Sessions (which had no calendar before) show it beside the list: list (toolbar unchanged) on the left, calendar on the right (stacked below `2xl`); row actions moved into the three dots menu so the narrower table fits. The *Calendar* view tab is gone; a browser that remembered it falls back to Table or Card.
 - change: the top bar's page search (quick links) has a search icon, a **Ctrl+K** / Cmd+K shortcut, an icon and sidebar group per result and arrow-key selection; opening a result now soft-navigates instead of reloading the page (Enter used `location.assign`).
 
