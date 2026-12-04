@@ -148,7 +148,7 @@
                     z-30 keeps it under every drawer, modal and the sidebar.
                 --}}
                 <div class="sticky top-0 z-30 hidden bg-gray-50/80 backdrop-blur dark:bg-gray-900/80 lg:block">
-                    <div class="mx-auto flex h-16 max-w-7xl items-center justify-end px-4 sm:px-6 lg:px-8">
+                    <div class="shell-width mx-auto flex h-16 max-w-7xl items-center justify-end px-4 sm:px-6 lg:px-8">
                         @can('view quick-links')
                             <x-ui.quick-links id="desktop" class="mr-auto w-full max-w-sm" />
                         @endcan
@@ -165,7 +165,7 @@
                     @isset($header)
                         {{-- No bar: the title sits straight on the paper, like the pages it introduces. --}}
                         <header>
-                            <div class="max-w-7xl mx-auto px-4 pb-1 pt-8 sm:px-6 lg:px-8 lg:pt-2">
+                            <div class="shell-width max-w-7xl mx-auto px-4 pb-1 pt-8 sm:px-6 lg:px-8 lg:pt-2">
                                 {{ $header }}
                             </div>
                         </header>

@@ -6,6 +6,7 @@ Newest first. One entry per feature / fix / error resolved / schema or permissio
 
 ## [Unreleased]
 
+- change: the session page (meal and snack cart) shows Orders on the left and the session facts + Dishes and Stock in a narrower right column from `xl` (stacked below that); the stock panel now starts open and every signed-in page and its top bar are now 1536px wide at most (was 1280px; `app.css`). — ready-to-eat-meal-sessions/show.blade.php, config/guides.php
 - feat/schema: the dashboard has a **Session calendar** widget (meal and snack cart sessions of the month, a chip links to the session). New permission `view dashboard-calendar`; migration `2026_12_04_100000` gives it to roles that can view either sessions page. `initSessionCalendar` now takes a rows function. — config/dashboard.php, CounterWidgets, dashboard views, pages/dashboard-calendar.js, ui/session-calendar.js, security.md, database.md, frontend.md
 - fix: the current page inside a sidebar group now has the same theme-colour pill as Dashboard (was a soft grey highlight) — `app.css`, frontend.md
 - change: the Announcements form first asks **Announce now** or **Schedule announcement**; the rest of the form appears after the choice, date / time only when scheduling. `POST /announcements` now requires `when`, so a schedule with no date can no longer go out at once. Also fixes the oversized Send Date / Time labels (the recipients loop overwrote `$label`). — AnnouncementController, announcements/index.blade.php, AnnouncementTest, browser specs, docs/api.md

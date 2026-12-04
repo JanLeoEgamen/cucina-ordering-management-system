@@ -1470,3 +1470,9 @@ html [data-card-actions]:has(> :nth-child(4)) > a[data-row-link]::before {
         @apply border-gray-200 bg-white text-gray-700 hover:bg-gray-100 focus:ring-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700 dark:focus:ring-gray-700;
     }
 }
+
+/* One width for every signed-in page and the bars above it, so their edges line up. */
+.shell-width,
+#page-root .max-w-7xl {
+    max-width: 1536px;
+}
