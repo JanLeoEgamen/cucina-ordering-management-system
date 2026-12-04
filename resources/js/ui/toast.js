@@ -19,9 +19,6 @@
  *     the same frame, so each one gets its moment;
  *   - the same message never stacks (a repeated action refreshes the toast that is
  *     already up), and no more than three are ever on screen.
- *
- * `onShow` (third argument) runs the moment the toast really appears, after any wait in
- * the line: the bell uses it to swing in step with each toast.
  */
 const VISIBLE_LIMIT = 3;
 const LIFETIME_MS = { success: 7000, error: 9000, warning: 9000 };
@@ -47,7 +44,7 @@ let nextSlot = 0;
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
-export function showToast(message, type = 'success', onShow = null) {
+export function showToast(message, type = 'success') {
     if (!message) {
         return;
     }
@@ -59,13 +56,13 @@ export function showToast(message, type = 'success', onShow = null) {
     nextSlot = slot + GAP_MS;
 
     if (slot > now) {
-        setTimeout(() => render(message, type, onShow), slot - now);
+        setTimeout(() => render(message, type), slot - now);
     } else {
-        render(message, type, onShow);
+        render(message, type);
     }
 }
 
-function render(message, type, onShow) {
+function render(message, type) {
     const kind = TONES[type] ? type : 'success';
 
     let host = document.getElementById('cucina-toast-host');
@@ -88,7 +85,6 @@ function render(message, type, onShow) {
 
     if (existing) {
         startCountdown(existing);
-        onShow?.();
 
         return;
     }
@@ -131,7 +127,6 @@ function render(message, type, onShow) {
     host.appendChild(toast);
 
     startCountdown(toast);
-    onShow?.();
 }
 
 // Fade the toast out and fold its height away, then take it away.

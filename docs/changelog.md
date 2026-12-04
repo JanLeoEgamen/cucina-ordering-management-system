@@ -6,6 +6,7 @@ Newest first. One entry per feature / fix / error resolved / schema or permissio
 
 ## [Unreleased]
 
+- change: a new notification now pops up under the bell (title and message, click to open) instead of a title-only toast, and the bell swings on every arrival and every 5 s while anything is unread. — resources/js/ui/notifications.js, resources/js/ui/toast.js, resources/views/components/ui/account-bar.blade.php, docs/frontend.md
 - change: the Announcements form first asks **Announce now** or **Schedule announcement**; the rest of the form appears after the choice, date / time only when scheduling. `POST /announcements` now requires `when`, so a schedule with no date can no longer go out at once. Also fixes the oversized Send Date / Time labels (the recipients loop overwrote `$label`). — AnnouncementController, announcements/index.blade.php, AnnouncementTest, browser specs, docs/api.md
 - fix: the page search result list no longer shows the system scrollbar (reuses `.sidebar-scroll`; wheel, touch and arrow keys still scroll). — resources/views/components/ui/quick-links.blade.php
 - change: short tables no longer collapse. With 3 rows or fewer (empty included) the card leaves room for 5 rows; with 4 or more, for 10. Never more than 10, whatever "per page" says. An empty table's message is centred in that space. Table view only. — resources/js/ui/table-toolbar.js, docs/frontend.md
