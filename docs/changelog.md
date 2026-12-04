@@ -6,6 +6,7 @@ Newest first. One entry per feature / fix / error resolved / schema or permissio
 
 ## [Unreleased]
 
+- change: the Announcements form first asks **Announce now** or **Schedule announcement**; the rest of the form appears after the choice, date / time only when scheduling. `POST /announcements` now requires `when`, so a schedule with no date can no longer go out at once. Also fixes the oversized Send Date / Time labels (the recipients loop overwrote `$label`). — AnnouncementController, announcements/index.blade.php, AnnouncementTest, browser specs, docs/api.md
 - fix: the page search result list no longer shows the system scrollbar (reuses `.sidebar-scroll`; wheel, touch and arrow keys still scroll). — resources/views/components/ui/quick-links.blade.php
 - change: short tables no longer collapse. With 3 rows or fewer (empty included) the card leaves room for 5 rows; with 4 or more, for 10. Never more than 10, whatever "per page" says. An empty table's message is centred in that space. Table view only. — resources/js/ui/table-toolbar.js, docs/frontend.md
 - change: the session calendar is always visible. Ready-To-Eat Meal, Snack Cart and Pre-Order Sessions (which had no calendar before) show it beside the list: list (toolbar unchanged) on the left, calendar on the right (stacked below `2xl`); row actions moved into the three dots menu so the narrower table fits. The *Calendar* view tab is gone; a browser that remembered it falls back to Table or Card.

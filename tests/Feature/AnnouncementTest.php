@@ -26,12 +26,13 @@ class AnnouncementTest extends TestCase
             'title' => 'Closed Friday',
             'message' => 'No orders.',
             'audience' => 'all',
+            'when' => 'now',
         ]);
     }
 
     private function at(Carbon $when): array
     {
-        return ['send_date' => $when->toDateString(), 'send_time' => $when->format('H:i')];
+        return ['when' => 'later', 'send_date' => $when->toDateString(), 'send_time' => $when->format('H:i')];
     }
 
     private function told(): array
@@ -140,14 +141,21 @@ class AnnouncementTest extends TestCase
 
         $sender = $this->userWith('send announcements');
 
-        $this->actingAs($sender)->post(route('announcements.store'), [])->assertSessionHasErrors(['title', 'message', 'audience']);
+        $this->actingAs($sender)->post(route('announcements.store'), [])->assertSessionHasErrors(['title', 'message', 'audience', 'when']);
         $this->send($sender, ['title' => str_repeat('a', 161), 'message' => str_repeat('b', 501)])->assertSessionHasErrors(['title', 'message']);
         $this->send($sender, ['audience' => 'roles'])->assertSessionHasErrors('role_ids');
         $this->send($sender, ['audience' => 'companies', 'company_ids' => [999999]])->assertSessionHasErrors('company_ids.0');
         $this->send($sender, $this->at(now()->subHour()))->assertSessionHasErrors('send_time');
-        $this->send($sender, ['send_date' => now()->addDay()->toDateString()])->assertSessionHasErrors('send_time');
-        $this->send($sender, ['send_time' => '09:00'])->assertSessionHasErrors('send_date');
+        $this->send($sender, ['when' => 'later', 'send_date' => now()->addDay()->toDateString()])->assertSessionHasErrors('send_time');
+        $this->send($sender, ['when' => 'later', 'send_time' => '09:00'])->assertSessionHasErrors('send_date');
+        // "Schedule" with nothing picked must not silently send now.
+        $this->send($sender, ['when' => 'later'])->assertSessionHasErrors(['send_date', 'send_time']);
         $this->assertDatabaseCount('announcements', 0);
+
+        // "Now" ignores a date left over in the hidden fields.
+        Bus::fake();
+        $this->send($sender, ['send_date' => now()->addDay()->toDateString(), 'send_time' => '09:00'])->assertSessionHasNoErrors();
+        Bus::assertDispatched(DeliverNotification::class, fn ($job) => $job->delay === null || ! $job->delay->isFuture());
     }
 
     public function test_email_goes_out_in_batches_and_only_when_switched_on(): void
