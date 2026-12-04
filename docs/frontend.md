@@ -182,3 +182,5 @@ npm run build   # production bundle -> public/build (git-ignored)
 ## Page header buttons
 
 A button in a page header uses `.header-pill` (shape) plus `.header-pill-quiet` or its own colours (`resources/css/app.css`). It sits beside the title; never make it `w-full`.
+
+**Page search** (`<x-ui.quick-links>`, `view quick-links`): the top bar (and phone drawer) box that jumps to a page. It reads name, icon and group from the sidebar links, so a new sidebar link is searchable with no extra step. Ctrl+K / Cmd+K focuses the desktop one; results soft-navigate.
