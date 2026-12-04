@@ -6,6 +6,8 @@ Newest first. One entry per feature / fix / error resolved / schema or permissio
 
 ## [Unreleased]
 
+- change: the top bar's page search (quick links) has a search icon, a **Ctrl+K** / Cmd+K shortcut, an icon and sidebar group per result and arrow-key selection; opening a result now soft-navigates instead of reloading the page (Enter used `location.assign`).
+
 - change: modal / drawer footers use one order, **Cancel, Back, Next** on the right (session wizard, both Excel imports, the menu's dish popup); closing with unsaved input is confirmed **inline** ("Click again to discard") instead of in a popup.
 
 - feat: **"Discard changes?" confirmation** (`ui/unsaved-guard.js`): typed input is no longer lost silently. Asked when a drawer / modal with changes is closed (X, Cancel, backdrop, Escape on a modal), when a link or Back leaves the page, and (browser's own wording) on reload / tab close. Sign-in forms are not guarded.
