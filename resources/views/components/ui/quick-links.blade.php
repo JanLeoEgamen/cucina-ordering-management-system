@@ -68,7 +68,7 @@
     <div x-show="show" x-cloak @mousedown.prevent
          class="absolute inset-x-0 z-40 mt-2 animate-pop overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-card-lift dark:border-gray-700 dark:bg-gray-800">
         <ul id="{{ $id }}-quick-links-list" x-ref="list" data-soft-nav role="listbox" aria-label="{{ __('Pages') }}"
-            class="max-h-[min(22rem,60vh)] space-y-0.5 overflow-y-auto p-2">
+            class="sidebar-scroll max-h-[min(22rem,60vh)] space-y-0.5 overflow-y-auto p-2">
             <template x-for="(link, index) in matches" :key="link.href">
                 <li role="presentation">
                     <a :href="link.href" :id="'{{ $id }}-quick-link-' + index" role="option" :aria-selected="(index === active).toString()"
