@@ -64,6 +64,7 @@ class Role extends SpatieRole
         'view quick-links',
         // A message to every account.
         'send announcements',
+        'view dashboard-calendar',
     ];
 
     // How the roles page groups the permissions: section => the resources in it

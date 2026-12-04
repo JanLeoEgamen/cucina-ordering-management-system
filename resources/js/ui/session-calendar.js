@@ -11,7 +11,8 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character
 // 08:00:00 -> 08:00
 const shortTime = (value) => String(value ?? '').slice(0, 5);
 
-export const initSessionCalendar = (table) => {
+// getRows returns the sessions to draw; call the returned function when they change.
+export const initSessionCalendar = (getRows) => {
     const calendarElement = document.querySelector('[data-session-calendar]');
 
     if (!calendarElement) {
@@ -48,8 +49,9 @@ export const initSessionCalendar = (table) => {
         const url = pageUrlOfRow(row);
         const classes = 'mt-0.5 block truncate rounded px-1 py-0.5 text-center text-[11px] font-medium tabular-nums leading-4 transition ' + (CHIP_CLASSES[status] ?? CHIP_CLASSES.ended);
         const label = shortTime(row.start_time) + '–' + shortTime(row.end_time);
-        const title = label + ' · ' + orders + ' order' + (orders === 1 ? '' : 's') + ' · ' + status;
-        const inner = escapeHtml(shortTime(row.start_time));
+        const title = (row.kind ? row.kind + ' · ' : '') + label + ' · ' + orders + ' order' + (orders === 1 ? '' : 's') + ' · ' + status;
+        // row.kind / row.mark: only the dashboard, which shows both kinds of session together.
+        const inner = escapeHtml(shortTime(row.start_time) + (row.mark ? ' ' + row.mark : ''));
 
         return url !== ''
             ? '<a href="' + escapeHtml(url) + '" title="' + escapeHtml(title) + '" class="' + classes + '">' + inner + '</a>'
@@ -75,7 +77,7 @@ export const initSessionCalendar = (table) => {
         // The filtered rows (search and status filter), grouped by their day.
         const byDay = new Map();
 
-        for (const row of table.rows({ search: 'applied' }).data().toArray()) {
+        for (const row of getRows()) {
             const key = String(row.order_date ?? '').slice(0, 10);
 
             if (!byDay.has(key)) {
@@ -130,6 +132,7 @@ export const initSessionCalendar = (table) => {
         renderCalendar();
     });
 
-    table.on('draw', renderCalendar);
     renderCalendar();
+
+    return renderCalendar;
 };

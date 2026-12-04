@@ -2,11 +2,12 @@
  * Pre-order sessions list page (staff).
  *
  * One self contained script: table, modal wiring, confirmations, requests. The
- * same flow as resources/js/pages/ready-to-eat-meal-sessions.js without the card view, and without stock boxes (a pre-order session has no stock). Everything the
+ * same flow as resources/js/pages/ready-to-eat-meal-sessions.js without stock boxes (a pre-order session has no stock). Everything the
  * page needs - copy, URLs - comes from the Blade view through `data-*`.
  *
  * Flow:
  *   #create-pre-order-session         -> reset the create form, open its modal
+ *   [data-view-mode]             -> table or card grid
  *   View                         -> a plain link to the pre-order session page
  *   [data-row-action=edit]       -> GET the session, fill the edit form, open it
  *   [data-row-action=end]        -> confirmation, then POST .../end
@@ -218,7 +219,11 @@ const start = () => {
 
     // Search, sort and the filter dropdown above the table.
     initTableToolbar(table);
-    initSessionCalendar(table);
+    const drawCalendar = initSessionCalendar(() => table.rows({ search: 'applied' }).data().toArray());
+
+    if (drawCalendar) {
+        table.on('draw', drawCalendar);
+    }
     initRowMenus();
 
     const reload = () => table.ajax.reload(null, false);
@@ -244,6 +249,117 @@ const start = () => {
     });
 
     statusFilter?.addEventListener('change', () => table.draw());
+
+    /* ---- view mode ------------------------------------------------------- */
+
+    // Cards are drawn from the current page of the table's filtered rows, so search, filters and paging
+    // work in both views; `row.action` already carries the buttons the delegated listener below serves.
+    const cardsElement = document.querySelector('#pre-order-sessions-cards');
+    const viewButtons = Array.from(document.querySelectorAll('[data-view-mode]'));
+    const VIEW_STORAGE_KEY = 'cucina.viewMode.preOrderSessions';
+
+    const storedView = (() => {
+        try {
+            return localStorage.getItem(VIEW_STORAGE_KEY);
+        } catch (error) {
+            return null;
+        }
+    })();
+
+    // Phones start on cards; a view the user picked is remembered and wins.
+    let viewMode = ['card', 'table'].includes(storedView)
+        ? storedView
+        : (window.matchMedia('(max-width: 639px)').matches ? 'card' : 'table');
+
+    // No empty state until the first payload has been drawn.
+    let feedLoaded = false;
+
+    const cardLine = (label, value) => `
+                <div class="flex items-center justify-between gap-2">
+                    <dt class="text-gray-500 dark:text-gray-400">${label}</dt>
+                    <dd class="truncate tabular-nums text-gray-900 dark:text-white">${value}</dd>
+                </div>`;
+
+    // title and created_by_name arrive HTML-escaped from the server (see titleCell).
+    const cardTemplate = (session) => `
+        <article class="flex flex-col justify-between overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
+            <div class="flex items-start justify-between gap-2 border-b border-gray-100 p-4 dark:border-gray-700/60">
+                <div class="min-w-0">
+                    <p class="text-sm font-semibold text-gray-900 dark:text-white">${escapeHtml(prettyDate(session.order_date))}</p>
+                    <p class="text-xs tabular-nums text-gray-500 dark:text-gray-400">${escapeHtml(shortTime(session.start_time) + ' – ' + shortTime(session.end_time))}</p>
+                    ${session.title ? '<p class="mt-1 truncate text-sm text-gray-700 dark:text-gray-200">' + session.title + '</p>' : ''}
+                </div>
+                ${session.status ?? ''}
+            </div>
+            <dl class="flex flex-1 flex-col gap-2 p-4 text-sm">
+                ${cardLine('Min. plates', Number(session.min_quantity ?? 0))}
+                ${cardLine('Dishes', Number(session.dishes_count ?? 0))}
+                ${cardLine('Orders', Number(session.orders_count ?? 0))}
+                ${cardLine('Created by', session.created_by_name || '—')}
+            </dl>
+            <div data-card-actions class="flex flex-nowrap justify-end gap-1.5 border-t border-gray-100 px-3 py-3 dark:border-gray-700/60">
+                ${session.action ?? ''}
+            </div>
+        </article>`;
+
+    const renderCards = () => {
+        if (viewMode !== 'card' || !cardsElement || !feedLoaded) {
+            return;
+        }
+
+        const rows = table.rows({ page: 'current', search: 'applied' }).data().toArray();
+
+        cardsElement.innerHTML = rows.length
+            ? rows.map(cardTemplate).join('')
+            : '<p class="col-span-full py-8 text-center text-sm text-gray-500 dark:text-gray-400">' + escapeHtml(cardsElement.dataset.empty ?? '') + '</p>';
+    };
+
+    // `remember` is false for the first paint: only a real click is persisted.
+    const applyViewMode = (mode, remember = true) => {
+        viewMode = mode === 'card' ? 'card' : 'table';
+
+        const cardMode = viewMode === 'card';
+
+        tableElement.classList.toggle('hidden', cardMode);
+        cardsElement?.classList.toggle('hidden', !cardMode);
+
+        viewButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.viewMode === viewMode)));
+
+        if (cardMode) {
+            renderCards();
+        } else {
+            // The columns could not be measured while the table was hidden.
+            table.columns.adjust();
+        }
+
+        if (!remember) {
+            return;
+        }
+
+        try {
+            localStorage.setItem(VIEW_STORAGE_KEY, viewMode);
+        } catch (error) {
+            // Storage may be disabled; the choice then only lasts this visit.
+        }
+    };
+
+    // Into DataTables' table row, so search and pagination frame both views.
+    const tableRow = tableElement.closest('.dt-layout-table');
+
+    if (cardsElement && tableRow) {
+        tableRow.append(cardsElement);
+    }
+
+    table.on('draw', () => {
+        feedLoaded = true;
+        renderCards();
+    });
+
+    viewButtons.forEach((button) => {
+        button.addEventListener('click', () => applyViewMode(button.dataset.viewMode));
+    });
+
+    applyViewMode(viewMode, false);
 
     /* ---- the dish list --------------------------------------------------- */
 

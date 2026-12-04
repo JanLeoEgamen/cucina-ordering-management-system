@@ -21,6 +21,31 @@ class CounterWidgets
 
     public const UNCLAIMED_SHOWN = 5;
 
+    // Every session of the kinds this person may open, for the month calendar.
+    // shortcut: all sessions travel with the page; send a window once there are thousands.
+    public static function calendar(User $user): array
+    {
+        $kinds = collect(ReadyToEatMealSession::KINDS)->filter(fn (array $kind) => $user->can('view ' . $kind['resource']));
+
+        $rows = ReadyToEatMealSession::getAll()
+            ->whereIn('session_type', $kinds->keys()->all())
+            ->map(fn (object $session) => [
+                'order_date' => substr($session->order_date, 0, 10),
+                'start_time' => $session->start_time,
+                'end_time' => $session->end_time,
+                'orders_count' => (int) $session->orders_count,
+                'kind' => $kinds[$session->session_type]['name'],
+                'mark' => $session->session_type === ReadyToEatMealSession::SNACK_CART ? 'SC' : '',
+                // The shape the calendar reads from the sessions tables.
+                'status' => 'data-status="' . $session->status . '"',
+                'action' => 'href="' . route($kinds[$session->session_type]['resource'] . '.show', $session->ready_to_eat_meal_session_id, false) . '"',
+            ])
+            ->values()
+            ->all();
+
+        return ['rows' => $rows];
+    }
+
     // What is waiting for somebody. Each line is behind the permission to act on it, and a line
     // with nothing in it is left out.
     public static function attention(User $user): array

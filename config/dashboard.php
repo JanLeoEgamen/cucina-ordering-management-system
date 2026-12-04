@@ -12,7 +12,7 @@ use App\Support\Dashboard\MyWidgets;
 //   permission  the widget's own permission
 //   requires    optional: drawn only for someone who ALSO holds at least one of these (the pages
 //               whose rows the widget is made of)
-//   section     where dashboard.blade.php puts it: top, insights, counter, mine, checks
+//   section     where dashboard.blade.php puts it: top, insights, calendar, counter, mine, checks
 //   row, label  its chip on the Roles page
 //   view, data  the partial, and the method that reads its data (null = nothing to show)
 //
@@ -49,6 +49,19 @@ return [
             'label' => 'Insights',
             'view' => 'dashboard.widgets.insights',
             'data' => [InsightWidgets::class, 'insights'],
+        ],
+
+        /* ---- the month's sessions ---- */
+
+        'calendar' => [
+            'permission' => 'view dashboard-calendar',
+            // A chip links to its session, so only the kinds the person may open are shown.
+            'requires' => ['view ready-to-eat-meal-sessions', 'view snack-cart-sessions'],
+            'section' => 'calendar',
+            'row' => 'dashboard',
+            'label' => 'Calendar',
+            'view' => 'dashboard.widgets.calendar',
+            'data' => [CounterWidgets::class, 'calendar'],
         ],
 
         /* ---- today at the counter ---- */
