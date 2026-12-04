@@ -631,6 +631,14 @@ html[data-nav-closed~='access'] [data-nav-group='access'] .nav-chevron {
     text-overflow: ellipsis;
 }
 
+/* A name too long for one line takes two. The width is fixed, so the break does not move while the sidebar
+   animates (the stutter the nowrap above prevents). */
+#app-sidebar .sidebar-link .sidebar-label.sidebar-label-wrap {
+    flex-shrink: 0;
+    width: 8.25rem;
+    white-space: normal;
+}
+
 html.sidebar-switching #app-sidebar {
     will-change: width;
 }

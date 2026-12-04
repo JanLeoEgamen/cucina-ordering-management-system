@@ -213,7 +213,7 @@
                        @if (request()->routeIs('ready-to-eat-meal-sessions.*')) aria-current="page" @endif
                        class="sidebar-link flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('ready-to-eat-meal-sessions.*') ? 'bg-accent text-accent-on shadow-sm' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white' }}">
                         <svg class="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-                        <span class="sidebar-label">{{ __('Ready-To-Eat Meal Sessions') }}</span>
+                        <span class="sidebar-label sidebar-label-wrap">{{ __('Ready-To-Eat Meal Sessions') }}</span>
                     </a>
                 @endcan
 
