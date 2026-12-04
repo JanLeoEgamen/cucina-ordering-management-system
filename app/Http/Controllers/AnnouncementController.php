@@ -61,11 +61,13 @@ class AnnouncementController extends Controller implements HasMiddleware
             'role_ids.*' => [Rule::in(array_column(self::roleOptions(), 'id'))],
             'company_ids' => ['exclude_unless:audience,companies', 'required', 'array'],
             'company_ids.*' => [Rule::in(array_column(Company::allOptions(), 'id'))],
-            'send_date' => ['nullable', 'required_with:send_time', 'date_format:Y-m-d'],
-            'send_time' => ['nullable', 'required_with:send_date', 'date_format:H:i'],
+            'when' => ['required', Rule::in(['now', 'later'])],
+            // Ignored for "now": the hidden fields may still hold a date picked before switching.
+            'send_date' => ['exclude_unless:when,later', 'required', 'date_format:Y-m-d'],
+            'send_time' => ['exclude_unless:when,later', 'required', 'date_format:H:i'],
         ], [], ['role_ids' => __('roles'), 'company_ids' => __('companies'), 'send_date' => __('send date'), 'send_time' => __('send time')]);
 
-        $scheduled = ! empty($data['send_date']);
+        $scheduled = $data['when'] === 'later';
         $sendAt = $scheduled ? Carbon::parse($data['send_date'] . ' ' . $data['send_time']) : now();
 
         if ($scheduled && ! $sendAt->isFuture()) {
