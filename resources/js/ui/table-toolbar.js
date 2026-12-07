@@ -2,6 +2,44 @@ import { enhanceSelects } from './select-menu.js';
 import { panelIsOpen, setPanel } from './panel.js';
 
 /**
+ * Keeps a short table from collapsing: it is at least 5 or 10 rows tall (see below), so the footer
+ * jumps less when a page, a search or a filter shows few rows. The missing rows become space under it.
+ */
+function keepPageHeight(table) {
+    const node = table.table().node();
+    let rowHeight = 57; // used until a real row has been measured
+
+    const fit = () => {
+        // Hidden (the card view): nothing to measure, the observer calls again when it shows.
+        if (!node.offsetHeight) {
+            return;
+        }
+
+        const rows = [...node.tBodies[0].rows];
+        const empty = node.querySelector('td.dt-empty');
+        const gap = parseFloat(getComputedStyle(node).borderSpacing.split(' ').pop()) || 0;
+
+        if (!empty && rows.length) {
+            rowHeight = rows[0].offsetHeight;
+        }
+
+        const used = rows.reduce((sum, row) => sum + row.offsetHeight + gap, 0);
+        // Room for 5 rows when 3 or fewer show, else for 10, whatever "per page" says.
+        const full = (empty || rows.length <= 3 ? 5 : 10) * (rowHeight + gap);
+
+        // The "nothing here" cell takes the space itself, so its message sits in the middle.
+        if (empty) {
+            empty.style.height = full - gap + 'px';
+        }
+
+        node.style.marginBottom = empty ? '0px' : Math.max(0, full - used) + 'px';
+    };
+
+    table.on('draw', fit);
+    new ResizeObserver(fit).observe(node);
+}
+
+/**
  * The toolbar above a table: search, Sort and Filter.
  *
  * The markup is <x-ui.table-toolbar> (resources/views/components/ui/table-toolbar.blade.php).
@@ -24,6 +62,8 @@ export function initTableToolbar(table, root = document.querySelector('[data-tab
     if (!root || !table) {
         return null;
     }
+
+    keepPageHeight(table);
 
     const search = root.querySelector('[data-table-search]');
     const sortToggle = root.querySelector('[data-table-sort-toggle]');

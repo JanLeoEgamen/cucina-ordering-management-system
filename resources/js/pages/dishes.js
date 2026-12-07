@@ -36,6 +36,7 @@ const start = () => {
     const viewType = document.querySelector('#view-dish-type');
     const viewPrice = document.querySelector('#view-dish-price');
     const viewCalories = document.querySelector('#view-dish-calories');
+    const viewPriceHistory = document.querySelector('#view-dish-price-history');
     const viewRice = document.querySelector('#view-dish-rice');
     const viewStatus = document.querySelector('#view-dish-status');
     const viewDescription = document.querySelector('#view-dish-description');
@@ -421,6 +422,21 @@ const start = () => {
             viewType.innerHTML = typeCell(record.dish_types, 'display');
         }
         fillText(viewPrice, money(record.price));
+        if (viewPriceHistory) {
+            const lines = (record.price_history ?? []).map((change) => [
+                `${money(change.old_price)} → ${money(change.new_price)}`,
+                // The stored time is in the app's timezone: printed as it is, to the minute.
+                String(change.changed_at).slice(0, 16),
+                change.changed_by_name?.trim(),
+            ].filter(Boolean).join(' · '));
+
+            viewPriceHistory.replaceChildren(...(lines.length ? lines : [viewPriceHistory.dataset.empty]).map((line) => {
+                const item = document.createElement('li');
+                item.textContent = line;
+
+                return item;
+            }));
+        }
         fillText(viewCalories, record.calories);
         // Whether the plate comes with rice (what ala carte can take off).
         fillText(viewRice, record.includes_rice ? viewRice?.dataset.yes : viewRice?.dataset.no);

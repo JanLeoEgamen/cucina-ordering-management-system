@@ -7,7 +7,7 @@ test('typing a page name and pressing Enter opens it', async ({ page }) => {
     await signIn(page, 'test@example.com');
     await page.fill('#desktop-quick-links', 'paym');
 
-    const list = page.locator('[data-quick-links]:visible a');
+    const list = page.locator('[data-quick-links]:visible a [data-label]');
     await expect(list).toHaveText(['Payments', 'Payment Methods']);
 
     await page.press('#desktop-quick-links', 'Enter');
@@ -18,5 +18,5 @@ test('the list holds only the pages the person may open', async ({ page }) => {
     await signIn(page, 'manager@example.com');
     await page.fill('#desktop-quick-links', 's');
 
-    await expect(page.locator('[data-quick-links]:visible a')).toHaveText(['Dashboard', 'Roles', 'Users']);
+    await expect(page.locator('[data-quick-links]:visible a [data-label]')).toHaveText(['Dashboard', 'Roles', 'Users']);
 });

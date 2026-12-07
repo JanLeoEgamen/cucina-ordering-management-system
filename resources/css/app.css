@@ -493,7 +493,7 @@ body:has(#page-root [data-module-guide]) [data-guide-open] {
    at run time. Nothing animates on page load: the folded state is already there at first paint.
 
    ACTIVE GROUP: the group that holds the page you are on is always opened on arrival; the page itself
-   is a soft highlight with an ink bar on the tree line (no panel behind the group: it was too heavy). */
+   is the same accent pill as Dashboard, with an accent bar on the tree line (no panel behind the group: it was too heavy). */
 .nav-group-items {
     display: grid;
     grid-template-rows: 1fr;
@@ -541,23 +541,6 @@ html.dark .nav-group-inner.nav-tree {
     gap: 0.625rem;
     padding: 0.5rem 0.5rem 0.5rem 0.625rem;
     font-size: 0.8125rem;
-}
-
-/* The current page inside the tree is a soft highlight, not the heavy ink pill (that stays for the
-   top level, Dashboard): the ink bar on the line is what anchors it. */
-.nav-tree .sidebar-link[aria-current] {
-    background-color: theme('colors.gray.100');
-    /* The link also carries `bg-accent` (the Dashboard pill's class), whose gradient image would paint over this
-       soft background and leave dark text on a gradient. The rail below turns the image back on. */
-    background-image: none;
-    color: theme('colors.gray.900');
-    box-shadow: none;
-    font-weight: 600;
-}
-
-html.dark .nav-tree .sidebar-link[aria-current] {
-    background-color: rgb(255 255 255 / 0.1);
-    color: theme('colors.white');
 }
 
 .nav-tree .sidebar-link svg {
@@ -629,6 +612,14 @@ html[data-nav-closed~='access'] [data-nav-group='access'] .nav-chevron {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+/* A name too long for one line takes two. The width is fixed, so the break does not move while the sidebar
+   animates (the stutter the nowrap above prevents). */
+#app-sidebar .sidebar-link .sidebar-label.sidebar-label-wrap {
+    flex-shrink: 0;
+    width: 8.25rem;
+    white-space: normal;
 }
 
 html.sidebar-switching #app-sidebar {
@@ -774,13 +765,6 @@ html.sidebar-switching .app-content {
     html.dark.cucina-sidebar-collapsed [data-nav-group]:not(:has(.nav-group-title[aria-expanded='false'])) .nav-group-title:hover,
     html.dark.cucina-sidebar-collapsed [data-nav-group]:not(:has(.nav-group-title[aria-expanded='false'])) .nav-tree .sidebar-link:not([aria-current]):hover {
         background-color: rgb(255 255 255 / 0.1);
-    }
-
-    /* The current page is the solid ink square, as the rail always showed it. */
-    html.cucina-sidebar-collapsed [data-nav-group]:not(:has(.nav-group-title[aria-expanded='false'])) .nav-tree .sidebar-link[aria-current] {
-        background-color: theme('colors.accent.DEFAULT');
-        background-image: var(--accent-image);
-        color: theme('colors.accent.on');
     }
 
     html.cucina-sidebar-collapsed .nav-tree .sidebar-link::before {
@@ -1061,7 +1045,8 @@ html {
 /* Row menu (resources/js/ui/row-menu.js): the action buttons inside the three dots dropdown lose
    their button look (border, shadow, lift) and read as plain menu items. The selectors are long on
    purpose: they must beat the per-action rules (and their dark twins) further up. */
-html body [data-row-menu-panel] button[data-row-action] {
+html body [data-row-menu-panel] button[data-row-action],
+html body [data-row-menu-panel] a[data-row-link] {
     width: 100%;
     justify-content: flex-start;
     margin: 0;
@@ -1074,7 +1059,9 @@ html body [data-row-menu-panel] button[data-row-action] {
 }
 
 html body [data-row-menu-panel] button[data-row-action]:hover,
-html body [data-row-menu-panel] button[data-row-action]:focus-visible {
+html body [data-row-menu-panel] a[data-row-link]:hover,
+html body [data-row-menu-panel] button[data-row-action]:focus-visible,
+html body [data-row-menu-panel] a[data-row-link]:focus-visible {
     background-color: theme('colors.gray.100');
     box-shadow: none;
     transform: none;
@@ -1085,13 +1072,16 @@ html body [data-row-menu-panel] button[data-row-action='delete']:focus-visible {
     background-color: theme('colors.red.50');
 }
 
-html.dark body [data-row-menu-panel] button[data-row-action] {
+html.dark body [data-row-menu-panel] button[data-row-action],
+html.dark body [data-row-menu-panel] a[data-row-link] {
     background-color: transparent;
     border-color: transparent;
 }
 
 html.dark body [data-row-menu-panel] button[data-row-action]:hover,
-html.dark body [data-row-menu-panel] button[data-row-action]:focus-visible {
+html.dark body [data-row-menu-panel] a[data-row-link]:hover,
+html.dark body [data-row-menu-panel] button[data-row-action]:focus-visible,
+html.dark body [data-row-menu-panel] a[data-row-link]:focus-visible {
     background-color: theme('colors.gray.700');
 }
 
@@ -1479,4 +1469,10 @@ html [data-card-actions]:has(> :nth-child(4)) > a[data-row-link]::before {
     .header-pill-quiet {
         @apply border-gray-200 bg-white text-gray-700 hover:bg-gray-100 focus:ring-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700 dark:focus:ring-gray-700;
     }
+}
+
+/* One width for every signed-in page and the bars above it, so their edges line up. */
+.shell-width,
+#page-root .max-w-7xl {
+    max-width: 1536px;
 }

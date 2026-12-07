@@ -44,6 +44,7 @@ test('closing a drawer or leaving the page asks only when something was typed', 
 
     // A form on a page, left through the sidebar and with Back.
     await page.locator('#app-sidebar a[title="Announcements"]').click();
+    await page.locator('#announcement-form input[name="when"][value="now"]').check();
     await page.locator('#announcement-form #title').fill('Holiday');
     await page.locator('#app-sidebar a[title="Dashboard"]').click();
     await dialog.locator('[data-confirm-no]').click();

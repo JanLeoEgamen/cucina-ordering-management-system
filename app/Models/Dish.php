@@ -25,6 +25,8 @@ class Dish extends Model
 
     protected const PIVOT = 'dish_dish_types';
 
+    protected const PRICE_HISTORY = 'dish_price_histories';
+
     protected $table = self::TABLE;
 
     // Primary key of the table.
@@ -254,6 +256,18 @@ class Dish extends Model
         );
     }
 
+    // The price changes of one dish, newest first, with who made each (null once that account is gone).
+    public static function priceHistory(int $dishId): Collection
+    {
+        return DB::table(self::PRICE_HISTORY . ' as h')
+            ->leftJoin('users as u', 'u.id', '=', 'h.changed_by')
+            ->where('h.dish_id', $dishId)
+            ->orderByDesc('h.dish_price_history_id')
+            ->select(['h.old_price', 'h.new_price', 'h.changed_at'])
+            ->selectRaw(User::fullNameSql('u') . ' as changed_by_name')
+            ->get();
+    }
+
     /* -------- Writes -------- */
 
     // Create a dish with its types and return its id.
@@ -333,13 +347,13 @@ class Dish extends Model
         return DB::transaction(function () use ($updates) {
             $ids = array_map(fn (array $update) => (int) $update['dish_id'], $updates);
 
-            $alive = 0;
+            $oldPrices = [];
 
             foreach (array_chunk($ids, 500) as $chunk) {
-                $alive += DB::table(self::TABLE)->whereIn('dish_id', $chunk)->whereNull('deleted_at')->lockForUpdate()->count();
+                $oldPrices += DB::table(self::TABLE)->whereIn('dish_id', $chunk)->whereNull('deleted_at')->lockForUpdate()->pluck('price', 'dish_id')->all();
             }
 
-            if ($alive !== count(array_unique($ids))) {
+            if (count($oldPrices) !== count(array_unique($ids))) {
                 throw new DishGoneException();
             }
 
@@ -354,6 +368,8 @@ class Dish extends Model
                     [...array_diff(self::COLUMNS, ['image']), 'updated_at'],
                 );
             }
+
+            self::recordPriceChanges($oldPrices, array_column($updates, 'price', 'dish_id'));
 
             // The type links of the dishes whose types changed: one delete, one bulk insert.
             $retyped = array_values(array_filter($updates, fn (array $update) => $update['dish_types'] !== null));
@@ -381,10 +397,21 @@ class Dish extends Model
     // Update a dish; returns the number of changed rows (0 when it is gone).
     public static function updateDish(int $dishId, array $attributes): int
     {
-        $changed = DB::table(self::TABLE)
-            ->where('dish_id', $dishId)
-            ->whereNull('deleted_at')
-            ->update(self::values($attributes) + ['updated_at' => now()]);
+        // One transaction with the row locked, so two saves at once cannot log the same old price.
+        $changed = DB::transaction(function () use ($dishId, $attributes) {
+            $oldPrice = DB::table(self::TABLE)->where('dish_id', $dishId)->whereNull('deleted_at')->lockForUpdate()->value('price');
+
+            $changed = DB::table(self::TABLE)
+                ->where('dish_id', $dishId)
+                ->whereNull('deleted_at')
+                ->update(self::values($attributes) + ['updated_at' => now()]);
+
+            if ($changed > 0 && array_key_exists('price', $attributes)) {
+                self::recordPriceChanges([$dishId => $oldPrice], [$dishId => $attributes['price']]);
+            }
+
+            return $changed;
+        });
 
         // Only touch the types when they were part of this update.
         if (array_key_exists('dish_types', $attributes)) {
@@ -424,6 +451,23 @@ class Dish extends Model
     }
 
     /* -------- Internals -------- */
+
+    // One history row per price that really moved; both arrays are keyed by dish id.
+    protected static function recordPriceChanges(array $oldPrices, array $newPrices): void
+    {
+        $rows = [];
+        $now = now();
+
+        foreach ($newPrices as $dishId => $price) {
+            if (round((float) $oldPrices[$dishId], 2) !== round((float) $price, 2)) {
+                $rows[] = ['dish_id' => $dishId, 'old_price' => $oldPrices[$dishId], 'new_price' => $price, 'changed_by' => auth()->id(), 'changed_at' => $now];
+            }
+        }
+
+        foreach (array_chunk($rows, 100) as $chunk) {
+            DB::table(self::PRICE_HISTORY)->insert($chunk);
+        }
+    }
 
     // Replace the dish's types with this set.
     protected static function syncTypes(int $dishId, array $dishTypeIds): void

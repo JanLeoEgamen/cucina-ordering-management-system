@@ -13,16 +13,36 @@
     <div class="container mx-auto max-w-3xl space-y-8 px-4 py-6 sm:px-6 lg:px-8">
         <form id="announcement-form" method="POST" action="{{ route('announcements.store') }}"
               data-announcement-confirm
-              data-confirm-title="{{ __('Send this announcement?') }}"
-              data-confirm-text="{{ __('The people you chose will be notified. Once sent it cannot be taken back.') }}"
+              :data-confirm-title="when === 'later' ? @js(__('Schedule this announcement?')) : @js(__('Send this announcement now?'))"
+              :data-confirm-text="when === 'later' ? @js(__('The people you chose will be notified at the time you set. You can cancel it until then.')) : @js(__('The people you chose will be notified. Once sent it cannot be taken back.'))"
               data-confirm-yes="{{ __('Confirm') }}"
               data-confirm-no="{{ __('Cancel') }}"
               data-old-role_ids="{{ json_encode(array_map('intval', (array) old('role_ids', []))) }}"
               data-old-company_ids="{{ json_encode(array_map('intval', (array) old('company_ids', []))) }}"
-              x-data="{ audience: @js(old('audience', 'all')) }"
+              x-data="{ when: @js(old('when', '')), audience: @js(old('audience', 'all')) }"
               class="space-y-5 rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
             @csrf
 
+            {{-- Asked first: the rest of the form appears once this is answered. --}}
+            <fieldset>
+                <legend class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ __('When should it be sent?') }}</legend>
+                <div class="mt-2 grid gap-3 sm:grid-cols-2">
+                    @foreach (['now' => [__('Announce now'), __('People are notified right away.')], 'later' => [__('Schedule announcement'), __('Pick the date and time to send it.')]] as $value => [$heading, $hint])
+                        <label class="flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition"
+                               :class="when === '{{ $value }}' ? 'border-indigo-600 ring-1 ring-indigo-600' : 'border-gray-200 dark:border-gray-600'">
+                            <input type="radio" name="when" value="{{ $value }}" x-model="when" required
+                                   class="mt-0.5 border-gray-300 text-indigo-600 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-700">
+                            <span>
+                                <span class="block text-sm font-semibold text-gray-900 dark:text-white">{{ $heading }}</span>
+                                <span class="block text-sm text-gray-500 dark:text-gray-400">{{ $hint }}</span>
+                            </span>
+                        </label>
+                    @endforeach
+                </div>
+                <x-input-error :messages="$errors->get('when')" class="mt-2" />
+            </fieldset>
+
+            <div x-show="when" x-cloak class="space-y-5">
             <div>
                 <label for="title" class="{{ $label }}">{{ __('Title') }}</label>
                 <input type="text" id="title" name="title" value="{{ old('title') }}" maxlength="160" required class="mt-1 {{ $input }}">
@@ -39,11 +59,11 @@
             <fieldset>
                 <legend class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ __('Recipients') }}</legend>
                 <div class="mt-2 flex flex-wrap gap-x-6 gap-y-2">
-                    @foreach (['all' => __('Everyone'), 'roles' => __('By role'), 'companies' => __('By company')] as $value => $label)
+                    @foreach (['all' => __('Everyone'), 'roles' => __('By role'), 'companies' => __('By company')] as $value => $text)
                         <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
                             <input type="radio" name="audience" value="{{ $value }}" x-model="audience"
                                    class="border-gray-300 text-indigo-600 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-700">
-                            {{ $label }}
+                            {{ $text }}
                         </label>
                     @endforeach
                 </div>
@@ -60,31 +80,31 @@
             </fieldset>
 
             {{-- A date field (the app's calendar) and a time field, as on the session form. --}}
-            <div>
+            <div x-show="when === 'later'" x-cloak>
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
-                        <label for="send_date" class="{{ $label }}">{{ __('Send Date (optional)') }}</label>
+                        <label for="send_date" class="{{ $label }}">{{ __('Send Date') }}</label>
                         <div class="mt-1">
                             <input type="date" id="send_date" name="send_date" value="{{ old('send_date') }}" min="{{ now()->toDateString() }}" class="{{ $input }}">
                         </div>
                         <x-input-error :messages="$errors->get('send_date')" class="mt-2" />
                     </div>
                     <div>
-                        <label for="send_time" class="{{ $label }}">{{ __('Send Time (optional)') }}</label>
+                        <label for="send_time" class="{{ $label }}">{{ __('Send Time') }}</label>
                         <div class="mt-1">
                             <input type="time" id="send_time" name="send_time" value="{{ old('send_time') }}" class="{{ $input }}">
                         </div>
                         <x-input-error :messages="$errors->get('send_time')" class="mt-2" />
                     </div>
                 </div>
-                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ __('Leave both empty to send now.') }}</p>
             </div>
 
             <div class="flex justify-end">
                 <button type="submit"
                         class="inline-flex w-full items-center justify-center rounded-full bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-300 disabled:opacity-50 sm:w-auto dark:focus:ring-indigo-800">
-                    {{ __('Send announcement') }}
+                    <span x-text="when === 'later' ? @js(__('Schedule announcement')) : @js(__('Announce now'))"></span>
                 </button>
+            </div>
             </div>
         </form>
 

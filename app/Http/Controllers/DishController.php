@@ -107,6 +107,8 @@ class DishController extends Controller implements HasMiddleware
         // view drawer prints the chips.
         $dish->dish_types = Dish::typesOfDish((int) $id);
 
+        $dish->price_history = Dish::priceHistory((int) $id);
+
         // The view drawer shows the same badge the table renders, so its markup
         // is not written a second time in JavaScript.
         $dish->status = $this->statusBadge((bool) $dish->is_active);
