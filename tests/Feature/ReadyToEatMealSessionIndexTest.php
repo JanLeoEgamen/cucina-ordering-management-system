@@ -30,6 +30,19 @@ class ReadyToEatMealSessionIndexTest extends TestCase
         }
     }
 
+    public function test_a_session_lists_its_dishes_for_the_calendar_card(): void
+    {
+        $dish = \App\Models\ReadyToEatMealSessionDish::factory()->create(['available_stock' => 3, 'reserved_stock' => 2]);
+
+        $row = $this->actingAs($this->superAdmin())
+            ->getJson(route('ready-to-eat-meal-sessions.index'), ['X-Requested-With' => 'XMLHttpRequest'])
+            ->assertOk()
+            ->json('data.0');
+
+        $this->assertSame([3, 2], [(int) $row['dishes'][0]['left'], (int) $row['dishes'][0]['ordered']]);
+        $this->assertSame((int) $dish->ready_to_eat_meal_session_id, (int) $row['ready_to_eat_meal_session_id']);
+    }
+
     public function test_every_session_row_carries_what_the_calendar_reads(): void
     {
         $session = ReadyToEatMealSession::factory()->create();

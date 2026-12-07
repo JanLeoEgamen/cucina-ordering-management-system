@@ -1,7 +1,7 @@
 {{-- The month calendar beside a sessions list, always on show. Filled by resources/js/ui/session-calendar.js
      from the same rows the table holds (so the search box and the status filter apply to it too).
      A session is a chip (its start time) on its day and links to its page. --}}
-<div data-session-calendar {{ $attributes->class('rounded-2xl border border-gray-200 bg-white p-3 shadow-card dark:border-gray-700 dark:bg-gray-800') }}>
+<div data-session-calendar {{ $attributes->class('relative rounded-2xl border border-gray-200 bg-white p-3 shadow-card dark:border-gray-700 dark:bg-gray-800') }}>
     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
             <button type="button" data-cal-nav="prev" aria-label="{{ __('Previous month') }}"
@@ -29,4 +29,8 @@
         <div data-calendar-weekdays class="grid grid-cols-7 bg-gray-50 text-center text-[11px] font-semibold uppercase text-gray-500 dark:bg-gray-700/50 dark:text-gray-300"></div>
         <div data-calendar-grid class="grid grid-cols-7 gap-px bg-gray-200 dark:bg-gray-700"></div>
     </div>
+
+    {{-- The hovered or focused session's details. --}}
+    <div data-calendar-card id="session-calendar-card" role="tooltip"
+         class="pointer-events-none absolute z-30 hidden w-72 rounded-xl border border-gray-200 bg-white p-3 text-left text-xs text-gray-600 shadow-lg dark:border-gray-600 dark:bg-gray-900 dark:text-gray-300"></div>
 </div>

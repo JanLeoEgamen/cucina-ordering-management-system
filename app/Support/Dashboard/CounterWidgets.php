@@ -27,6 +27,8 @@ class CounterWidgets
     {
         $kinds = collect(ReadyToEatMealSession::KINDS)->filter(fn (array $kind) => $user->can('view ' . $kind['resource']));
 
+        $dishes = ReadyToEatMealSession::dishesBySession();
+
         $rows = ReadyToEatMealSession::getAll()
             ->whereIn('session_type', $kinds->keys()->all())
             ->map(fn (object $session) => [
@@ -34,6 +36,8 @@ class CounterWidgets
                 'start_time' => $session->start_time,
                 'end_time' => $session->end_time,
                 'orders_count' => (int) $session->orders_count,
+                'created_by_name' => $session->created_by_name,
+                'dishes' => $dishes[$session->ready_to_eat_meal_session_id] ?? [],
                 'kind' => $kinds[$session->session_type]['name'],
                 'mark' => $session->session_type === ReadyToEatMealSession::SNACK_CART ? 'SC' : '',
                 // The shape the calendar reads from the sessions tables.

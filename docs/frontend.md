@@ -185,4 +185,4 @@ A button in a page header uses `.header-pill` (shape) plus `.header-pill-quiet` 
 
 **Page search** (`<x-ui.quick-links>`, `view quick-links`): the top bar (and phone drawer) box that jumps to a page. It reads name, icon and group from the sidebar links, so a new sidebar link is searchable with no extra step. Ctrl+K / Cmd+K focuses the desktop one; results soft-navigate.
 
-- `dashboard-calendar.js` (in `resources/js/pages/`): the dashboard's session calendar widget. Rows travel in `data-calendar-rows`; drawn by `ui/session-calendar.js` (`initSessionCalendar(getRows)`, returns the redraw function). Snack cart chips are marked `SC`.
+- `dashboard-calendar.js` (in `resources/js/pages/`): the dashboard's session calendar widget. Rows travel in `data-calendar-rows`; drawn by `ui/session-calendar.js` (`initSessionCalendar(getRows)`, returns the redraw function). Snack cart chips are marked `SC`. Hovering or focusing a chip shows a card (status, orders, creator, each dish's plates left / ordered, first 8) from the row's `dishes` (`ReadyToEatMealSession::dishesBySession()`). Pre-order rows carry no `dishes`, so their card has no dish list.

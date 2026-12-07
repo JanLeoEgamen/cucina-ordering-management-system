@@ -8,6 +8,12 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;',
 }[character]));
 
+// The table feed arrives HTML escaped, the dashboard's rows do not: undo once, so escapeHtml
+// does not double it.
+const text = (value) => escapeHtml(String(value ?? '').replace(/&(lt|gt|quot|#039|amp);/g, (entity, name) => ({
+    lt: '<', gt: '>', quot: '"', '#039': "'", amp: '&',
+}[name])));
+
 // 08:00:00 -> 08:00
 const shortTime = (value) => String(value ?? '').slice(0, 5);
 
@@ -43,6 +49,55 @@ export const initSessionCalendar = (getRows) => {
     // the permission, then the chip is plain text).
     const pageUrlOfRow = (row) => (String(row.action ?? '').match(/href="([^"]+)"/)?.[1] ?? '').replace(/&amp;/g, '&');
 
+    // The rows on show, so a chip can name its own by position.
+    let drawn = [];
+
+    const card = calendarElement.querySelector('[data-calendar-card]');
+
+    const cardTemplate = (row) => {
+        const orders = Number(row.orders_count ?? 0);
+        const dishes = row.dishes ?? [];
+        // shortcut: the card ignores the pointer so it cannot scroll; a long menu is cut off.
+        const lines = dishes.slice(0, 8).map((dish) => '<li class="flex justify-between gap-3 py-0.5">'
+            + '<span class="min-w-0 truncate text-gray-900 dark:text-white">' + text(dish.name) + '</span>'
+            + '<span class="shrink-0 tabular-nums">' + (Number(dish.left) === 0 ? 'Sold out' : Number(dish.left) + ' left')
+            + ' · ' + Number(dish.ordered) + ' ordered</span></li>').join('')
+            + (dishes.length > 8 ? '<li class="py-0.5">+' + (dishes.length - 8) + ' more</li>' : '');
+
+        return '<p class="text-sm font-semibold tabular-nums text-gray-900 dark:text-white">'
+            + text((row.kind ? row.kind + ' · ' : '') + shortTime(row.start_time) + '–' + shortTime(row.end_time)) + '</p>'
+            + '<p class="capitalize">' + text(statusOfRow(row)) + ' · ' + orders + ' order' + (orders === 1 ? '' : 's') + '</p>'
+            + (row.created_by_name ? '<p>By ' + text(row.created_by_name) + '</p>' : '')
+            + (row.dishes ? '<ul class="mt-2 border-t border-gray-100 pt-2 dark:border-gray-700">' + (lines || '<li>No dishes</li>') + '</ul>' : '');
+    };
+
+    const hideCard = () => card.classList.add('hidden');
+
+    const showCard = (event) => {
+        const chip = event.target.closest('[data-cal-session]');
+
+        if (!chip) {
+            return;
+        }
+
+        card.innerHTML = cardTemplate(drawn[chip.dataset.calSession]);
+        card.classList.remove('hidden');
+
+        const box = calendarElement.getBoundingClientRect();
+        const at = chip.getBoundingClientRect();
+        const left = at.left - box.left + (at.width - card.offsetWidth) / 2;
+        // Below the chip, or above it when the window has no room below.
+        const above = at.bottom + card.offsetHeight + 8 > window.innerHeight && at.top > card.offsetHeight + 8;
+
+        card.style.left = Math.max(0, Math.min(left, box.width - card.offsetWidth)) + 'px';
+        card.style.top = (above ? at.top - box.top - card.offsetHeight - 4 : at.bottom - box.top + 4) + 'px';
+    };
+
+    calendarElement.addEventListener('mouseover', showCard);
+    calendarElement.addEventListener('focusin', showCard);
+    calendarElement.addEventListener('mouseout', hideCard);
+    calendarElement.addEventListener('focusout', hideCard);
+
     const chipTemplate = (row) => {
         const status = statusOfRow(row);
         const orders = Number(row.orders_count ?? 0);
@@ -50,12 +105,13 @@ export const initSessionCalendar = (getRows) => {
         const classes = 'mt-0.5 block truncate rounded px-1 py-0.5 text-center text-[11px] font-medium tabular-nums leading-4 transition ' + (CHIP_CLASSES[status] ?? CHIP_CLASSES.ended);
         const label = shortTime(row.start_time) + '–' + shortTime(row.end_time);
         const title = (row.kind ? row.kind + ' · ' : '') + label + ' · ' + orders + ' order' + (orders === 1 ? '' : 's') + ' · ' + status;
+        const hover = ' data-cal-session="' + (drawn.push(row) - 1) + '" aria-label="' + escapeHtml(title) + '" aria-describedby="session-calendar-card"';
         // row.kind / row.mark: only the dashboard, which shows both kinds of session together.
         const inner = escapeHtml(shortTime(row.start_time) + (row.mark ? ' ' + row.mark : ''));
 
         return url !== ''
-            ? '<a href="' + escapeHtml(url) + '" title="' + escapeHtml(title) + '" class="' + classes + '">' + inner + '</a>'
-            : '<span title="' + escapeHtml(title) + '" class="' + classes + '">' + inner + '</span>';
+            ? '<a href="' + escapeHtml(url) + '"' + hover + ' class="' + classes + '">' + inner + '</a>'
+            : '<span tabindex="0"' + hover + ' class="' + classes + '">' + inner + '</span>';
     };
 
     const renderCalendar = () => {
@@ -95,6 +151,9 @@ export const initSessionCalendar = (getRows) => {
         const first = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1);
         const todayKey = dayKey(new Date());
         const cells = [];
+
+        drawn = [];
+        hideCard();
 
         for (let index = 0; index < 42; index += 1) {
             const date = new Date(first.getFullYear(), first.getMonth(), 1 - first.getDay() + index);
