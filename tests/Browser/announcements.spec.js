@@ -12,6 +12,8 @@ test('staff schedule an announcement for a role, cancel it, then send one now', 
     const form = page.locator('#announcement-form');
     const history = page.locator('section[aria-labelledby="announcement-history"]');
 
+    await expect(form.locator('#title')).toBeHidden();
+    await form.getByRole('radio', { name: /^Schedule announcement/ }).check();
     await form.locator('#title').fill('Holiday');
     await form.locator('#message').fill('Closed on Friday.');
     await form.getByLabel('By role').check();
@@ -30,7 +32,7 @@ test('staff schedule an announcement for a role, cancel it, then send one now', 
     await times.getByRole('listbox', { name: 'AM or PM' }).getByRole('option', { name: 'PM' }).click();
     await times.getByRole('button', { name: 'Done' }).click();
     await expect(form.locator('#send_time')).toHaveValue('21:30');
-    await form.getByRole('button', { name: 'Send announcement' }).click();
+    await form.getByRole('button', { name: 'Schedule announcement' }).click();
     await page.locator('button[data-confirm-yes]').click();
 
     await expect(history).toContainText('Roles: Customer');
@@ -40,9 +42,10 @@ test('staff schedule an announcement for a role, cancel it, then send one now', 
     await page.locator('button[data-confirm-yes]').click();
     await expect(history).toContainText('Nothing has been announced yet.');
 
+    await form.getByRole('radio', { name: /^Announce now/ }).check();
     await form.locator('#title').fill('Hello');
     await form.locator('#message').fill('First announcement.');
-    await form.getByRole('button', { name: 'Send announcement' }).click();
+    await form.getByRole('button', { name: 'Announce now' }).click();
     await page.locator('button[data-confirm-yes]').click();
 
     await expect(history).toContainText('Everyone');

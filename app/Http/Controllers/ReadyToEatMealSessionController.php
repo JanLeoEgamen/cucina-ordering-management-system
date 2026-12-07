@@ -43,8 +43,11 @@ class ReadyToEatMealSessionController extends Controller implements HasMiddlewar
     public function index(Request $request)
     {
         if ($request->ajax()) {
+            $dishes = ReadyToEatMealSession::dishesBySession();
+
             return DataTables::collection(ReadyToEatMealSession::getAll()->where('session_type', static::TYPE)->values())
                 ->skipPaging()
+                ->addColumn('dishes', fn (object $session) => $dishes[$session->ready_to_eat_meal_session_id] ?? [])
                 ->addColumn('status', fn (object $session) => $this->sessionBadge($session->status))
                 ->addColumn('action', function (object $session) {
                     $view = 'mx-0.5 rounded-full border border-gray-200 px-3 py-1.5 font-medium text-slate-600 dark:border-gray-600 transition hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-300 dark:text-slate-400 dark:hover:bg-slate-700/40 dark:hover:text-slate-200';

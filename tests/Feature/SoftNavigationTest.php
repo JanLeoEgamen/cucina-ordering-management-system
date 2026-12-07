@@ -42,7 +42,7 @@ class SoftNavigationTest extends TestCase
     {
         $views = '';
 
-        foreach (glob(base_path('resources/views/*/*.blade.php')) as $view) {
+        foreach (array_merge(glob(base_path('resources/views/*/*.blade.php')), glob(base_path('resources/views/dashboard/widgets/*.blade.php'))) as $view) {
             $views .= file_get_contents($view);
         }
 

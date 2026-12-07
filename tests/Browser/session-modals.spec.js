@@ -13,6 +13,7 @@ for (const [path, kind] of [['/ready-to-eat-meal-sessions', 'ready-to-eat-meal-s
         const edit = dialog(page, `#edit-${kind}-form`);
         const confirm = dialog(page, '#save-modal-button');
 
+        await page.locator(`#${kind}s-table [data-row-menu-toggle]`).first().click();
         await page.locator(`#${kind}s-table [data-row-action="edit"]`).first().click();
         await expect(edit).toHaveAttribute('aria-hidden', 'false');
 

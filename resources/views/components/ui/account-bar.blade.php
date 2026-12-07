@@ -56,6 +56,9 @@
                   class="absolute -right-1 -top-1 hidden min-w-[1.25rem] rounded-full bg-accent px-1 text-center text-[11px] font-semibold leading-5 text-accent-on ring-2 ring-gray-50 dark:ring-gray-900">0</span>
         </button>
 
+        {{-- A new arrival, announced here (notifications.js). In the page from the start, so a screen reader hears it. --}}
+        <div data-notif-popup role="status" class="absolute inset-x-4 top-full z-50 mt-2 origin-top-right sm:inset-x-auto sm:right-0 sm:top-auto sm:w-80"></div>
+
         <div id="{{ $id }}-notifications" data-notif-panel
              data-menu-panel data-open="false" :data-open="open ? 'true' : 'false'" :aria-hidden="open ? 'false' : 'true'"
              class="{{ $panel }} inset-x-4 top-full origin-top-right sm:inset-x-auto sm:right-0 sm:top-auto sm:w-[24rem]">

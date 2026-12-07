@@ -1,7 +1,8 @@
 /**
  * The notification bell (the top right corner of every page, <x-ui.account-bar>): keeps the
- * unread badge up to date, swings the bell and pops a toast when something new arrives, and
- * fills the panel under the bell with the latest few notifications.
+ * unread badge up to date, announces a new arrival (a popup under the bell + a swing; the bell
+ * also swings every few seconds while anything is unread), and fills the panel under the bell
+ * with the latest few notifications.
  *
  * Loaded on every page (resources/js/app.js) but it does nothing unless the layout
  * drew a badge (`[data-notif-badge]`; the page has two bells, the phone's and the desktop's,
@@ -18,11 +19,13 @@
  *   - the panel's list is read ONLY when the panel is opened (`notif-open`, sent by the bell
  *     button), and again when something new arrives while it is open: `?recent=1`.
  */
-import { showToast } from './toast';
 import { leaveToLogin } from './session-guard';
 
 const POLL_MS = 1000;
-const MAX_TOASTS = 3;
+// How long the popup of a new arrival stays (longer while pointed at or focused).
+const POPUP_MS = 7000;
+// How often the bell swings again while something is unread.
+const REMIND_MS = 5000;
 
 // A notification row of the panel. Built with textContent, never innerHTML: the title and
 // body are text, whatever they contain.
@@ -76,6 +79,7 @@ const start = () => {
     const url = badges[0].dataset.feedUrl;
     const panels = [...document.querySelectorAll('[data-notif-panel]')];
     const icons = [...document.querySelectorAll('[data-notif-icon]')];
+    const popups = [...document.querySelectorAll('[data-notif-popup]')];
 
     // null until the first answer: the first call must not toast what was already there.
     let newest = null;
@@ -83,6 +87,7 @@ const start = () => {
     let timer = null;
     let unreadNow = 0;
     let panelOpened = false;
+    let popupTimer = null;
 
     const paint = (unread) => {
         // Not on the first answer: a page load must not bump what was already there.
@@ -107,15 +112,50 @@ const start = () => {
         }
     };
 
-    // The bell swings once; the class is taken off again so the next arrival can swing it.
+    // One shared function, so the hidden bell (its animation never ends) does not pile up listeners.
+    const stopRing = (event) => event.currentTarget.classList.remove('animate-bell-ring');
+
+    // The bell swings once; the class is taken off again so it can swing the next time.
     const ring = () => {
         for (const icon of icons) {
             icon.classList.remove('animate-bell-ring');
             // Reading offsetWidth restarts the animation when it was still running.
             void icon.offsetWidth;
             icon.classList.add('animate-bell-ring');
-            icon.addEventListener('animationend', () => icon.classList.remove('animate-bell-ring'), { once: true });
+            icon.addEventListener('animationend', stopRing, { once: true });
         }
+    };
+
+    const hidePopup = () => {
+        clearTimeout(popupTimer);
+        popups.forEach((popup) => popup.replaceChildren());
+    };
+
+    const hidePopupLater = () => {
+        clearTimeout(popupTimer);
+        popupTimer = setTimeout(() => {
+            if (popups.some((popup) => popup.matches(':hover, :focus-within'))) {
+                hidePopupLater();
+            } else {
+                hidePopup();
+            }
+        }, POPUP_MS);
+    };
+
+    // The newest arrival, shown under the bell; the others of the same poll are only counted.
+    const announce = (items) => {
+        for (const popup of popups) {
+            const card = document.createElement('ul');
+            card.className = 'animate-pop overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-card-lift dark:border-gray-700 dark:bg-gray-800';
+            card.append(buildRow({
+                ...items[items.length - 1],
+                unread: true,
+                time: items.length > 1 ? '+' + (items.length - 1) + ' more' : 'Just now',
+            }));
+            popup.replaceChildren(card);
+        }
+
+        hidePopupLater();
     };
 
     const showList = (recent) => {
@@ -180,17 +220,14 @@ const start = () => {
 
             paint(Number(payload.unread ?? 0));
 
-            // A toast for what arrived while this page was open (the newest ones
-            // only: a long absence must not fill the screen). They come one after
-            // another, and the bell swings with each, so none is missed.
-            for (const item of items.slice(-MAX_TOASTS)) {
-                showToast(item.title, 'success', ring);
-            }
-
             if (items.length > 0) {
-                // The panel is open right now: show the new one in it at once.
+                ring();
+
+                // With the panel open, the new one shows in it; otherwise it pops up under the bell.
                 if (panelOpened && panelIsOpen()) {
                     loadRecent();
+                } else {
+                    announce(items);
                 }
             }
 
@@ -241,7 +278,10 @@ const start = () => {
     });
 
     // The bell button sends this when it opens the panel.
-    document.addEventListener('notif-open', loadRecent);
+    document.addEventListener('notif-open', () => {
+        hidePopup();
+        loadRecent();
+    });
 
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden) {
@@ -253,6 +293,12 @@ const start = () => {
 
     refresh();
     schedule();
+
+    setInterval(() => {
+        if (unreadNow > 0 && !document.hidden) {
+            ring();
+        }
+    }, REMIND_MS);
 };
 
 if (document.readyState === 'loading') {

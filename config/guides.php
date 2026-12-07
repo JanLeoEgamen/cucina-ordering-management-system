@@ -98,8 +98,8 @@ return [
     'ready-to-eat-meal-sessions.show' => [
         'title' => 'Ready-To-Eat Meal Session',
         'steps' => [
-            ['Read the totals', 'The top of the page sums up the session: its date and hours, how many orders came in, the items sold and the sales so far.', 'Dishes and Stock', ['card', 'Dec 1', 'Live', ['Orders|34', 'Items Sold|58', 'Sales|₱ 5,230'], null]],
-            ['Watch the stock', 'Open Dishes and Stock to see how many plates are left and how many were sold for each dish. A dish at zero is sold out and cannot be ordered.', 'Dishes and Stock', ['card', 'Stock', null, ['Chicken Adobo|3 left', 'Pancit|Sold out'], null]],
+            ['Read the totals', 'The session summary shows: its date and hours, how many orders came in, the items sold and the sales so far.', 'Dishes and Stock', ['card', 'Dec 1', 'Live', ['Orders|34', 'Items Sold|58', 'Sales|₱ 5,230'], null]],
+            ['Watch the stock', 'Dishes and Stock shows how many plates are left and how many were sold for each dish. A dish at zero is sold out and cannot be ordered.', 'Dishes and Stock', ['card', 'Stock', null, ['Chicken Adobo|3 left', 'Pancit|Sold out'], null]],
             ['Handle each order', 'Search and filter the orders of this session, then open one to verify its payment, complete it or cancel it.', 'View order', ['list', 'maria', 'row', ['ORD-1042|Pending', 'ORD-1038|Completed'], null]],
             ['Tell customers it is ready', 'One press notifies every waiting order that is paid in cash or already verified. Each order is announced only once, so you cannot notify anyone twice.', 'Ready for Pick up', ['card', 'Waiting orders', '5', ['ORD-1042|Cash', 'ORD-1040|Verified'], 'Customers notified'], 'complete orders'],
             ['Close the window', 'End the session early to stop new orders. Only the person who opened it can do this, and orders already placed are kept.', 'End Session', ['card', 'Dec 1', 'Live', ['Open until|12:00'], 'Session ended'], 'end ready-to-eat-meal-sessions'],
@@ -119,7 +119,7 @@ return [
     'snack-cart-sessions.show' => [
         'title' => 'Snack Cart Session',
         'steps' => [
-            ['Read the totals', 'The top of the page sums up the session: its date and hours, how many orders came in, the items sold and the sales so far.', 'Dishes and Stock', ['card', 'Dec 1', 'Live', ['Orders|34', 'Items Sold|58', 'Sales|₱ 5,230'], null]],
+            ['Read the totals', 'The session summary shows: its date and hours, how many orders came in, the items sold and the sales so far.', 'Dishes and Stock', ['card', 'Dec 1', 'Live', ['Orders|34', 'Items Sold|58', 'Sales|₱ 5,230'], null]],
             ['Handle each order', 'Open an order to verify its payment, complete it when it is collected, or cancel it.', 'View order', ['list', 'maria', 'row', ['ORD-1042|Pending', 'ORD-1038|Completed'], null]],
             ['Close the window', 'End the session early to stop new orders. Only the person who opened it can do this, and orders already placed are kept.', 'End Session', ['card', 'Dec 1', 'Live', ['Open until|12:00'], 'Session ended'], 'end snack-cart-sessions'],
         ],

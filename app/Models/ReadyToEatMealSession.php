@@ -78,6 +78,23 @@ class ReadyToEatMealSession extends Model
             }));
     }
 
+    // Each session's dishes and stock, keyed by session id: the calendar's hover card.
+    // shortcut: every session's dishes travel with the page; send a window once there are thousands.
+    public static function dishesBySession(): Collection
+    {
+        return TableCache::remember([self::TABLE_SESSION_DISH, 'dishes'], 'ready_to_eat_meal_session.dishes', fn () => DB::table(self::TABLE_SESSION_DISH)
+            ->join('dishes', 'dishes.dish_id', '=', self::TABLE_SESSION_DISH . '.dish_id')
+            ->whereNull(self::TABLE_SESSION_DISH . '.deleted_at')
+            ->orderBy('dishes.dish_name')
+            ->get(['ready_to_eat_meal_session_id', 'dish_name', 'available_stock', 'reserved_stock'])
+            ->groupBy('ready_to_eat_meal_session_id')
+            ->map(fn (Collection $rows) => $rows->map(fn (object $row) => [
+                'name' => $row->dish_name,
+                'left' => (int) $row->available_stock,
+                'ordered' => (int) $row->reserved_stock,
+            ])->values()->all()));
+    }
+
     // The query behind getAll().
     protected static function loadRows(): Collection
     {

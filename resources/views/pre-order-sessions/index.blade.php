@@ -16,49 +16,58 @@
     @endphp
 
     <div class="container mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-card dark:border-gray-700 dark:bg-gray-800">
-            {{-- Search, sort and filter (resources/js/ui/table-toolbar.js). A pre-order session is scheduled
-                 before its window opens, live inside it, and ended once its end time went past or its
-                 creator closed it by hand. The column numbers below are the table's columns. --}}
-            <x-ui.table-toolbar :export-title="__('Pre-Order Sessions')" :views="['table']" :sorts="[
-                [__('Date: newest first'), 1, 'desc'],
-                [__('Date: oldest first'), 1, 'asc'],
-                [__('Most orders'), 6, 'desc'],
-                [__('Most dishes'), 5, 'desc'],
-                [__('Highest minimum'), 4, 'desc'],
-                [__('Created by: A to Z'), 7, 'asc'],
-            ]">
-                <x-ui.filter-field :label="__('Status')">
-                    <select id="session-status-filter" aria-label="{{ __('Status') }}" class="{{ $filter }} sm:!w-full">
-                        <option value="">{{ __('All statuses') }}</option>
-                        <option value="scheduled">{{ __('Scheduled') }}</option>
-                        <option value="live">{{ __('Live') }}</option>
-                        <option value="ended">{{ __('Ended') }}</option>
-                    </select>
-                </x-ui.filter-field>
-            </x-ui.table-toolbar>
+        <div class="grid grid-cols-1 items-start gap-4 2xl:grid-cols-[minmax(0,1fr)_22rem]">
+            <div class="min-w-0 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-card dark:border-gray-700 dark:bg-gray-800">
+                {{-- Search, sort and filter (resources/js/ui/table-toolbar.js). A pre-order session is scheduled
+                     before its window opens, live inside it, and ended once its end time went past or its
+                     creator closed it by hand. The column numbers below are the table's columns. --}}
+                <x-ui.table-toolbar :export-title="__('Pre-Order Sessions')" :views="['table', 'card']" :sorts="[
+                    [__('Date: newest first'), 1, 'desc'],
+                    [__('Date: oldest first'), 1, 'asc'],
+                    [__('Most orders'), 6, 'desc'],
+                    [__('Most dishes'), 5, 'desc'],
+                    [__('Highest minimum'), 4, 'desc'],
+                    [__('Created by: A to Z'), 7, 'asc'],
+                ]">
+                    <x-ui.filter-field :label="__('Status')">
+                        <select id="session-status-filter" aria-label="{{ __('Status') }}" class="{{ $filter }} sm:!w-full">
+                            <option value="">{{ __('All statuses') }}</option>
+                            <option value="scheduled">{{ __('Scheduled') }}</option>
+                            <option value="live">{{ __('Live') }}</option>
+                            <option value="ended">{{ __('Ended') }}</option>
+                        </select>
+                    </x-ui.filter-field>
+                </x-ui.table-toolbar>
 
-            {{-- Rows come from this route's AJAX response (client side table);
-                 `data-endpoint` is read by resources/js/pages/pre-order-sessions.js. --}}
-            <table id="pre-order-sessions-table"
-                   data-endpoint="{{ route('pre-order-sessions.index') }}"
-                   class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                <thead class="bg-gray-50/70 dark:bg-gray-900/40">
-                    <tr>
-                        <th scope="col" data-no-export class="{{ $th }} w-12">#</th>
-                        <th scope="col" class="{{ $th }}">{{ __('Date') }}</th>
-                        <th scope="col" class="{{ $th }}">{{ __('Time') }}</th>
-                        <th scope="col" class="{{ $th }} hidden md:table-cell">{{ __('Title') }}</th>
-                        <th scope="col" class="{{ $th }} hidden sm:table-cell">{{ __('Min. Plates') }}</th>
-                        <th scope="col" class="{{ $th }} hidden sm:table-cell">{{ __('Dishes') }}</th>
-                        <th scope="col" class="{{ $th }} hidden sm:table-cell">{{ __('Orders') }}</th>
-                        <th scope="col" class="{{ $th }} hidden md:table-cell">{{ __('Created By') }}</th>
-                        <th scope="col" class="{{ $th }} hidden sm:table-cell">{{ __('Status') }}</th>
-                        <th scope="col" data-no-export class="{{ $th }} text-right">{{ __('Actions') }}</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-gray-100 bg-white dark:divide-gray-700 dark:bg-gray-800"></tbody>
-            </table>
+                {{-- Rows come from this route's AJAX response (client side table);
+                     `data-endpoint` is read by resources/js/pages/pre-order-sessions.js. --}}
+                <table id="pre-order-sessions-table"
+                       data-endpoint="{{ route('pre-order-sessions.index') }}"
+                       class="dt-compact min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                    <thead class="bg-gray-50/70 dark:bg-gray-900/40">
+                        <tr>
+                            <th scope="col" data-no-export class="{{ $th }} w-12 2xl:hidden">#</th>
+                            <th scope="col" class="{{ $th }}">{{ __('Date') }}</th>
+                            <th scope="col" class="{{ $th }}">{{ __('Time') }}</th>
+                            <th scope="col" class="{{ $th }} hidden md:table-cell">{{ __('Title') }}</th>
+                            <th scope="col" class="{{ $th }} hidden sm:table-cell">{{ __('Min. Plates') }}</th>
+                            <th scope="col" class="{{ $th }} hidden sm:table-cell">{{ __('Dishes') }}</th>
+                            <th scope="col" class="{{ $th }} hidden sm:table-cell">{{ __('Orders') }}</th>
+                            <th scope="col" class="{{ $th }} hidden md:table-cell 2xl:hidden">{{ __('Created By') }}</th>
+                            <th scope="col" class="{{ $th }} hidden sm:table-cell">{{ __('Status') }}</th>
+                            <th scope="col" data-no-export class="{{ $th }} text-right">{{ __('Actions') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100 bg-white dark:divide-gray-700 dark:bg-gray-800"></tbody>
+                </table>
+
+                {{-- Card grid for the card view; populated by resources/js/pages/pre-order-sessions.js --}}
+                <div id="pre-order-sessions-cards"
+                     class="hidden grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-2"
+                     data-empty="{{ __('No data available yet') }}"></div>
+            </div>
+
+            <x-ui.session-calendar />
         </div>
     </div>
 

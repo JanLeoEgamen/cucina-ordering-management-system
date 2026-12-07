@@ -8,7 +8,7 @@
  *
  * Flow:
  *   #create-ready-to-eat-meal-session        -> the three step "Add Session" modal (ui/session-wizard.js)
- *   [data-view-mode]             -> table, card grid or month calendar
+ *   [data-view-mode]             -> table or card grid (the calendar beside them is ui/session-calendar.js)
  *   View                         -> a plain link to the session page (ready-to-eat-meal-session-show.js)
  *   [data-row-action=edit]       -> GET the session, fill the edit form, open it
  *   [data-row-action=end]        -> confirmation, then POST .../end
@@ -18,7 +18,9 @@
  */
 import DataTable from 'datatables.net-dt';
 import { initImportWizard } from '../ui/import-wizard';
+import { initSessionCalendar, statusOfRow } from '../ui/session-calendar';
 import { initSessionWizard } from '../ui/session-wizard';
+import { initRowMenus, rowMenuHtml } from '../ui/row-menu';
 import { initTableToolbar } from '../ui/table-toolbar';
 import { showToast } from '../ui/toast';
 
@@ -72,6 +74,9 @@ const start = () => {
         ? '<span class="tabular-nums text-gray-600 dark:text-gray-300">' + Number(value ?? 0) + '</span>'
         : Number(value ?? 0));
 
+    // Behind a three dots menu: beside the calendar the buttons do not fit. Cards keep plain buttons.
+    const actionsCell = (value, type) => (type === 'display' ? rowMenuHtml(value, 'Actions') : value);
+
     const table = new DataTable(tableElement, {
         processing: true,
         serverSide: false,
@@ -110,12 +115,18 @@ const start = () => {
             { data: 'orders_count', className: 'hidden sm:table-cell', render: countCell },
             { data: 'created_by_name', className: 'hidden md:table-cell' },
             { data: 'status', className: 'hidden sm:table-cell' },
-            { data: 'action', orderable: false, searchable: false, className: 'whitespace-nowrap text-right' },
+            { data: 'action', orderable: false, searchable: false, className: 'whitespace-nowrap text-right', render: actionsCell },
         ],
     });
 
     // Search, sort and the filter dropdown above the table.
     initTableToolbar(table);
+    const drawCalendar = initSessionCalendar(() => table.rows({ search: 'applied' }).data().toArray());
+
+    if (drawCalendar) {
+        table.on('draw', drawCalendar);
+    }
+    initRowMenus();
 
     const reload = () => table.ajax.reload(null, false);
 
@@ -335,17 +346,11 @@ const start = () => {
      * The switch itself lives in the Blade view; this wires it up. Cards are
      * rendered from the current page of the table's filtered rows, so search,
      * page length and pagination keep working unchanged in both views. The
-     * calendar shows every filtered row (it ignores the page), so the paging
-     * controls are hidden while it is up. The
      * action buttons inside `row.action` already carry `data-row-action` and
      * their URLs, so the delegated listener below serves them from cards
      * exactly as it does from table rows.
      */
     const cardsElement = document.querySelector('#ready-to-eat-meal-sessions-cards');
-    const calendarElement = document.querySelector('#ready-to-eat-meal-sessions-calendar');
-    const calendarGrid = document.querySelector('#calendar-grid');
-    const calendarWeekdays = document.querySelector('#calendar-weekdays');
-    const calendarTitle = document.querySelector('#calendar-title');
     const viewButtons = Array.from(document.querySelectorAll('[data-view-mode]'));
     const VIEW_STORAGE_KEY = 'cucina.viewMode.orderSessions';
 
@@ -361,7 +366,7 @@ const start = () => {
 
     const phoneLayout = window.matchMedia('(max-width: 639px)').matches;
 
-    let viewMode = ['card', 'table', 'calendar'].includes(storedView)
+    let viewMode = ['card', 'table'].includes(storedView)
         ? storedView
         : (phoneLayout ? 'card' : 'table');
 
@@ -412,145 +417,19 @@ const start = () => {
         cardsElement.innerHTML = rows.map(cardTemplate).join('');
     };
 
-    /* ---- the calendar ---------------------------------------------------- */
-
-    // First day of the month on show; the month starts as the current one.
-    let calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-
-    const pad = (number) => String(number).padStart(2, '0');
-
-    // 2026-11-05 from a local date (not toISOString: that is UTC and can be a day off).
-    const dayKey = (date) => date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
-
-    // A chip is coloured by the session's status, which the server rendered
-    // as a badge carrying data-status.
-    const CHIP_CLASSES = {
-        live: 'bg-green-100 text-green-800 hover:bg-green-200 dark:bg-green-900/40 dark:text-green-300 dark:hover:bg-green-900/60',
-        scheduled: 'bg-blue-100 text-blue-800 hover:bg-blue-200 dark:bg-blue-900/40 dark:text-blue-300 dark:hover:bg-blue-900/60',
-        ended: 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600',
-    };
-
-    const statusOfRow = (row) => String(row.status ?? '').match(/data-status="([^"]+)"/)?.[1] ?? 'ended';
-
-    // The View link the server rendered in the row's actions (absent without
-    // the permission, then the chip is plain text).
-    const pageUrlOfRow = (row) => (String(row.action ?? '').match(/href="([^"]+)"/)?.[1] ?? '').replace(/&amp;/g, '&');
-
-    const chipTemplate = (row) => {
-        const status = statusOfRow(row);
-        const orders = Number(row.orders_count ?? 0);
-        const url = pageUrlOfRow(row);
-        const classes = 'mt-0.5 block truncate rounded px-1 py-0.5 text-[10px] leading-4 transition sm:text-xs ' + (CHIP_CLASSES[status] ?? CHIP_CLASSES.ended);
-        const label = shortTime(row.start_time) + '–' + shortTime(row.end_time);
-        const title = label + ' · ' + orders + ' order' + (orders === 1 ? '' : 's') + ' · ' + status;
-        const inner = '<span class="font-medium tabular-nums">' + escapeHtml(label) + '</span>'
-            + '<span class="hidden tabular-nums sm:inline"> · ' + orders + '</span>';
-
-        return url !== ''
-            ? '<a href="' + escapeHtml(url) + '" title="' + escapeHtml(title) + '" class="' + classes + '">' + inner + '</a>'
-            : '<span title="' + escapeHtml(title) + '" class="' + classes + '">' + inner + '</span>';
-    };
-
-    const renderCalendar = () => {
-        if (viewMode !== 'calendar' || !calendarGrid || !feedLoaded) {
-            return;
-        }
-
-        // Sunday-first weekday header, built once.
-        if (calendarWeekdays && calendarWeekdays.childElementCount === 0) {
-            const sunday = new Date(2023, 0, 1);
-
-            calendarWeekdays.innerHTML = Array.from({ length: 7 }, (unused, index) => {
-                const day = new Date(sunday.getFullYear(), sunday.getMonth(), sunday.getDate() + index);
-
-                return '<div class="py-2">' + escapeHtml(day.toLocaleDateString('en-US', { weekday: 'short' })) + '</div>';
-            }).join('');
-        }
-
-        if (calendarTitle) {
-            calendarTitle.textContent = calendarMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-        }
-
-        // The filtered rows (search and status filter), grouped by their day.
-        const byDay = new Map();
-
-        for (const row of table.rows({ search: 'applied' }).data().toArray()) {
-            const key = String(row.order_date ?? '').slice(0, 10);
-
-            if (!byDay.has(key)) {
-                byDay.set(key, []);
-            }
-
-            byDay.get(key).push(row);
-        }
-
-        for (const rows of byDay.values()) {
-            rows.sort((a, b) => String(a.start_time).localeCompare(String(b.start_time)));
-        }
-
-        // Six whole weeks, starting on the Sunday on or before the 1st.
-        const first = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1);
-        const todayKey = dayKey(new Date());
-        const cells = [];
-
-        for (let index = 0; index < 42; index += 1) {
-            const date = new Date(first.getFullYear(), first.getMonth(), 1 - first.getDay() + index);
-            const key = dayKey(date);
-            const inMonth = date.getMonth() === first.getMonth();
-            const today = key === todayKey;
-            const sessions = byDay.get(key) ?? [];
-
-            cells.push(
-                '<div class="min-h-[4.25rem] p-1 sm:min-h-[6.5rem] ' + (inMonth ? 'bg-white dark:bg-gray-800' : 'bg-gray-50 dark:bg-gray-800/60') + '">'
-                + '<span class="inline-flex h-6 min-w-[1.5rem] items-center justify-center rounded-full px-1 text-xs font-medium tabular-nums '
-                + (today ? 'bg-indigo-600 text-white' : (inMonth ? 'text-gray-700 dark:text-gray-200' : 'text-gray-400 dark:text-gray-500')) + '"'
-                + (today ? ' aria-current="date"' : '') + '>' + date.getDate() + '</span>'
-                + sessions.map(chipTemplate).join('')
-                + '</div>'
-            );
-        }
-
-        calendarGrid.innerHTML = cells.join('');
-    };
-
-    calendarElement?.addEventListener('click', (event) => {
-        const nav = event.target.closest('[data-cal-nav]')?.dataset.calNav;
-
-        if (!nav) {
-            return;
-        }
-
-        if (nav === 'today') {
-            calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-        } else {
-            calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + (nav === 'next' ? 1 : -1), 1);
-        }
-
-        renderCalendar();
-    });
-
     // `remember` is false for the automatic first paint: only a real click is
     // persisted, so a phone still starts on cards after a desktop preference.
     const applyViewMode = (mode, remember = true) => {
-        viewMode = ['card', 'calendar'].includes(mode) ? mode : 'table';
+        viewMode = mode === 'card' ? 'card' : 'table';
 
         const cardMode = viewMode === 'card';
-        const calendarMode = viewMode === 'calendar';
 
-        tableElement.classList.toggle('hidden', cardMode || calendarMode);
+        tableElement.classList.toggle('hidden', cardMode);
         cardsElement?.classList.toggle('hidden', !cardMode);
-        calendarElement?.classList.toggle('hidden', !calendarMode);
 
-        // The calendar shows every row of the month, so the page length, the
-        // "showing x of y" line and the pager would only mislead there.
-        tableElement.closest('.dt-container')
-            ?.querySelectorAll('.dt-info, .dt-length, .dt-paging')
-            .forEach((element) => element.classList.toggle('hidden', calendarMode));
         viewButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.viewMode === viewMode)));
 
-        if (calendarMode) {
-            renderCalendar();
-        } else if (cardMode) {
+        if (cardMode) {
             renderCards();
         } else {
             // The columns could not be measured while the table was hidden.
@@ -576,14 +455,9 @@ const start = () => {
         tableRow.append(cardsElement);
     }
 
-    if (calendarElement && tableRow) {
-        tableRow.append(calendarElement);
-    }
-
     table.on('draw', () => {
         feedLoaded = true;
         renderCards();
-        renderCalendar();
     });
 
     viewButtons.forEach((button) => {

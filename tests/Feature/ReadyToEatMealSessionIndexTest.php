@@ -12,19 +12,35 @@ class ReadyToEatMealSessionIndexTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_the_list_offers_table_card_and_calendar_views(): void
+    public function test_every_session_list_has_the_calendar_always_on_show(): void
     {
-        $this->actingAs($this->userWith('view ready-to-eat-meal-sessions'))
-            ->get(route('ready-to-eat-meal-sessions.index'))
+        $admin = $this->superAdmin();
+
+        foreach (['ready-to-eat-meal-sessions', 'snack-cart-sessions', 'pre-order-sessions'] as $page) {
+            $this->actingAs($admin)
+                ->get(route($page . '.index'))
+                ->assertOk()
+                ->assertSee('data-session-calendar', false)
+                ->assertSee('data-calendar-grid', false)
+                ->assertSee('data-cal-nav="prev"', false)
+                ->assertSee('data-cal-nav="today"', false)
+                ->assertSee('data-cal-nav="next"', false)
+                // It is not one of the views any more.
+                ->assertDontSee('data-view-mode="calendar"', false);
+        }
+    }
+
+    public function test_a_session_lists_its_dishes_for_the_calendar_card(): void
+    {
+        $dish = \App\Models\ReadyToEatMealSessionDish::factory()->create(['available_stock' => 3, 'reserved_stock' => 2]);
+
+        $row = $this->actingAs($this->superAdmin())
+            ->getJson(route('ready-to-eat-meal-sessions.index'), ['X-Requested-With' => 'XMLHttpRequest'])
             ->assertOk()
-            ->assertSee('data-view-mode="table"', false)
-            ->assertSee('data-view-mode="card"', false)
-            ->assertSee('data-view-mode="calendar"', false)
-            ->assertSee('id="ready-to-eat-meal-sessions-cards"', false)
-            ->assertSee('id="ready-to-eat-meal-sessions-calendar"', false)
-            ->assertSee('data-cal-nav="prev"', false)
-            ->assertSee('data-cal-nav="today"', false)
-            ->assertSee('data-cal-nav="next"', false);
+            ->json('data.0');
+
+        $this->assertSame([3, 2], [(int) $row['dishes'][0]['left'], (int) $row['dishes'][0]['ordered']]);
+        $this->assertSame((int) $dish->ready_to_eat_meal_session_id, (int) $row['ready_to_eat_meal_session_id']);
     }
 
     public function test_every_session_row_carries_what_the_calendar_reads(): void
