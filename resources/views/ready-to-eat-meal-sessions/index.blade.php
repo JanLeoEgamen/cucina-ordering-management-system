@@ -22,7 +22,7 @@
     @endphp
 
     <div class="container mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        <div class="grid grid-cols-1 items-start gap-4 2xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div class="grid grid-cols-1 items-start gap-4 2xl:grid-cols-[minmax(0,1fr)_27rem]">
             <div class="min-w-0 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-card dark:border-gray-700 dark:bg-gray-800">
                 {{-- Search, sort, filter and the view tabs (resources/js/ui/table-toolbar.js). A session is
                      scheduled before its window opens, live inside it, and ended once its end time went past
