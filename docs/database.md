@@ -28,6 +28,7 @@ Source of truth: `database/migrations/`. `scripts/harness.php` fails if a create
 |---|---|
 | `dish_types` | `dish_type_id`, `type_name`, `description?`, `is_active`. |
 | `dishes` | `dish_id`, `dish_name`, `description?`, `image?` (relative path on `public` disk), `price` decimal(10,2), `calories?`, `main_ingredients?`, `includes_rice` (boolean, default **false**: the plate normally comes with rice, so it may be ordered ala carte; ticked by staff on the Dish Masterlist; migration `2026_11_24_130000`), `is_active`. The old `dish_type_id` column was dropped. |
+| `dish_price_histories` | One row per price **change** of a dish (not on create): `dish_price_history_id`, `dish_id` (cascade), `old_price`, `new_price` decimal(10,2), `changed_by?` → users (null on delete), `changed_at`. Append only; written by `Dish::updateDish()` / `updateMany()` (drawer edit and Excel import). Changes before migration `2026_12_04_110000` are unknown. |
 | `dish_dish_types` | Pivot (many-to-many). `dish_id`, `dish_type_id`, unique pair, cascade on delete. |
 
 ### Ordering

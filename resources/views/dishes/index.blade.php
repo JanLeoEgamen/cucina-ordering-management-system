@@ -624,6 +624,13 @@
                     <dd id="view-dish-price" class="mt-1 text-sm font-medium tabular-nums text-gray-900 dark:text-white"></dd>
                 </div>
                 <div>
+                    <dt class="{{ $label }}">{{ __('Price history') }}</dt>
+                    <dd class="mt-1 text-sm text-gray-700 dark:text-gray-300">
+                        <ul id="view-dish-price-history" class="max-h-48 space-y-1 overflow-y-auto tabular-nums"
+                            data-empty="{{ __('No price changes yet.') }}"></ul>
+                    </dd>
+                </div>
+                <div>
                     <dt class="{{ $label }}">{{ __('Calories') }}</dt>
                     <dd id="view-dish-calories" class="mt-1 text-sm text-gray-900 dark:text-white"></dd>
                 </div>
