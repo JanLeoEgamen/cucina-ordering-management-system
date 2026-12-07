@@ -21,7 +21,7 @@ cp .env.example .env && php artisan key:generate
 php artisan migrate --seed          # owner = SEED_OWNER_EMAIL / SEED_OWNER_PASSWORD in .env; local also gets test@example.com / password (Super Admin)
 php artisan storage:link            # needed for uploaded images
 composer dev                        # server + queue worker (notifications,default) + pail logs + vite
-php artisan test                    # PHPUnit (baseline: 1124 tests)
+php artisan test                    # PHPUnit (baseline: 1126 tests)
 php artisan schedule:work           # optional locally: runs the daily notifications:prune + audit:prune (server: cron `schedule:run`)
 php artisan audit:prune [--days=N]  # delete audit trail entries past AUDIT_RETENTION_DAYS (365); 0 keeps all
 php scripts/harness.php             # docs-drift check + tests;  --docs = drift only
