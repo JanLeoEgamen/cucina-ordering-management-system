@@ -25,6 +25,8 @@ const start = () => {
     const viewCompany = document.querySelector('#view-user-company');
     const viewEmployeeId = document.querySelector('#view-user-employee-id');
     const viewRoles = document.querySelector('#view-user-roles');
+    const viewCustomerNumber = document.querySelector('#view-user-customer-number');
+    const viewBosCustomerName = document.querySelector('#view-user-bos-customer-name');
     const confirmTitle = document.querySelector('#save-modal-title');
     const confirmMessage = document.querySelector('#save-modal-message');
     const confirmButton = document.querySelector('#save-modal-button');
@@ -95,6 +97,8 @@ const start = () => {
             { data: 'company', className: 'hidden md:table-cell', render: (value) => value ?? '' },
             // Empty for a Guest and for accounts that predate the column.
             { data: 'employee_id', className: 'hidden lg:table-cell', render: (value) => value ?? '' },
+            // Filled by Sync; empty for an account that matches no customer.
+            { data: 'customer_number', className: 'hidden xl:table-cell', render: (value) => value ?? '' },
             // The roles cell is rendered by the server; sorting its markup would
             // mean nothing, so only the sort arrow is dropped.
             { data: 'roles', orderable: false },
@@ -334,6 +338,8 @@ const start = () => {
                 fillText(viewEmail, record.email);
                 fillText(viewCompany, record.company);
                 fillText(viewEmployeeId, record.employee_id);
+                fillText(viewCustomerNumber, record.customer_number);
+                fillText(viewBosCustomerName, record.bos_customer_name);
 
                 if (viewRoles) {
                     viewRoles.innerHTML = chips(record.role_names ?? []);
@@ -453,6 +459,65 @@ const start = () => {
             saving = false;
             done();
         }
+    });
+
+    /* ---- sync from the customer list -------------------------------------- */
+
+    // The button and modal are only there with `sync users`.
+    const syncForm = document.querySelector('#sync-users-form');
+    const syncSummary = document.querySelector('#sync-users-summary');
+    const syncErrors = document.querySelector('#sync-users-errors');
+    const syncSubmit = document.querySelector('#sync-users-submit');
+    let syncing = false;
+
+    // preview = 1 only says what would happen; 0 does it.
+    const runSync = async (preview) => {
+        if (syncing) {
+            return;
+        }
+
+        syncing = true;
+        syncForm.elements.preview.value = preview ? '1' : '0';
+        showErrors(syncErrors, []);
+
+        const done = busy(syncSubmit);
+
+        if (preview) {
+            syncSummary.textContent = syncForm.dataset.checking;
+        }
+
+        const { ok, payload } = await send(syncForm);
+
+        done();
+        syncing = false;
+
+        if (!ok) {
+            syncSummary.textContent = '';
+            showErrors(syncErrors, messages(payload).length ? messages(payload) : [syncForm.dataset.failed]);
+            syncSubmit.disabled = true;
+
+            return;
+        }
+
+        if (preview) {
+            syncSummary.textContent = payload.message;
+
+            return;
+        }
+
+        emit('close-modal', 'sync-users-modal');
+        showToast(payload.message);
+        reload();
+    };
+
+    document.querySelector('#sync-users')?.addEventListener('click', () => {
+        emit('open-modal', 'sync-users-modal');
+        runSync(true);
+    });
+
+    syncForm?.addEventListener('submit', (event) => {
+        event.preventDefault();
+        runSync(false);
     });
 
     // Invite by email. The button and drawer are only there with `create users`.

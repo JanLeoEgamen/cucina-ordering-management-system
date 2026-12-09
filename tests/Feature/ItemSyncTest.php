@@ -5,11 +5,14 @@ namespace Tests\Feature;
 use App\Models\Dish;
 use App\Models\DishRequest;
 use App\Models\DishType;
+use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\NullOutput;
 use Tests\TestCase;
 
 // Dish Masterlist -> Sync: the masterlist follows the `items_dbase` view of the `items` connection.
@@ -52,6 +55,70 @@ class ItemSyncTest extends TestCase
     private function live(): array
     {
         return DB::table('dishes')->whereNull('deleted_at')->orderBy('dish_name')->pluck('dish_name')->all();
+    }
+
+    // Dish => its "Without Rice" item, as stored.
+    private function links(): array
+    {
+        return DB::table('dishes as plain')->join('dishes as d', 'd.dish_id', '=', 'plain.without_rice_of')
+            ->orderBy('d.dish_name')->get(['plain.dish_name as plain', 'd.dish_name as dish'])->pluck('plain', 'dish')->all();
+    }
+
+    public function test_a_without_rice_item_is_stored_with_its_code_and_linked_to_its_dish(): void
+    {
+        $this->item('1', 'BEEF SALPICAO');
+        $this->item('2', 'BEEF SALPICAO WITHOUT RICE');
+        $this->item('3', 'Chicken Yakitori without rice'); // no dish of that name
+        $this->item('4', 'PORK ADOBO');
+
+        $this->sync()->assertOk();
+
+        // Every item is a row, with its code: the record is kept.
+        $this->assertSame(['1', '2', '3', '4'], DB::table('dishes')->orderBy('item_code')->pluck('item_code')->all());
+        // Only the linked one points at a dish; the orphan is stored and linked to nothing.
+        $this->assertSame(['BEEF SALPICAO' => 'BEEF SALPICAO WITHOUT RICE'], $this->links());
+        $this->assertNull(DB::table('dishes')->where('item_code', '3')->value('without_rice_of'));
+
+        // No screen lists them: the dishes are the two plain ones.
+        $this->assertSame(['Beef Salpicao', 'Pork Adobo'], Dish::getAll()->pluck('dish_name')->all());
+        $this->assertTrue((bool) Dish::getAll()->firstWhere('dish_name', 'Beef Salpicao')->without_rice);
+        $this->assertFalse((bool) Dish::getAll()->firstWhere('dish_name', 'Pork Adobo')->without_rice);
+    }
+
+    public function test_a_synced_without_rice_item_gets_its_dishs_price_less_the_amount(): void
+    {
+        \App\Models\Setting::setRiceLess(15);
+        $this->item('1', 'PORK ADOBO');
+        $this->sync()->assertOk();
+        DB::table('dishes')->where('item_code', '1')->update(['price' => 120]);
+
+        $this->item('2', 'PORK ADOBO WITHOUT RICE');
+        $this->sync()->assertOk();
+
+        $this->assertEquals(105, DB::table('dishes')->where('item_code', '2')->value('price'));
+    }
+    public function test_the_link_follows_the_item_list_on_every_sync(): void
+    {
+        $this->item('2', 'ADOBO WITHOUT RICE');
+        $this->sync()->assertOk();
+        $this->assertSame([], $this->links()); // its dish is not in the list yet
+
+        $this->item('1', 'ADOBO');
+        $this->sync()->assertOk();
+        $this->assertSame(['ADOBO' => 'ADOBO WITHOUT RICE'], $this->links());
+        $this->assertTrue((bool) Dish::getAll()->first()->without_rice);
+
+        // Switched off in the list: the row stays (with its code), the dish can no longer go without rice.
+        DB::connection('items')->table('items_dbase')->where('i_bositemcode', '2')->update(['i_active' => 'FALSE']);
+        $this->sync()->assertOk();
+        $this->assertDatabaseHas('dishes', ['item_code' => '2', 'is_active' => 0]);
+        $this->assertFalse((bool) Dish::getAll()->first()->without_rice);
+
+        // Renamed so it no longer matches: unlinked, still stored.
+        DB::connection('items')->table('items_dbase')->where('i_bositemcode', '2')->update(['i_active' => 'TRUE', 'i_bositemdesc' => 'ADOBO WITH EGG WITHOUT RICE']);
+        $this->sync()->assertOk();
+        $this->assertSame([], $this->links());
+        $this->assertDatabaseHas('dishes', ['item_code' => '2', 'dish_name' => 'ADOBO WITH EGG WITHOUT RICE']);
     }
 
     public function test_only_people_with_sync_dishes_may_sync(): void
@@ -129,14 +196,14 @@ class ItemSyncTest extends TestCase
 
     public function test_capital_names_are_stored_as_they_are_and_only_shown_in_title_case(): void
     {
-        $this->item('1', 'BEEF GYUDON WITHOUT RICE');
+        $this->item('1', 'BEEF GYUDON');
         $this->sync();
         $admin = $this->superAdmin();
 
-        $this->assertSame(['BEEF GYUDON WITHOUT RICE'], $this->live());
-        $this->assertSame('Beef Gyudon Without Rice', Dish::getAll()->first()->dish_name);
+        $this->assertSame(['BEEF GYUDON'], $this->live());
+        $this->assertSame('Beef Gyudon', Dish::getAll()->first()->dish_name);
         $this->actingAs($admin)->getJson(route('dishes.edit', Dish::query()->value('dish_id')))
-            ->assertJsonPath('dish_name', 'Beef Gyudon Without Rice');
+            ->assertJsonPath('dish_name', 'Beef Gyudon');
 
         // A name typed with its own capitals is left alone.
         $this->assertSame('BBQ Ribs', Dish::label('BBQ Ribs'));
@@ -181,16 +248,63 @@ class ItemSyncTest extends TestCase
         $type = DishType::factory()->create(['type_name' => 'Mains']);
         DishRequest::create('Ube Cake', null, $this->userWith()->id, [
             'dish_types' => [$type->dish_type_id, 9999], 'price' => 95, 'description' => 'Purple',
-            'calories' => 300, 'includes_rice' => true, 'image' => 'dishes/ube.jpg',
+            'calories' => 300, 'image' => 'dishes/ube.jpg',
         ]);
         $this->item('1', 'UBE CAKE');
 
         $this->sync()->assertOk();
 
-        $this->assertDatabaseHas('dishes', ['item_code' => '1', 'price' => 95, 'description' => 'Purple', 'calories' => 300, 'includes_rice' => true, 'image' => 'dishes/ube.jpg']);
+        $this->assertDatabaseHas('dishes', ['item_code' => '1', 'price' => 95, 'description' => 'Purple', 'calories' => 300, 'image' => 'dishes/ube.jpg']);
         $dish = Dish::getAll()->first();
         $this->assertSame(['Mains'], array_column($dish->dish_types, 'type_name'));
         $this->assertFalse(Dish::needsDetails($dish));
+    }
+
+    public function test_the_masterlist_prompts_on_every_visit_while_dishes_need_details(): void
+    {
+        $this->item('1', 'SAUSAGE ROLL');
+        $this->sync();
+        $prompt = 'data-overlay="dish-details-prompt"';
+
+        // Someone who cannot fill them in is never asked.
+        $this->actingAs($this->userWith('view dishes'))->get(route('dishes.index'))->assertDontSee($prompt, false);
+
+        $editor = $this->userWith('view dishes', 'edit dishes');
+        $this->actingAs($editor)->get(route('dishes.index'))->assertSee($prompt, false)->assertSee('1 dish needs details');
+        $this->get(route('dishes.index'))->assertSee($prompt, false);
+
+        // Filled in: nothing left to ask about.
+        $type = DishType::factory()->create();
+        $dishId = (int) DB::table('dishes')->value('dish_id');
+        DB::table('dishes')->update(['price' => 45]);
+        DB::table('dish_dish_types')->insert(['dish_id' => $dishId, 'dish_type_id' => $type->dish_type_id]);
+        $this->get(route('dishes.index'))->assertDontSee($prompt, false);
+    }
+
+    public function test_migrations_are_refused_on_the_item_database(): void
+    {
+        config(['database.connections.items.database' => 'company_items']);
+
+        // Fired by hand: Laravel does not dispatch console events while testing.
+        $refused = function (string $command, array $input = []): bool {
+            try {
+                event(new CommandStarting($command, new ArrayInput($input), new NullOutput));
+            } catch (\RuntimeException) {
+                return true;
+            }
+
+            return false;
+        };
+
+        $this->assertTrue($refused('migrate', ['--database' => 'items']));
+        $this->assertTrue($refused('db:wipe', ['--database' => 'items']));
+        $this->assertFalse($refused('migrate:fresh'));
+
+        // DB_DATABASE pointed at the item database.
+        config(['database.connections.' . config('database.default') . '.database' => 'company_items']);
+        $this->assertTrue($refused('migrate:fresh'));
+        $this->assertTrue($refused('db:seed'));
+        $this->assertFalse($refused('route:list'));
     }
 
     public function test_the_nightly_command_syncs_and_leaves_an_empty_list_alone(): void

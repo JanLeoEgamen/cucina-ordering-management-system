@@ -1,12 +1,13 @@
 /**
  * The "Without rice" controls of both menus (known-issues R1). The server rules are tested by
- * AlaCarteTest; this is the steppers, the totals shown, and what happens when the rice price
- * moves under an open page. The dish costs 100.00 and the rice 20.00 (support/setup.php).
+ * AlaCarteTest; this is the steppers, the totals shown, and what happens when the price without
+ * rice moves under an open page. The dish costs 100.00 and a plate without rice 80.00
+ * (support/setup.php).
  */
-import { expect, fixtures, lastOrder, setRicePrice, signIn, test } from './support/test.js';
+import { expect, fixtures, lastOrder, setNoRicePrice, signIn, test } from './support/test.js';
 
 test.beforeEach(() => {
-    setRicePrice(20);
+    setNoRicePrice(80);
 });
 
 test.describe('menu', () => {
@@ -46,7 +47,7 @@ test.describe('menu', () => {
         await expect(count).toHaveText('1');
         await expect(total).toHaveText('₱180.00');
 
-        // A dish that does not come with rice has no such control.
+        // A dish that cannot go without rice has no such control.
         await page.keyboard.press('Escape');
         await page.goto('/menu');
         await page.locator(`[data-dish-card="${menu.plain}"] [data-card-step="1"]`).click();
@@ -55,7 +56,7 @@ test.describe('menu', () => {
         await expect(page.locator(`#cart-lines [data-line-id="${menu.plain}"] [data-rice-row]`)).toHaveCount(0);
     });
 
-    test('a rice price changed while the cart is open reaches it, and the order is saved at it', async ({ page }) => {
+    test('a price without rice changed while the cart is open reaches it, and the order is saved at it', async ({ page }) => {
         const { menu } = fixtures();
 
         await signIn(page, 'customer@example.com');
@@ -70,7 +71,7 @@ test.describe('menu', () => {
         await line.locator('[data-rice-step="1"]').click();
         await expect(page.locator('#checkout-total')).toHaveText('₱180.00');
 
-        setRicePrice(30);
+        setNoRicePrice(70);
 
         // The live poll brings it, with nothing clicked.
         await expect(page.locator('#checkout-total')).toHaveText('₱170.00');
@@ -154,7 +155,7 @@ test.describe('pre-order menu', () => {
         await expect(page.locator(`[data-dish-card="${preOrder.plain}"] [data-rice-row]`)).toHaveCount(0);
     });
 
-    test('an outdated rice price is refused, the page corrects itself, and the next try saves', async ({ page }) => {
+    test('an outdated price without rice is refused, the page corrects itself, and the next try saves', async ({ page }) => {
         const { preOrder } = fixtures();
 
         await signIn(page, 'customer@example.com');
@@ -167,7 +168,7 @@ test.describe('pre-order menu', () => {
         await expect(page.locator('#pre-order-total')).toHaveText('₱180.00');
 
         // This page has no live poll: it only finds out when the order is refused.
-        setRicePrice(30);
+        setNoRicePrice(70);
 
         await page.locator('#pre-order-review').click();
         await page.locator('#pre-order-checkout-form [data-cash-tile]').click();
@@ -195,5 +196,31 @@ test.describe('pre-order menu', () => {
                 { quantity: 1, unitPrice: 70, noRice: true },
             ],
         });
+    });
+});
+
+test.describe('dish masterlist', () => {
+    test('the table and the drawers say which dish can be without rice, read only', async ({ page }) => {
+        const errors = [];
+        page.on('pageerror', (error) => errors.push(error.message));
+
+        await signIn(page, 'test@example.com');
+        await page.goto('/dishes');
+
+        const row = (name) => page.locator('#dishes-table tbody tr').filter({ has: page.getByText(name, { exact: true }) });
+        const note = page.locator('#edit-dish-form [data-without-rice-note]');
+
+        await expect(row('Browser Adobo')).toContainText('Can be without rice');
+        await expect(row('Browser Soup')).not.toContainText('without rice');
+        // The item is a record, not a row of the table.
+        await expect(page.locator('#dishes-table tbody')).not.toContainText('Browser Adobo Without Rice');
+
+        await row('Browser Adobo').locator('[data-row-action="edit"]').click();
+        await expect(note).toContainText('Can be without rice');
+        await page.goto('/dishes');
+        await row('Browser Soup').locator('[data-row-action="edit"]').click();
+        await expect(note).toContainText('Always with rice');
+
+        expect(errors).toEqual([]);
     });
 });

@@ -1,10 +1,9 @@
 <?php
 
 // What a spec does behind the page's back, as another person would:
-//   php helper.php rice-price 30        an admin changes the rice price
+//   php helper.php no-rice-price 70     an admin changes the price of the without-rice item
 //   php helper.php last-order orders    the newest saved order (or `pre_orders`) with its lines, as JSON
 
-use App\Models\Setting;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 
@@ -13,8 +12,9 @@ $app->make(Kernel::class)->bootstrap();
 
 [, $command, $argument] = $argv + [null, null, null];
 
-if ($command === 'rice-price') {
-    Setting::setAlaCarte('both', (float) $argument);
+if ($command === 'no-rice-price') {
+    // The argument is the price of a plate WITHOUT rice; the dish costs 100.
+    \App\Models\Setting::setRiceLess(100 - (float) $argument);
 } elseif ($command === 'last-order' && in_array($argument, ['orders', 'pre_orders'], true)) {
     [$key, $items] = $argument === 'orders' ? ['order_id', 'order_items'] : ['pre_order_id', 'pre_order_items'];
     $order = DB::table($argument)->orderByDesc($key)->first();

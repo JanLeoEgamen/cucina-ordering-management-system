@@ -35,7 +35,7 @@ export const helper = (...args) => execFileSync('php', ['tests/Browser/support/h
 
 export const lastOrder = (table) => JSON.parse(helper('last-order', table));
 
-export const setRicePrice = (price) => helper('rice-price', price);
+export const setNoRicePrice = (price) => helper('no-rice-price', price);
 
 export const signIn = async (page, email) => {
     await page.goto('/login');

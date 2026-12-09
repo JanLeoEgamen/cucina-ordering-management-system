@@ -6,6 +6,7 @@ use App\Exceptions\DishGoneException;
 use App\Models\Dish;
 use App\Models\DishType;
 use App\Support\DishImport;
+use App\Support\GoogleChat;
 use App\Support\ItemSync;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -24,7 +25,7 @@ class DishController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('permission:view dishes', only: ['index']),
-            new Middleware('permission:edit dishes', only: ['edit', 'update', 'importTemplate', 'import']),
+            new Middleware('permission:edit dishes', only: ['edit', 'update', 'importTemplate', 'import', 'bulkEdit', 'bulkUpdate', 'image']),
             new Middleware('permission:sync dishes', only: ['sync']),
             new Middleware('throttle:10,1', only: ['sync']),
             // Reading a spreadsheet is the heaviest thing this page does: a few files a minute are plenty.
@@ -73,6 +74,10 @@ class DishController extends Controller implements HasMiddleware
         }
 
         return view('dishes.index', [
+            // The "dishes need details" prompt: every visit until none is left, never on top of the Google Chat one.
+            'needsDetails' => $request->user()->can('edit dishes') && ! GoogleChat::shouldPrompt($request->user())
+                ? Dish::getAll()->filter(fn (object $dish) => Dish::needsDetails($dish))->count()
+                : 0,
             // The drawer's picker offers the available types only.
             'dishTypes' => DishType::activeOptions(),
             // The filter lists every live type, so a dish tagged with a type
@@ -98,6 +103,7 @@ class DishController extends Controller implements HasMiddleware
         }
 
         $dish->dish_name = Dish::label($dish->dish_name);
+        $dish->without_rice = (int) (Dish::getAll()->firstWhere('dish_id', (int) $id)?->without_rice ?? 0);
 
         // Types travel with the record: the edit drawer ticks the boxes and the
         // view drawer prints the chips.
@@ -189,6 +195,78 @@ class DishController extends Controller implements HasMiddleware
         return $this->successResponse(DishImport::summary($result, true));
     }
 
+    // The Bulk edit page: every dish's details in one table. It shows the whole menu, so it also needs `view dishes`.
+    public function bulkEdit(Request $request)
+    {
+        abort_unless($request->user()->can('view dishes'), 403);
+
+        $dishes = Dish::getAll();
+
+        return view('dishes.bulk-edit', [
+            'dishes' => $dishes,
+            // What the table feed does not carry: description, calories.
+            'details' => Dish::forImport(),
+            'dishTypes' => DishType::activeOptions(),
+            // Indexed by is_active: the same badge as the table, shown read only.
+            'badges' => [$this->statusBadge(false), $this->statusBadge(true)],
+            'needsDetails' => $dishes->filter(fn (object $dish) => Dish::needsDetails($dish))->count(),
+        ]);
+    }
+
+    // Save the rows changed on the Bulk edit page, with the import's rules: all or nothing, `preview` = only
+    // check. The rows arrive as JSON: a form post of a few hundred dishes would pass PHP's max_input_vars.
+    public function bulkUpdate(Request $request)
+    {
+        $input = $request->validate([
+            'preview' => ['required', 'boolean'],
+            'rows' => ['required', 'array', 'max:' . DishImport::MAX_ROWS],
+            'rows.*.id' => ['required', 'integer', 'distinct'],
+            'rows.*.types' => ['present', 'array'],
+            'rows.*.types.*' => ['integer'],
+            'rows.*.price' => ['nullable', 'string'],
+            'rows.*.calories' => ['nullable', 'string'],
+            'rows.*.description' => ['nullable', 'string'],
+        ]);
+
+        $result = DishImport::fromRows($input['rows']);
+
+        if ($result['errors']) {
+            throw ValidationException::withMessages($result['errors']);
+        }
+
+        $count = count($result['updates']);
+
+        if ($input['preview']) {
+            return $this->successResponse(trans_choice(':count dish will be updated.|:count dishes will be updated.', $count));
+        }
+
+        try {
+            DishImport::store($result);
+        } catch (DishGoneException) {
+            throw ValidationException::withMessages(['rows' => ['A dish was removed while saving. Nothing was saved: reload the page.']]);
+        }
+
+        return $this->successResponse(trans_choice(':count dish updated.|:count dishes updated.', $count));
+    }
+
+    // Replace one dish's picture (the Bulk edit page sends them one at a time: PHP takes 20 files a request).
+    public function image(Request $request, $id)
+    {
+        $dish = Dish::findById((int) $id);
+
+        if (! $dish) {
+            return $this->errorResponse('Dish not found.', 404);
+        }
+
+        $request->validate(['image' => ['required', ...array_diff(self::detailRules()['image'], ['nullable'])]]);
+
+        if (Dish::updateDish((int) $id, ['image' => $this->storeUploadedImage($request->file('image'))]) > 0) {
+            $this->deleteImage($dish->image);
+        }
+
+        return $this->successResponse('Picture saved.');
+    }
+
     // Update a dish.
     public function update(Request $request, $id)
     {
@@ -216,6 +294,7 @@ class DishController extends Controller implements HasMiddleware
 
         $updated = Dish::updateDish((int) $id, $validated);
 
+
         // Drop the old file only once the row no longer points at it.
         if ($updated > 0 && array_key_exists('image', $validated)) {
             $this->deleteImage($previousImage);
@@ -229,8 +308,6 @@ class DishController extends Controller implements HasMiddleware
     {
         $request->merge([
             'is_active' => $request->boolean('is_active'),
-            // Does the plate normally come with rice? (Ala carte can only take rice off such a dish.)
-            'includes_rice' => $request->boolean('includes_rice'),
             'remove_image' => $request->boolean('remove_image'),
         ]);
 
@@ -253,7 +330,6 @@ class DishController extends Controller implements HasMiddleware
             // discount is the way to give food away).
             'price' => ['required', 'numeric', 'min:0.01'],
             'calories' => ['nullable', 'integer', 'min:0'],
-            'includes_rice' => ['required', 'boolean'],
         ];
     }
 

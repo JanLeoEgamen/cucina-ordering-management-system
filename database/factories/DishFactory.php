@@ -36,15 +36,18 @@ class DishFactory extends Factory
             'image' => fake()->imageUrl(640, 480, 'food', true),
             'price' => fake()->randomFloat(2, 5, 50),
             'calories' => fake()->numberBetween(100, 800),
-            // No rice flagged until a test (or staff) says so: see the `withRice()` state.
-            'includes_rice' => false,
             'is_active' => true,
         ];
     }
 
-    // A dish that normally comes with rice (the only kind that can be ordered ala carte).
-    public function withRice(): static
+    // A dish that has an active "... Without Rice" item, as the item sync links them (it can then be had
+    // without rice once Setting::setRiceLess is above 0).
+    public function withoutRice(): static
     {
-        return $this->state(fn () => ['includes_rice' => true]);
+        return $this->afterCreating(fn (Dish $dish) => Dish::factory()->create([
+            'dish_name' => $dish->dish_name . ' Without Rice',
+            'without_rice_of' => $dish->dish_id,
+            'price' => 0,
+        ]));
     }
 }

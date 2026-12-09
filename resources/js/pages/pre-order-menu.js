@@ -53,13 +53,13 @@ const start = () => {
     // id -> how many of those plates go WITHOUT rice (ala carte; never more than the plates).
     const noRice = new Map();
 
-    // { enabled, rice_price, dishes: [id that can go without rice] }. The server judges and prices it;
-    // this only shows the customer what to expect, and follows what the server sends back.
+    // { prices: { id: price of one plate without rice } }, only for the dishes that have the choice. The
+    // server judges and prices it; this only shows what to expect, and follows what the server sends back.
     let alaCarte = parse(root.dataset.alaCarte, {});
 
-    const ricePrice = () => Number(alaCarte.rice_price ?? 0);
+    const noRicePrice = (id) => Number(alaCarte.prices?.[id] ?? 0);
 
-    const canGoWithoutRice = (id) => Boolean(alaCarte.enabled) && (alaCarte.dishes ?? []).includes(Number(id));
+    const canGoWithoutRice = (id) => noRicePrice(id) > 0;
 
     const copy = (name) => root.dataset[name] ?? '';
 
@@ -93,8 +93,6 @@ const start = () => {
     // Cents, not floats: a total is a sum of rounded line totals.
     const cents = (value) => Math.round(value * 100) / 100;
 
-    // What one plate costs without its rice: the price less the rice, never below 0.
-    const noRicePrice = (id) => Math.max(0, cents((dishes.get(id)?.price ?? 0) - ricePrice()));
 
     const lineTotal = (id) => {
         const quantity = quantities.get(id) ?? 0;
@@ -155,7 +153,7 @@ const start = () => {
             const riceHint = riceRow.querySelector('[data-rice-hint]');
 
             if (riceHint) {
-                riceHint.textContent = '−' + money(ricePrice()) + ' ' + copy('riceEachLabel');
+                riceHint.textContent = money(noRicePrice(id)) + ' ' + copy('riceEachLabel');
             }
 
             const riceInput = riceRow.querySelector('[data-rice-qty]');
@@ -724,9 +722,9 @@ const start = () => {
     // One key per distinct cart + payment method, so a retry of the same order after a
     // lost answer returns the same receipt, while a changed cart is a new order.
     const orderKeyFor = (identifier) => {
-        // Plates without rice (and the rice price) are part of the order too.
-        const fingerprint = [...quantities.keys()].map((id) => id + 'x' + quantities.get(id) + '@' + (dishes.get(id)?.price ?? 0) + 'n' + (noRice.get(id) ?? 0)).sort().join(',')
-            + '|' + ricePrice() + '|' + identifier
+        // Plates without rice (and their price) are part of the order too.
+        const fingerprint = [...quantities.keys()].map((id) => id + 'x' + quantities.get(id) + '@' + (dishes.get(id)?.price ?? 0) + 'n' + (noRice.get(id) ?? 0) + '@' + noRicePrice(id)).sort().join(',')
+            + '|' + identifier
             // Another discount is another order (and another total).
             + '|' + (pickedDiscount() ? pickedDiscount().id + '@' + pickedDiscount().percent : '');
 
@@ -742,14 +740,10 @@ const start = () => {
     const applyReview = (payload) => {
         applyDiscounts(payload.discounts);
 
-        // Ala carte as it is now: a new rice price, and dishes that can no longer go without rice
-        // lose their "no rice" plates (the refusal message already told the customer why).
+        // Ala carte as it is now: new prices, and dishes that can no longer go without rice lose their
+        // "no rice" plates (the refusal message already told the customer why).
         if (payload.ala_carte && typeof payload.ala_carte === 'object') {
-            alaCarte = {
-                enabled: Boolean(payload.ala_carte.enabled),
-                rice_price: Number(payload.ala_carte.rice_price ?? 0),
-                dishes: Array.isArray(payload.ala_carte.dishes) ? payload.ala_carte.dishes.map(Number) : [],
-            };
+            alaCarte = { prices: payload.ala_carte.prices ?? {} };
 
             for (const id of [...noRice.keys()]) {
                 if (!canGoWithoutRice(id)) {
@@ -923,15 +917,12 @@ const start = () => {
                 // refuses the order when it is not the price any more.
                 data.append('expected_prices[' + id + ']', String(dishes.get(id)?.price ?? 0));
 
-                // The plates without rice, and (below) the rice price the customer saw: the server
-                // refuses the order when it is not the price any more.
+                // The plates without rice and the price the customer saw for one: the server refuses
+                // the order when it is not the price any more.
                 if ((noRice.get(id) ?? 0) > 0) {
                     data.append('ala_carte[' + id + ']', String(noRice.get(id)));
+                    data.append('expected_no_rice_prices[' + id + ']', String(noRicePrice(id)));
                 }
-            }
-
-            if (noRice.size > 0) {
-                data.append('expected_rice_price', String(ricePrice()));
             }
 
             const response = await fetch(orderUrl, {

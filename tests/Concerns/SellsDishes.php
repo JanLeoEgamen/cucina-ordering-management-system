@@ -32,8 +32,15 @@ trait SellsDishes
 
     private function dish(string $name, string $day = '2026-11-25', int $available = 10, int $reserved = 0, array $attributes = []): ReadyToEatMealSessionDish
     {
+        $withoutRice = $attributes['without_rice'] ?? false; // a "... Without Rice" item linked to the dish
+        unset($attributes['without_rice']);
+
         $dishId = Dish::query()->where('dish_name', $name)->value('dish_id')
             ?? Dish::factory()->create($attributes + ['dish_name' => $name, 'is_active' => true])->dish_id;
+
+        if ($withoutRice && ! Dish::query()->where('without_rice_of', $dishId)->exists()) {
+            Dish::factory()->create(['dish_name' => $name . ' Without Rice', 'without_rice_of' => $dishId, 'price' => 0]);
+        }
 
         return $this->lines[$day][$name] ??= ReadyToEatMealSessionDish::factory()->create([
             'ready_to_eat_meal_session_id' => $this->window($day)->ready_to_eat_meal_session_id,

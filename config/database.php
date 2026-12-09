@@ -76,7 +76,12 @@ return [
             'charset' => 'utf8mb4',
             'collation' => 'utf8mb4_unicode_ci',
             'prefix' => '',
-            'options' => extension_loaded('pdo_mysql') ? [PDO::ATTR_TIMEOUT => 10] : [],
+            // READ ONLY: the server then refuses every write on this connection (DROP and CREATE too),
+            // whatever the user is granted. A migration, db:wipe or a typo cannot change the item list.
+            'options' => extension_loaded('pdo_mysql') ? [
+                PDO::ATTR_TIMEOUT => 10,
+                PDO::MYSQL_ATTR_INIT_COMMAND => 'SET SESSION TRANSACTION READ ONLY',
+            ] : [],
         ],
 
         'mariadb' => [

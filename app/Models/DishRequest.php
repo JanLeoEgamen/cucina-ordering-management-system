@@ -39,7 +39,7 @@ class DishRequest
         return self::pending()->contains(fn (object $request) => DishImport::fold($request->dish_name) === DishImport::fold($name));
     }
 
-    // `$details`: the dish's fields (types, description, price, calories, rice, picture path).
+    // `$details`: the dish's fields (types, description, price, calories, picture path).
     public static function create(string $name, ?string $notes, int $userId, array $details = []): int
     {
         return (int) DB::table(self::TABLE)->insertGetId([
@@ -51,7 +51,6 @@ class DishRequest
             'description' => $details['description'] ?? null,
             'price' => $details['price'] ?? null,
             'calories' => $details['calories'] ?? null,
-            'includes_rice' => (int) ($details['includes_rice'] ?? false),
             'image' => $details['image'] ?? null,
             'created_at' => now(),
             'updated_at' => now(),
@@ -92,7 +91,7 @@ class DishRequest
         $details = [];
 
         if ((float) $dish->price <= 0 && $request->price > 0) {
-            $details = ['price' => $request->price, 'includes_rice' => (bool) $request->includes_rice];
+            $details = ['price' => $request->price];
         }
 
         foreach (['description', 'calories', 'image'] as $column) {

@@ -661,8 +661,8 @@ class OrderController extends Controller implements HasMiddleware
             // A dish that is turned off, or left the session, is not offered.
             // One with no stock left stays, so the menu shows it as sold out.
             'dishes' => $dishes,
-            // Whether a plate can be ordered without rice, the deduction, and which dishes (see AlaCarte).
-            'alaCarte' => AlaCarte::state('orders', $dishes, 'ready_to_eat_meal_session_dish_id'),
+            // Which dishes can be had without rice, and at what price (see AlaCarte).
+            'alaCarte' => ['prices' => AlaCarte::prices($dishes, 'ready_to_eat_meal_session_dish_id')],
             // Checkout offers two ways to pay: cash on pickup (one method, paid
             // when the order is collected) and bank / e-wallet (the list below).
             'cash' => PaymentMethod::cashOption(),
@@ -682,12 +682,31 @@ class OrderController extends Controller implements HasMiddleware
                 $dish->session_type = $session->session_type;
 
                 if ($session->session_type === ReadyToEatMealSession::SNACK_CART) {
-                    $dish->includes_rice = false;
+                    $dish->no_rice_price = null;
                 }
             }))->values();
     }
 
-    // Stock or prices of several sessions, keyed by ready_to_eat_meal_session_dish_id (unique across them).
+    // The prices of several sessions as the menu reads them: `prices`, and `ala_carte.prices` for the plates
+    // that can be had without rice (never a snack cart one). Keys are unique across the sessions.
+    protected function menuPrices(Collection $sessions): array
+    {
+        $prices = [];
+        $noRice = [];
+
+        foreach ($sessions as $session) {
+            $mine = ReadyToEatMealSessionDish::pricesOfSession((int) $session->ready_to_eat_meal_session_id);
+            $prices += $mine['prices'];
+
+            if ($session->session_type !== ReadyToEatMealSession::SNACK_CART) {
+                $noRice += $mine['no_rice'];
+            }
+        }
+
+        return ['prices' => $prices, 'ala_carte' => ['prices' => $noRice]];
+    }
+
+    // Stock of several sessions, keyed by ready_to_eat_meal_session_dish_id (unique across them).
     protected function perSession(Collection $sessions, callable $read): array
     {
         return $sessions->reduce(fn (array $all, object $session) => $all + $read((int) $session->ready_to_eat_meal_session_id), []);
@@ -710,11 +729,8 @@ class OrderController extends Controller implements HasMiddleware
                 'status' => 'success',
                 'live' => $live->isNotEmpty(),
                 'stock' => $this->perSession($live, [ReadyToEatMealSessionDish::class, 'stockOfSession']),
-                // Prices too: an admin may change one while customers browse.
-                'prices' => $this->perSession($live, [ReadyToEatMealSessionDish::class, 'pricesOfSession']),
-                // The rice deduction and the switch too (cached settings: no query). Which dishes
-                // can go without rice only comes with a refused order, to keep this poll cheap.
-                'ala_carte' => AlaCarte::settings('orders'),
+                // Prices too, with and without rice: an admin may change one while customers browse.
+                ...$this->menuPrices($live),
             ])
             // A cached answer would show yesterday's plates.
             ->header('Cache-Control', 'no-store');
@@ -816,15 +832,13 @@ class OrderController extends Controller implements HasMiddleware
         }
 
         // How many plates of each dish the customer wants WITHOUT rice (ala carte). The server judges
-        // it from the settings and the dish flags found now, and prices it itself: the rice price the
-        // cart showed must still be the one in System Configuration, like a dish price.
+        // it from the paired items found now, and prices it itself: the price the cart showed must still
+        // be that item's, like a dish price.
         try {
-            $withoutRice = AlaCarte::judge('orders', $validated, $offered);
+            $withoutRice = AlaCarte::judge($validated, $offered);
         } catch (AlaCarteRefusedException $refused) {
             return $this->stockShortResponse($live, $refused->getMessage());
         }
-
-        $rice = Setting::ricePrice();
 
         $lines = [];
         $total = 0.0;
@@ -849,9 +863,9 @@ class OrderController extends Controller implements HasMiddleware
                 return $this->stockShortResponse($live, 'Only ' . $dish->available_stock . ' left of ' . $dish->dish_name . '.');
             }
 
-            // One line per kind of plate: with rice at the dish's price, without at the price less the
-            // rice. Cents, not floats: 3 x 0.10 must be 0.30 and not 0.30000000000000004.
-            foreach (AlaCarte::lines((float) $dish->price, (int) $quantity, $withoutRice[(int) $sessionDishId] ?? 0, $rice) as $split) {
+            // One line per kind of plate: with rice at the dish's price, without at the paired item's.
+            // Cents, not floats: 3 x 0.10 must be 0.30 and not 0.30000000000000004.
+            foreach (AlaCarte::lines($dish, (int) $quantity, $withoutRice[(int) $sessionDishId] ?? 0) as $split) {
                 $lines[] = [
                     'ready_to_eat_meal_session_dish_id' => (int) $dish->ready_to_eat_meal_session_dish_id,
                     'ready_to_eat_meal_session_id' => $dish->ready_to_eat_meal_session_id,
@@ -1077,25 +1091,12 @@ class OrderController extends Controller implements HasMiddleware
             'status' => 'error',
             'message' => $message . ' Please review your cart.',
             'stock' => $this->perSession($sessions, [ReadyToEatMealSessionDish::class, 'stockOfSession']),
-            'prices' => $this->perSession($sessions, [ReadyToEatMealSessionDish::class, 'pricesOfSession']),
+            // With and without rice: the menu takes the new prices and drops "no rice" from a dish that
+            // can no longer be had that way.
+            ...$this->menuPrices($sessions),
             // The discounts on offer now: the menu drops the one that went away and takes the new percent.
             'discounts' => $this->offeredDiscounts(),
-            // Ala carte as it is now: the menu takes the new rice price and drops "no rice" from a dish
-            // that can no longer go without it.
-            'ala_carte' => $this->alaCarteState($sessions),
         ], 422);
-    }
-
-    // AlaCarte::state() for the sessions' menu; the menu is only read while the choice is on.
-    protected function alaCarteState(Collection $sessions): array
-    {
-        $settings = AlaCarte::settings('orders');
-
-        if (! $settings['enabled']) {
-            return $settings + ['dishes' => []];
-        }
-
-        return AlaCarte::state('orders', $this->offeredBy($sessions), 'ready_to_eat_meal_session_dish_id');
     }
 
     // The discounts a customer can pick on the menu right now (none while System Configuration has them off).
@@ -1152,7 +1153,7 @@ class OrderController extends Controller implements HasMiddleware
             // The discount the customer picked, the percent the cart showed, and the ID. Whether the
             // discount may be used (on, in its dates, needs proof) is judged in placeOrder().
             ...OrderDiscount::rules(),
-            // How many plates are WITHOUT rice, and the rice price the cart showed (judged in placeOrder()).
+            // How many plates are WITHOUT rice, and the price the cart showed for one (judged in placeOrder()).
             ...AlaCarte::rules(),
             'reference_number' => ['nullable', 'string', 'max:255'],
             // The screenshot a bank or e-wallet customer sends as proof. It is

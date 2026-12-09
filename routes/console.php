@@ -22,3 +22,6 @@ Schedule::command('queue:prune-failed --hours=168')->dailyAt('03:10')->onOneServ
 
 // The Dish Masterlist follows the company item list every night (App\Support\ItemSync).
 Schedule::command('dishes:sync')->dailyAt('01:00')->onOneServer();
+
+// Users get their number from the company customer list (App\Support\CustomerSync).
+Schedule::command('users:sync')->dailyAt('01:15')->onOneServer();

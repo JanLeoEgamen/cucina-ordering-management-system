@@ -23,7 +23,7 @@ class DishPriceHistoryTest extends TestCase
         // The import's bulk path, with every column it sends.
         Dish::updateMany([[
             'dish_id' => $dishId, 'dish_name' => 'Adobo', 'description' => null, 'price' => 95.5, 'calories' => null,
-            'includes_rice' => false, 'is_active' => true, 'dish_types' => null,
+            'is_active' => true, 'dish_types' => null,
         ]]);
 
         $history = $this->getJson(route('dishes.edit', $dishId))->assertOk()->json('price_history');
