@@ -6,6 +6,11 @@ Newest first. One entry per feature / fix / error resolved / schema or permissio
 
 ## [Unreleased]
 
+- fix: Bulk edit no longer jumps on reload (the native selects keep the dropdowns' size until they are swapped). — app.css
+- feat: **Dish Requests has its own page** (sidebar, Catalog; `request dishes`) with the list and the *Request Dish* form, moved out of the Dish Masterlist drawer; a *Dish requested* notification now opens it. — DishRequestController, OrderNotifier, dish-requests view + dish-requests.js, dishes view + dishes.js, navigation, guides, docs
+- feat: **Bulk edit** page for dishes (details and pictures in one table, the Excel import's rules; name and status read only), offered by the *needs details* prompt and the masterlist header. Also: the unsaved-changes prompt now notices every option of a multi select. — DishController, DishImport::fromRows, dishes/bulk-edit view + dishes-bulk-edit.js, unsaved-guard.js, routes, config/audit.php, guides, DishBulkEditTest, docs
+- security: **migrations cannot touch the company item database**: the `items` connection is read only, and `migrate*` / `db:wipe` / `db:seed` are refused when aimed at it. — config/database.php, AppServiceProvider, ItemSyncTest, security.md
+- feat: the Dish Masterlist **prompts when dishes need details** (looks like the Google Chat prompt, but opens on every visit until none are left), with buttons to edit them here or import their details. — DishController, dishes view, ItemSyncTest, frontend.md
 - feat/schema: **Request Dish asks for the dish's details** (types, description, price, calories, picture, rice) and the sync that approves it fills them into the dish. Also: the description is now limited to 255 characters on the edit form. Run `php artisan migrate` (`2026_12_07_400000`). — DishRequest, DishRequestController, DishController, dishes view + dishes.js, docs
 - fix: dish names written in capitals are **shown** in Title Case ("Arroz Caldo") on every page; the database keeps the item list's spelling. — Dish::label() at every read of a name
 - fix: the dish sync skips items whose name starts with `CK_` or whose code has commas (copies of real items); ones already synced are removed by the next sync. — ItemSync, ItemSyncTest, architecture.md

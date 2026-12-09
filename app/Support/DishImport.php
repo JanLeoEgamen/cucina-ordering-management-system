@@ -736,6 +736,56 @@ class DishImport
         ], []];
     }
 
+    /* -------- The Bulk edit page -------- */
+
+    // Rows typed on the page become the same table a file holds, so the rules are one. Each row: id, types
+    // (ids), price, calories, includes_rice, description. Errors come back keyed 'rows.<dish id>'.
+    public static function fromRows(array $rows): array
+    {
+        $rows = array_values($rows);
+        $live = Dish::forImport();
+        $typeNames = DishType::getAll()->pluck('type_name', 'dish_type_id');
+        $grid = [array_column(self::COLUMNS, 0)];
+        $errors = [];
+
+        foreach ($rows as $row) {
+            $id = (int) $row['id'];
+            $dish = $live[$id] ?? null;
+
+            // judge() would count such a row as an untouched one and silently drop what was typed.
+            if (empty($row['types']) && self::text($row['price'] ?? null) === '') {
+                $errors['rows.' . $id] = 'Fill in Price and Dish Types.';
+            }
+
+            $values = [
+                'dish_id' => $id,
+                'dish_name' => $dish['dish_name'] ?? '',
+                // shortcut: a type name holding a comma is read as two by judge(); rename such a type.
+                'dish_types' => implode(', ', array_map(fn ($type) => $typeNames[(int) $type] ?? '#' . $type, $row['types'])),
+                'price' => $row['price'] ?? null,
+                'description' => $row['description'] ?? null,
+                'calories' => $row['calories'] ?? null,
+                'includes_rice' => $row['includes_rice'] ? 'yes' : 'no',
+                'is_active' => ($dish['is_active'] ?? true) ? 'yes' : 'no',
+            ];
+
+            $grid[] = array_map(fn (string $key) => $values[$key], array_keys(self::COLUMNS));
+        }
+
+        $result = self::judge($grid, [], false);
+
+        foreach ($result['errors'] as $message) {
+            // "Row 2" is the first row sent (row 1 of the table is its headings).
+            if (preg_match('/^Row (\d+): (.*)$/s', $message, $found)) {
+                $errors['rows.' . (int) $rows[$found[1] - 2]['id']] ??= $found[2];
+            } else {
+                $errors['rows'][] = $message;
+            }
+        }
+
+        return ['errors' => $errors] + $result;
+    }
+
     /* -------- Storing -------- */
 
     // Save what read() accepted, in ONE transaction: the new dish types first, then the changes to the

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Dish;
 use App\Models\DishRequest;
+use App\Models\DishType;
 use App\Support\DishImport;
 use App\Support\OrderNotifier;
 use Illuminate\Http\Request;
@@ -11,7 +12,7 @@ use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Validation\ValidationException;
 
-// Request Dish (a drawer on the Dish Masterlist): ask for a dish that is not in the item list yet.
+// The Dish Requests page: ask for a dish that is not in the item list yet.
 class DishRequestController extends Controller implements HasMiddleware
 {
     public static function middleware(): array
@@ -22,8 +23,13 @@ class DishRequestController extends Controller implements HasMiddleware
         ];
     }
 
+    // The page, or its list when asked for JSON.
     public function index(Request $request)
     {
+        if (! $request->expectsJson()) {
+            return view('dish-requests.index', ['dishTypes' => DishType::activeOptions()]);
+        }
+
         // Whoever runs the sync may clear any request; the others only their own.
         $all = $request->user()->can('sync dishes');
 

@@ -50,7 +50,8 @@ class DishRequestTest extends TestCase
         $this->ask($user)->assertForbidden();
         $this->actingAs($user)->getJson(route('dish-requests.index'))->assertForbidden();
         $this->actingAs($user)->deleteJson(route('dish-requests.destroy', 1))->assertForbidden();
-        $this->actingAs($user)->get(route('dishes.index'))->assertOk()->assertDontSee('id="request-dish-form"', false);
+        $this->actingAs($user)->get(route('dish-requests.index'))->assertForbidden();
+        $this->get(route('dishes.index'))->assertOk()->assertDontSee(route('dish-requests.index'), false);
         $this->assertDatabaseCount('dish_requests', 0);
     }
 
@@ -74,6 +75,20 @@ class DishRequestTest extends TestCase
         // Not the one who asked, and nobody who was not picked.
         $this->assertCount(0, $this->rows($asker));
         $this->assertCount(0, $this->rows($notPicked));
+    }
+
+    public function test_the_page_has_the_form_and_the_notification_opens_it(): void
+    {
+        $picked = $this->userWith('request dishes');
+        Setting::setDishRequestWatchers([$picked->id]);
+
+        $this->ask($this->userWith('request dishes'))->assertOk();
+        $this->assertSame('/dish-requests', $this->rows($picked)->first()->url);
+
+        $this->actingAs($picked)->get(route('dish-requests.index'))
+            ->assertOk()
+            ->assertSee('id="request-dish-form"', false)
+            ->assertSee('id="request-dish-list"', false);
     }
 
     public function test_the_dish_fields_are_checked_and_kept(): void
