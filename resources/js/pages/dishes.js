@@ -7,6 +7,7 @@
  * `data-*` attributes, so nothing is hard coded here.
  *
  * Flow:
+ *   #request-dish           -> the Request Dish modal (send one, see the others)
  *   #sync-dishes            -> say what a sync would do, then confirm it
  *   [data-view-mode]        -> swap the table for the card grid (and back)
  *   [data-row-action=edit]  -> GET the record, fill the edit form, open its drawer
@@ -17,6 +18,7 @@ import DataTable from 'datatables.net-dt';
 import { initImportWizard } from '../ui/import-wizard';
 import { initTableToolbar } from '../ui/table-toolbar';
 import { showToast } from '../ui/toast';
+import { forgetChanges } from '../ui/unsaved-guard';
 
 const start = () => {
     const tableElement = document.querySelector('#dishes-table');
@@ -717,6 +719,101 @@ const start = () => {
     syncForm?.addEventListener('submit', (event) => {
         event.preventDefault();
         runSync(false);
+    });
+
+    /* ---- request a dish ---------------------------------------------------- */
+
+    const requestForm = document.querySelector('#request-dish-form');
+    const requestErrors = document.querySelector('#request-dish-errors');
+    const requestList = document.querySelector('#request-dish-list');
+
+    const loadRequests = async () => {
+        const response = await fetch(requestList.dataset.url, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
+        });
+        const rows = response.ok ? await response.json() : [];
+
+        requestList.innerHTML = rows.length
+            ? rows.map((row) => `
+                <li class="flex items-start justify-between gap-3 py-3 text-sm">
+                    <div class="min-w-0">
+                        <p class="font-medium text-gray-900 dark:text-white">${escapeHtml(row.dish_name)}</p>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">${escapeHtml([row.requested_by, row.date, row.notes].filter(Boolean).join(' · '))}</p>
+                    </div>
+                    <div class="flex shrink-0 flex-col items-end gap-1">
+                        <span class="rounded-full px-2.5 py-0.5 text-xs font-medium ${row.status === 'approved' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200' : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'}">${escapeHtml(requestList.dataset[row.status])}</span>
+                        ${row.cancel_url ? `<button type="button" data-cancel-request="${escapeHtml(row.cancel_url)}" class="text-xs font-medium text-red-600 hover:underline dark:text-red-400">${escapeHtml(requestList.dataset.cancel)}</button>` : ''}
+                    </div>
+                </li>`).join('')
+            : '<li class="py-3 text-sm text-gray-500 dark:text-gray-400">' + escapeHtml(requestList.dataset.empty) + '</li>';
+    };
+
+    // reset() unticks the type boxes; the picker redraws its chips on change.
+    const clearRequest = () => {
+        requestForm.reset();
+        requestForm.querySelector('[data-type-picker]')?.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+
+    document.querySelector('#request-dish')?.addEventListener('click', () => {
+        clearRequest();
+        showErrors(requestErrors, []);
+        document.querySelector('#request-tab-new').click();
+        emit('open-modal', requestForm.dataset.modal);
+        loadRequests();
+    });
+
+    requestForm?.addEventListener('submit', async (event) => {
+        event.preventDefault();
+
+        const button = requestForm.querySelector('#request-dish-submit');
+
+        if (button.disabled) {
+            return;
+        }
+
+        showErrors(requestErrors, []);
+
+        const done = busy(button);
+        const { ok, payload } = await send(requestForm);
+
+        done();
+
+        if (!ok) {
+            showErrors(requestErrors, messages(payload));
+
+            return;
+        }
+
+        clearRequest();
+        forgetChanges(requestForm);
+        showToast(payload.message);
+        loadRequests();
+        // Show it where it now waits.
+        document.querySelector('#request-tab-list').click();
+    });
+
+    requestList?.addEventListener('click', async (event) => {
+        const button = event.target.closest('[data-cancel-request]');
+
+        if (!button || button.disabled) {
+            return;
+        }
+
+        button.disabled = true;
+
+        const body = new FormData();
+        body.set('_token', requestForm.elements._token.value);
+        body.set('_method', 'DELETE');
+
+        const response = await fetch(button.dataset.cancelRequest, {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
+            body,
+        });
+        const payload = await response.json().catch(() => ({}));
+
+        showToast(payload.message, response.ok ? 'success' : 'error');
+        loadRequests();
     });
 
     // One click = one action: a button ignores further clicks for this long, so

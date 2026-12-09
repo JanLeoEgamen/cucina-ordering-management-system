@@ -416,11 +416,7 @@ class OrderNotifier
         $mails = [];
 
         foreach (User::query()->whereIn('id', $watchers)->get() as $person) {
-            $url = match (true) {
-                $person->can('request dishes') => route('dish-requests.index', [], false),
-                $person->can('view dishes') => route('dishes.index', [], false),
-                default => null,
-            };
+            $url = $person->can('view dishes') ? route('dishes.index', [], false) : null;
 
             $rows[] = ['user_id' => $person->id, 'type' => self::DISH_REQUESTED, 'title' => $title, 'body' => $body, 'url' => $url, 'order_id' => null];
             $mails[] = self::mailRow($person, $title, $body, $url, null, self::DISH_REQUESTED);

@@ -129,7 +129,7 @@ class ThemeShellTest extends TestCase
 
         // The modules with an "Add ..." action, and the id its page script wires.
         foreach ([
-            'dish-requests.index' => 'request-dish',
+            'dishes.index' => 'request-dish',
             'payment-methods.index' => 'create-payment-method',
             'ready-to-eat-meal-sessions.index' => 'create-ready-to-eat-meal-session',
             'roles.index' => 'create-role',
