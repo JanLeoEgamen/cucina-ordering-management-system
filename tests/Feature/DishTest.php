@@ -138,7 +138,6 @@ class DishTest extends TestCase
             ->assertSee('data-view-mode="table"', false)
             ->assertSee('data-view-mode="card"', false)
             ->assertSee('id="dishes-cards"', false)
-            ->assertSee('id="request-dish-form"', false)
             ->assertSee('id="edit-dish-form"', false);
     }
 

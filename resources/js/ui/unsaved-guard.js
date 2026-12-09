@@ -42,6 +42,11 @@ const snapshot = (area) => JSON.stringify([...area.querySelectorAll(FIELDS)]
             return field.checked;
         }
 
+        // `value` is only the first ticked option of a multi select.
+        if (field.type === 'select-multiple') {
+            return [...field.selectedOptions].map((option) => option.value);
+        }
+
         return field.type === 'file' ? [...field.files].map((file) => file.name + file.size) : field.value;
     }));
 

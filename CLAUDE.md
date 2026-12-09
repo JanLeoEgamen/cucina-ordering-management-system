@@ -21,7 +21,7 @@ cp .env.example .env && php artisan key:generate
 php artisan migrate --seed          # owner = SEED_OWNER_EMAIL / SEED_OWNER_PASSWORD in .env; local also gets test@example.com / password (Super Admin)
 php artisan storage:link            # needed for uploaded images
 composer dev                        # server + queue worker (notifications,default) + pail logs + vite
-php artisan test                    # PHPUnit (baseline: 1100 tests)
+php artisan test                    # PHPUnit (baseline: 1109 tests)
 php artisan schedule:work           # optional locally: runs the nightly dishes:sync, notifications:prune + audit:prune (server: cron `schedule:run`)
 php artisan dishes:sync             # the Dish Masterlist sync without the preview (needs ITEMS_DB_*)
 php artisan audit:prune [--days=N]  # delete audit trail entries past AUDIT_RETENTION_DAYS (365); 0 keeps all

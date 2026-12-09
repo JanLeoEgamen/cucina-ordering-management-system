@@ -5,11 +5,14 @@ namespace Tests\Feature;
 use App\Models\Dish;
 use App\Models\DishRequest;
 use App\Models\DishType;
+use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\NullOutput;
 use Tests\TestCase;
 
 // Dish Masterlist -> Sync: the masterlist follows the `items_dbase` view of the `items` connection.
@@ -191,6 +194,53 @@ class ItemSyncTest extends TestCase
         $dish = Dish::getAll()->first();
         $this->assertSame(['Mains'], array_column($dish->dish_types, 'type_name'));
         $this->assertFalse(Dish::needsDetails($dish));
+    }
+
+    public function test_the_masterlist_prompts_on_every_visit_while_dishes_need_details(): void
+    {
+        $this->item('1', 'SAUSAGE ROLL');
+        $this->sync();
+        $prompt = 'data-overlay="dish-details-prompt"';
+
+        // Someone who cannot fill them in is never asked.
+        $this->actingAs($this->userWith('view dishes'))->get(route('dishes.index'))->assertDontSee($prompt, false);
+
+        $editor = $this->userWith('view dishes', 'edit dishes');
+        $this->actingAs($editor)->get(route('dishes.index'))->assertSee($prompt, false)->assertSee('1 dish needs details');
+        $this->get(route('dishes.index'))->assertSee($prompt, false);
+
+        // Filled in: nothing left to ask about.
+        $type = DishType::factory()->create();
+        $dishId = (int) DB::table('dishes')->value('dish_id');
+        DB::table('dishes')->update(['price' => 45]);
+        DB::table('dish_dish_types')->insert(['dish_id' => $dishId, 'dish_type_id' => $type->dish_type_id]);
+        $this->get(route('dishes.index'))->assertDontSee($prompt, false);
+    }
+
+    public function test_migrations_are_refused_on_the_item_database(): void
+    {
+        config(['database.connections.items.database' => 'company_items']);
+
+        // Fired by hand: Laravel does not dispatch console events while testing.
+        $refused = function (string $command, array $input = []): bool {
+            try {
+                event(new CommandStarting($command, new ArrayInput($input), new NullOutput));
+            } catch (\RuntimeException) {
+                return true;
+            }
+
+            return false;
+        };
+
+        $this->assertTrue($refused('migrate', ['--database' => 'items']));
+        $this->assertTrue($refused('db:wipe', ['--database' => 'items']));
+        $this->assertFalse($refused('migrate:fresh'));
+
+        // DB_DATABASE pointed at the item database.
+        config(['database.connections.' . config('database.default') . '.database' => 'company_items']);
+        $this->assertTrue($refused('migrate:fresh'));
+        $this->assertTrue($refused('db:seed'));
+        $this->assertFalse($refused('route:list'));
     }
 
     public function test_the_nightly_command_syncs_and_leaves_an_empty_list_alone(): void

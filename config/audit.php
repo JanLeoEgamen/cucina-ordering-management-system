@@ -106,6 +106,8 @@ return [
         'dish-requests.destroy' => 'Cancelled a dish request',
         'dishes.import.template' => 'Downloaded the dish import template',
         'dishes.update' => 'Edited a dish',
+        'dishes.bulk-edit.save' => 'Bulk edited dishes',
+        'dishes.image' => 'Changed a dish picture',
         'dish-types.store' => 'Created a dish type',
         'dish-types.update' => 'Edited a dish type',
         'dish-types.destroy' => 'Deleted a dish type',

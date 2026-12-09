@@ -1,7 +1,7 @@
 # Testing
 
 ```
-php artisan test                      # all (baseline 2026-12-07: 1100 tests)
+php artisan test                      # all (baseline 2026-12-09: 1109 tests)
 php artisan test --filter=DishTest    # one class
 php scripts/harness.php               # docs drift check + full suite
 npm run test:browser                  # builds the assets, then the browser tests (not part of the harness)
@@ -40,6 +40,7 @@ npm run test:browser                  # builds the assets, then the browser test
 |---|---|
 | Dishes (CRUD, uploads, query builder) | `DishTest`, `DishQueryBuilderTest` |
 | Dish import (Excel): permissions, the filled template (sheets, headings, dropdowns, formula-safe), updates by ID / name, never adds, synced name and status locked, unpriced rows may stay, new types, all or nothing with row numbers, limits, bulk statements, three step modal | `DishImportTest` |
+| Dish bulk edit: permissions, preview saves nothing, details / types / price history, name and status locked, one bad row saves nothing, picture replace and refusal | `DishBulkEditTest` |
 | Item sync (filter, status, details missing, preview, linking by name, removal, restore, rename, duplicate names, empty / unreadable source changes nothing, requests approved, dashboard line, the nightly command and its schedule) on an in-memory `items` connection | `ItemSyncTest` |
 | Full `DatabaseSeeder` (the owner from config becomes Super Admin; a random password is shown once when none is set; no developer account outside local / testing; an existing or deleted account with the owner's email is never touched or promoted; `PermissionSeeder` gives nobody a role; companies, roles, dishes; a re-run changes nothing) | `DatabaseSeederTest` |
 | User names (first / last, required, full name in feeds and joins, the migration's split) | `UserNameTest` |
