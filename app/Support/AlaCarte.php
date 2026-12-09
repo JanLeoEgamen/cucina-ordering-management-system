@@ -3,31 +3,31 @@
 namespace App\Support;
 
 use App\Exceptions\AlaCarteRefusedException;
-use App\Models\Setting;
 use Illuminate\Support\Collection;
 
-// Ala carte = a plate WITHOUT its rice, for the rice price less. Shared by the regular checkout
-// (OrderController) and the pre-order checkout (PreOrderController) so both do exactly the same thing:
+// Ala carte = a plate WITHOUT its rice. A dish can go without rice while an active "X Without Rice" item is linked to it (dishes.without_rice_of)
+// and System Configuration says how much less such a plate costs; no linked item or no amount, no choice. Shared by the regular checkout (OrderController) and the pre-order checkout
+// (PreOrderController) so both do exactly the same thing:
 //
-//   rules() / clean()   the two request fields a checkout accepts
-//   state()             what the menu needs to draw the choice (also sent with a refusal and the live poll)
-//   judge()             check the customer's counts against the settings and the dishes, found NOW
+//   rules() / clean()   the request fields a checkout accepts
+//   prices()            which dishes of a menu have the choice, and at what price
+//   judge()             check the customer's counts against the dishes, found NOW
 //   lines()             split one dish into its "with rice" and "without rice" order lines
 //   suffix()            the words printed after a dish's name on a line sold without rice
 //
-// $kind is 'orders' (the live menu) or 'pre_orders': Setting::alaCarteFor() decides per kind. The server
-// does all the math; the JavaScript only previews it.
+// A menu row carries `no_rice_price`, null when there is no such choice (see Dish::noRicePriceSql). The server does all the math; the JavaScript only previews it.
 class AlaCarte
 {
-    // The request fields of a checkout. ala_carte[ready_to_eat_meal_session_dish_id] = how many of that dish's plates
-    // are WITHOUT rice; expected_rice_price = the deduction the cart showed. Whether it may be used
-    // is judged in judge(), not by a validation rule, so the answer can carry the fresh state.
+    // The request fields of a checkout. ala_carte[menu row id] = how many of that dish's plates are
+    // WITHOUT rice; expected_no_rice_prices[menu row id] = the price the cart showed for one of them.
+    // Whether it may be used is judged in judge(), not by a rule, so the answer can carry fresh prices.
     public static function rules(): array
     {
         return [
             'ala_carte' => ['nullable', 'array'],
             'ala_carte.*' => ['integer', 'min:1', 'max:100000'],
-            'expected_rice_price' => ['nullable', 'numeric', 'min:0'],
+            'expected_no_rice_prices' => ['nullable', 'array'],
+            'expected_no_rice_prices.*' => ['numeric', 'min:0'],
         ];
     }
 
@@ -51,60 +51,27 @@ class AlaCarte
         return ' (' . __('no rice') . ')';
     }
 
-    // Can this dish be ordered without rice? It has to come with rice, and cost more than the rice.
-    public static function canGo(object $dish, float $rice): bool
+    // Menu row id => the price of one plate without rice, for the dishes that have the choice. What the
+    // menu page is drawn with, and what a refused order sends back. `$idField` is the rows' id column.
+    public static function prices(iterable $offered, string $idField): array
     {
-        return (bool) ($dish->includes_rice ?? false) && round((float) $dish->price, 2) > $rice;
-    }
+        $prices = [];
 
-    // The two settings the menu needs: whether the choice is offered and the deduction per plate.
-    // Setting reads come from one cached array, so this costs no query (the live poll sends it).
-    public static function settings(string $kind): array
-    {
-        return ['enabled' => Setting::alaCarteFor($kind), 'rice_price' => Setting::ricePrice()];
-    }
-
-    // The settings plus the ids of the dishes the choice applies to. $offered are the rows of the
-    // session's menu; $idField is their id column ('ready_to_eat_meal_session_dish_id' or 'pre_order_session_dish_id').
-    // Drawn with the page and sent with a refused order (a dish flag may have moved meanwhile).
-    public static function state(string $kind, iterable $offered, string $idField): array
-    {
-        $state = self::settings($kind);
-        $state['dishes'] = [];
-
-        if ($state['enabled']) {
-            foreach ($offered as $dish) {
-                if (self::canGo($dish, $state['rice_price'])) {
-                    $state['dishes'][] = (int) $dish->{$idField};
-                }
+        foreach ($offered as $dish) {
+            if ($dish->no_rice_price !== null) {
+                $prices[(int) $dish->{$idField}] = $dish->no_rice_price;
             }
         }
 
-        return $state;
+        return $prices;
     }
 
     // Judge what the customer asked for and return it as [id => count] (empty when nothing was asked).
-    // Throws AlaCarteRefusedException (show its message together with state()) when it cannot be sold.
+    // Throws AlaCarteRefusedException (show its message with the fresh prices) when it cannot be sold.
     // $validated holds `items` and the cleaned `ala_carte`; $offered is the menu keyed by id.
-    public static function judge(string $kind, array $validated, Collection $offered): array
+    public static function judge(array $validated, Collection $offered): array
     {
         $counts = $validated['ala_carte'] ?? [];
-
-        if ($counts === []) {
-            return [];
-        }
-
-        if (! Setting::alaCarteFor($kind)) {
-            throw new AlaCarteRefusedException('Ordering a plate without rice is not available any more.');
-        }
-
-        $rice = Setting::ricePrice();
-        $expected = $validated['expected_rice_price'] ?? null;
-
-        if ($expected !== null && round((float) $expected, 2) !== $rice) {
-            throw new AlaCarteRefusedException('The rice price changed: a plate without rice now takes ₱'
-                . number_format($rice, 2) . ' off (was ₱' . number_format((float) $expected, 2) . ').');
-        }
 
         foreach ($counts as $id => $count) {
             $dish = $offered->get((int) $id);
@@ -118,39 +85,44 @@ class AlaCarte
                 throw new AlaCarteRefusedException('You asked for more plates of ' . $dish->dish_name . ' without rice than you ordered.');
             }
 
-            if (! self::canGo($dish, $rice)) {
+            if ($dish->no_rice_price === null) {
                 throw new AlaCarteRefusedException($dish->dish_name . ' cannot be ordered without rice.');
+            }
+
+            $expected = $validated['expected_no_rice_prices'][$id] ?? null;
+
+            if ($expected !== null && round((float) $expected, 2) !== $dish->no_rice_price) {
+                throw new AlaCarteRefusedException('The price changed: ' . $dish->dish_name . ' without rice is now ₱'
+                    . number_format($dish->no_rice_price, 2) . ' (was ₱' . number_format((float) $expected, 2) . ').');
             }
         }
 
         return $counts;
     }
 
-    // One dish as order lines: the plates WITH rice at the dish's price, and the plates WITHOUT rice at
-    // the price less the rice (never below 0). Cents, not floats: 3 x 0.10 must be 0.30. The lines
-    // carry only the price columns and `no_rice`; the caller adds its own ids and names.
-    public static function lines(float $price, int $quantity, int $withoutRice, float $rice): array
+    // One menu dish as order lines: the plates WITH rice at the dish's price, and the plates WITHOUT rice
+    // at the price without rice. Cents, not floats: 3 x 0.10 must be 0.30. The lines carry only the
+    // price columns and `no_rice`; the caller adds its own ids and names.
+    public static function lines(object $dish, int $quantity, int $withoutRice): array
     {
-        $withoutRice = max(0, min($withoutRice, $quantity));
+        $withoutRice = $dish->no_rice_price === null ? 0 : max(0, min($withoutRice, $quantity));
         $withRice = $quantity - $withoutRice;
         $lines = [];
 
         if ($withRice > 0) {
             $lines[] = [
                 'quantity' => $withRice,
-                'unit_price' => $price,
-                'sub_total' => round($price * $withRice, 2),
+                'unit_price' => (float) $dish->price,
+                'sub_total' => round((float) $dish->price * $withRice, 2),
                 'no_rice' => false,
             ];
         }
 
         if ($withoutRice > 0) {
-            $unit = round(max($price - $rice, 0), 2);
-
             $lines[] = [
                 'quantity' => $withoutRice,
-                'unit_price' => $unit,
-                'sub_total' => round($unit * $withoutRice, 2),
+                'unit_price' => $dish->no_rice_price,
+                'sub_total' => round($dish->no_rice_price * $withoutRice, 2),
                 'no_rice' => true,
             ];
         }

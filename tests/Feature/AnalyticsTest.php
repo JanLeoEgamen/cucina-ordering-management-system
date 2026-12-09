@@ -168,7 +168,7 @@ class AnalyticsTest extends TestCase
             $this->actingAs($admin)->get(route('analytics.index', ['tab' => $tab]))->assertOk();
         }
 
-        $this->dish('Adobo', '2026-11-25', 0, 5, ['includes_rice' => true]);
+        $this->dish('Adobo', '2026-11-25', 0, 5, ['without_rice' => true]);
         $this->order('2026-11-25 10:00:00', lines: [['Adobo', 3], ['Adobo', 2, true]], payment: ['reference_number' => 'REF-123']);
         $this->order('2026-11-25 11:00:00', 'cancelled', lines: [['Adobo', 1]], payment: ['reference_number' => 'ref-123'], order: ['cancel_reason' => 'Sold out']);
         $this->order('2026-11-26 09:00:00', 'pending', payment: ['payment_status' => 'verified', 'verified_at' => '2026-11-26 09:10:00']);
@@ -538,8 +538,8 @@ class AnalyticsTest extends TestCase
 
     public function test_rice_counts_dishes_that_come_with_it(): void
     {
-        $this->dish('Adobo', '2026-11-25', 10, 0, ['includes_rice' => true]);
-        $this->dish('Cake', '2026-11-25', 10, 0, ['includes_rice' => false]);
+        $this->dish('Adobo', '2026-11-25', 10, 0, ['without_rice' => true]);
+        $this->dish('Cake', '2026-11-25', 10, 0);
         $this->dish('Adobo', '2026-11-24', 10, 0);
 
         $this->order('2026-11-25 10:00:00', lines: [['Adobo', 3], ['Adobo', 1, true], ['Cake', 9]]);
@@ -552,9 +552,9 @@ class AnalyticsTest extends TestCase
         $this->assertSame([['dish_name' => 'Adobo', 'with' => 7, 'without' => 1, 'rate' => 13]], $data['dishes']);
     }
 
-    public function test_a_dish_unticked_since_keeps_its_plates_with_rice(): void
+    public function test_a_dish_no_longer_offered_without_rice_keeps_its_plates_with_rice(): void
     {
-        $this->dish('Adobo', '2026-11-25', 10, 0, ['includes_rice' => false]);
+        $this->dish('Adobo', '2026-11-25', 10, 0);
         $this->order('2026-11-25 10:00:00', lines: [['Adobo', 3], ['Adobo', 1, true]]);
 
         $data = KitchenWidgets::rice(new User, $this->range());

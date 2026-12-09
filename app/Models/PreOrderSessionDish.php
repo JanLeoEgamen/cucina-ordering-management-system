@@ -70,7 +70,7 @@ class PreOrderSessionDish extends Model
                 self::TABLE_DISH . '.image',
                 self::TABLE_DISH . '.price',
                 self::TABLE_DISH . '.calories',
-                self::TABLE_DISH . '.includes_rice',
+                Dish::noRicePriceSql(),
             ])
             ->map(function (object $dish) use ($types) {
                 // A stored path becomes a public URL the cards can use.
@@ -79,7 +79,7 @@ class PreOrderSessionDish extends Model
                 }
 
                 $dish->dish_name = Dish::label($dish->dish_name);
-                $dish->includes_rice = (bool) $dish->includes_rice;
+                $dish->no_rice_price = $dish->no_rice_price === null ? null : round((float) $dish->no_rice_price, 2);
 
                 $dish->pre_order_session_dish_id = (int) $dish->pre_order_session_dish_id;
                 $dish->dish_id = (int) $dish->dish_id;

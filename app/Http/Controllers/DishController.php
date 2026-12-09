@@ -103,6 +103,7 @@ class DishController extends Controller implements HasMiddleware
         }
 
         $dish->dish_name = Dish::label($dish->dish_name);
+        $dish->without_rice = (int) (Dish::getAll()->firstWhere('dish_id', (int) $id)?->without_rice ?? 0);
 
         // Types travel with the record: the edit drawer ticks the boxes and the
         // view drawer prints the chips.
@@ -203,7 +204,7 @@ class DishController extends Controller implements HasMiddleware
 
         return view('dishes.bulk-edit', [
             'dishes' => $dishes,
-            // What the table feed does not carry: description, calories, rice.
+            // What the table feed does not carry: description, calories.
             'details' => Dish::forImport(),
             'dishTypes' => DishType::activeOptions(),
             // Indexed by is_active: the same badge as the table, shown read only.
@@ -225,7 +226,6 @@ class DishController extends Controller implements HasMiddleware
             'rows.*.price' => ['nullable', 'string'],
             'rows.*.calories' => ['nullable', 'string'],
             'rows.*.description' => ['nullable', 'string'],
-            'rows.*.includes_rice' => ['required', 'boolean'],
         ]);
 
         $result = DishImport::fromRows($input['rows']);
@@ -294,6 +294,7 @@ class DishController extends Controller implements HasMiddleware
 
         $updated = Dish::updateDish((int) $id, $validated);
 
+
         // Drop the old file only once the row no longer points at it.
         if ($updated > 0 && array_key_exists('image', $validated)) {
             $this->deleteImage($previousImage);
@@ -307,8 +308,6 @@ class DishController extends Controller implements HasMiddleware
     {
         $request->merge([
             'is_active' => $request->boolean('is_active'),
-            // Does the plate normally come with rice? (Ala carte can only take rice off such a dish.)
-            'includes_rice' => $request->boolean('includes_rice'),
             'remove_image' => $request->boolean('remove_image'),
         ]);
 
@@ -331,7 +330,6 @@ class DishController extends Controller implements HasMiddleware
             // discount is the way to give food away).
             'price' => ['required', 'numeric', 'min:0.01'],
             'calories' => ['nullable', 'integer', 'min:0'],
-            'includes_rice' => ['required', 'boolean'],
         ];
     }
 

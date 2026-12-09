@@ -80,7 +80,7 @@ class ReadyToEatMealSessionDish extends Model
                 self::TABLE_DISH . '.image',
                 self::TABLE_DISH . '.price',
                 self::TABLE_DISH . '.calories',
-                self::TABLE_DISH . '.includes_rice',
+                Dish::noRicePriceSql(),
             ])
             ->map(function (object $dish) use ($types) {
                 // A stored path becomes a public URL the cards can use.
@@ -89,7 +89,7 @@ class ReadyToEatMealSessionDish extends Model
                 }
 
                 $dish->dish_name = Dish::label($dish->dish_name);
-                $dish->includes_rice = (bool) $dish->includes_rice;
+                $dish->no_rice_price = $dish->no_rice_price === null ? null : round((float) $dish->no_rice_price, 2);
                 $dish->ready_to_eat_meal_session_dish_id = (int) $dish->ready_to_eat_meal_session_dish_id;
                 $dish->dish_id = (int) $dish->dish_id;
                 $dish->available_stock = (int) $dish->available_stock;
@@ -213,13 +213,13 @@ class ReadyToEatMealSessionDish extends Model
             ->pluck('last_at', 'ready_to_eat_meal_session_dish_id');
     }
 
-    // The current price of every dish the session offers, keyed by ready_to_eat_meal_session_dish_id
-    // (the same dishes as offeredForSession). The menu reads it on every live
-    // refresh, so a price an admin changed shows up while customers browse, and
-    // the order is checked against the prices the customer saw.
+    // The current prices of the dishes the session offers (the same dishes as offeredForSession), both keyed
+    // by ready_to_eat_meal_session_dish_id: `prices`, and `no_rice` for the dishes that can be had without
+    // rice. The menu reads it on every live refresh, so a price that changed (or a without-rice choice that
+    // came or went) shows up while customers browse, and an order is checked against what they saw.
     public static function pricesOfSession(int $sessionId): array
     {
-        return DB::table(self::TABLE)
+        $rows = DB::table(self::TABLE)
             ->join(self::TABLE_DISH, self::TABLE_DISH . '.dish_id', '=', self::TABLE . '.dish_id')
             ->where(self::TABLE . '.ready_to_eat_meal_session_id', $sessionId)
             ->whereNull(self::TABLE . '.deleted_at')
@@ -228,9 +228,13 @@ class ReadyToEatMealSessionDish extends Model
             ->whereNull(self::TABLE_DISH . '.deleted_at')
             ->where(self::TABLE_DISH . '.is_active', true)
             ->where(self::TABLE_DISH . '.price', '>', 0) // a synced dish waiting for its price
-            ->get([self::TABLE . '.ready_to_eat_meal_session_dish_id', self::TABLE_DISH . '.price'])
-            ->mapWithKeys(fn (object $dish) => [(int) $dish->ready_to_eat_meal_session_dish_id => round((float) $dish->price, 2)])
+            ->get([self::TABLE . '.ready_to_eat_meal_session_dish_id', self::TABLE_DISH . '.price', Dish::noRicePriceSql()]);
+
+        $byId = fn (Collection $dishes, string $column) => $dishes
+            ->mapWithKeys(fn (object $dish) => [(int) $dish->ready_to_eat_meal_session_dish_id => round((float) $dish->{$column}, 2)])
             ->all();
+
+        return ['prices' => $byId($rows, 'price'), 'no_rice' => $byId($rows->whereNotNull('no_rice_price'), 'no_rice_price')];
     }
 
     /* -------- Writes -------- */

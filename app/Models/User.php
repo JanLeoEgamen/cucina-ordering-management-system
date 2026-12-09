@@ -164,6 +164,7 @@ class User extends Authenticatable
                 self::TABLE . '.company_id',
                 'companies.company_name as company',
                 self::TABLE . '.employee_id',
+                self::TABLE . '.customer_number',
                 self::TABLE . '.email',
             ])
             ->orderBy(self::TABLE . '.first_name')
@@ -183,7 +184,7 @@ class User extends Authenticatable
         $user = DB::table(self::TABLE)
             ->where('id', $userId)
             ->whereNull('deleted_at')
-            ->first(['id', 'first_name', 'last_name', 'company_id', 'employee_id', 'email']);
+            ->first(['id', 'first_name', 'last_name', 'company_id', 'employee_id', 'customer_number', 'bos_customer_name', 'email']);
 
         if (! $user) {
             return null;

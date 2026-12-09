@@ -55,8 +55,8 @@ class PreOrderController extends Controller implements HasMiddleware
             'session' => $session,
             // A dish that is turned off, or left the session, is not offered.
             'dishes' => $dishes,
-            // Whether a plate can be ordered without rice, the deduction, and which dishes (see AlaCarte).
-            'alaCarte' => AlaCarte::state('pre_orders', $dishes, 'pre_order_session_dish_id'),
+            // Which dishes can be had without rice, and at what price (see AlaCarte).
+            'alaCarte' => ['prices' => AlaCarte::prices($dishes, 'pre_order_session_dish_id')],
             // The fewest / most plates one order may hold (System Configuration + the session).
             'limits' => $session ? $this->limitsFor($session) : ['min' => 0, 'max' => null],
             // The same two ways to pay as the regular checkout: cash on pickup, and
@@ -156,15 +156,13 @@ class PreOrderController extends Controller implements HasMiddleware
             return $this->reviewResponse($session, 'The price changed: ' . implode(', ', $changed) . '.');
         }
 
-        // The plates the customer wants WITHOUT rice (ala carte), judged from the settings and the dish
-        // flags found now; the server prices them itself (see AlaCarte).
+        // The plates the customer wants WITHOUT rice (ala carte), judged from the paired items found
+        // now; the server prices them itself (see AlaCarte).
         try {
-            $withoutRice = AlaCarte::judge('pre_orders', $validated, $offered);
+            $withoutRice = AlaCarte::judge($validated, $offered);
         } catch (AlaCarteRefusedException $refused) {
             return $this->reviewResponse($session, $refused->getMessage());
         }
-
-        $rice = Setting::ricePrice();
 
         $lines = [];
         $total = 0.0;
@@ -182,9 +180,9 @@ class PreOrderController extends Controller implements HasMiddleware
                 return $this->reviewResponse($session, $dish->dish_name . ' has no price yet, so it cannot be ordered. Please remove it from your pre-order.');
             }
 
-            // One line per kind of plate: with rice at the dish's price, without at the price less the
-            // rice. Cents, not floats: 3 x 0.10 must be 0.30 and not 0.30000000000000004.
-            foreach (AlaCarte::lines((float) $dish->price, (int) $quantity, $withoutRice[(int) $preOrderSessionDishId] ?? 0, $rice) as $split) {
+            // One line per kind of plate: with rice at the dish's price, without at the paired item's.
+            // Cents, not floats: 3 x 0.10 must be 0.30 and not 0.30000000000000004.
+            foreach (AlaCarte::lines($dish, (int) $quantity, $withoutRice[(int) $preOrderSessionDishId] ?? 0) as $split) {
                 $lines[] = ['pre_order_session_dish_id' => (int) $dish->pre_order_session_dish_id] + $split;
 
                 $total = round($total + $split['sub_total'], 2);
@@ -318,22 +316,10 @@ class PreOrderController extends Controller implements HasMiddleware
             'max_quantity' => $limits['max'],
             // The discounts on offer now: the page drops the one that went away and takes the new percent.
             'discounts' => OrderDiscount::offered('pre_orders'),
-            // Ala carte as it is now: the page takes the new rice price and drops "no rice" from a dish
-            // that can no longer go without it.
-            'ala_carte' => $this->alaCarteState((int) $session->pre_order_session_id),
+            // Ala carte as it is now: the page takes the new price and drops "no rice" from a dish that
+            // can no longer be had that way.
+            'ala_carte' => ['prices' => AlaCarte::prices(PreOrderSessionDish::offeredForSession((int) $session->pre_order_session_id), 'pre_order_session_dish_id')],
         ], 422);
-    }
-
-    // AlaCarte::state() for the session's menu; the menu is only read while the choice is on.
-    protected function alaCarteState(int $preOrderSessionId): array
-    {
-        $settings = AlaCarte::settings('pre_orders');
-
-        if (! $settings['enabled']) {
-            return $settings + ['dishes' => []];
-        }
-
-        return AlaCarte::state('pre_orders', PreOrderSessionDish::offeredForSession($preOrderSessionId), 'pre_order_session_dish_id');
     }
 
     // The plates one order of this session may hold. The minimum is the larger of the
@@ -389,7 +375,7 @@ class PreOrderController extends Controller implements HasMiddleware
             'expected_prices.*' => ['numeric', 'min:0'],
             // The discount the customer picked, the percent the cart showed, and the ID (judged in placeOrder()).
             ...OrderDiscount::rules(),
-            // How many plates are WITHOUT rice, and the rice price the cart showed (judged in placeOrder()).
+            // How many plates are WITHOUT rice, and the price the cart showed for one (judged in placeOrder()).
             ...AlaCarte::rules(),
             'reference_number' => ['nullable', 'string', 'max:255'],
             'proof_of_payment' => [$proofRule, 'file', 'image', 'mimes:jpeg,png,jpg,gif,webp', 'max:2048'],

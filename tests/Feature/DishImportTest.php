@@ -19,7 +19,7 @@ class DishImportTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const HEADINGS = ['Dish Name *', 'Dish Types *', 'Price *', 'Description', 'Calories', 'Comes With Rice', 'Available'];
+    private const HEADINGS = ['Dish Name *', 'Dish Types *', 'Price *', 'Description', 'Calories', 'Available'];
 
     // A real .xlsx upload: the first row is the headings, then one array per dish row.
     // `$typeRows` fills the "Dish Types" table ([name, description] per row, under its heading); null leaves the sheet out.
@@ -56,7 +56,7 @@ class DishImportTest extends TestCase
     }
 
     // The headings of the filled-in template (an ID column first).
-    private const HEADINGS_ID = ['ID', 'Dish Name *', 'Dish Types *', 'Price *', 'Description', 'Calories', 'Comes With Rice', 'Available'];
+    private const HEADINGS_ID = ['ID', 'Dish Name *', 'Dish Types *', 'Price *', 'Description', 'Calories', 'Available'];
 
     // A dish on the menu with its types attached; returns it.
     private function dish(string $name, array $types = [], array $attributes = []): Dish
@@ -160,9 +160,9 @@ class DishImportTest extends TestCase
 
         // Everything that can be a dropdown is one: the types (read from the Dish Types sheet, so a type
         // typed there appears in it; it only informs, because a dish may carry several types in one cell)
-        // and both Yes / No columns.
+        // and the Yes / No column.
         $rules = [];
-        foreach (['C', 'G', 'H'] as $letter) {
+        foreach (['C', 'G'] as $letter) {
             $rule = $book->getSheetByName('Dishes')->getCell($letter . '2')->getDataValidation();
             $rules[$letter] = [$rule->getType(), $rule->getFormula1(), $rule->getErrorStyle()];
         }
@@ -171,7 +171,6 @@ class DishImportTest extends TestCase
         $this->assertStringContainsString("'Dish Types'!\$A\$2", $rules['C'][1]);
         $this->assertStringContainsString('COUNTA', $rules['C'][1]);
         $this->assertSame(['list', '"Yes,No"', 'stop'], $rules['G']);
-        $this->assertSame(['list', '"Yes,No"', 'stop'], $rules['H']);
 
         $types = array_filter(array_column($book->getSheetByName('Dish Types')->toArray(), 0));
         $this->assertContains('Mains', $types);
@@ -202,10 +201,10 @@ class DishImportTest extends TestCase
         $this->dishes('Chicken Adobo', 'Iced Tea', 'Sinigang');
 
         $response = $this->importAs($this->superAdmin(), $this->workbook([
-            ['Chicken Adobo', 'Mains, chicken', 120.5, 'Braised', 520, 'Yes', 'Yes'],
-            // Only the three required cells: rice defaults to No, availability to Yes, the rest stays empty.
+            ['Chicken Adobo', 'Mains, chicken', 120.5, 'Braised', 520, 'Yes'],
+            // Only the three required cells: availability defaults to Yes, the rest stays empty.
             ['Iced Tea', 'DRINKS', 35],
-            ['Sinigang', 'Mains;Chicken', '₱1,200.00', null, null, 'no', 'No'],
+            ['Sinigang', 'Mains;Chicken', '₱1,200.00', null, null, 'No'],
         ]));
 
         $response->assertOk()->assertJson(['status' => 'success', 'message' => '3 dishes updated.']);
@@ -214,7 +213,6 @@ class DishImportTest extends TestCase
         $this->assertSame('120.50', number_format((float) $adobo->price, 2, '.', ''));
         $this->assertSame('Braised', $adobo->description);
         $this->assertSame(520, (int) $adobo->calories);
-        $this->assertSame(1, (int) $adobo->includes_rice);
         $this->assertSame(1, (int) $adobo->is_active);
         $this->assertNull($adobo->image);
         $this->assertEqualsCanonicalizing(
@@ -223,7 +221,6 @@ class DishImportTest extends TestCase
         );
 
         $tea = DB::table('dishes')->where('dish_name', 'Iced Tea')->first();
-        $this->assertSame(0, (int) $tea->includes_rice);
         $this->assertSame(1, (int) $tea->is_active);
         $this->assertNull($tea->calories);
         $this->assertSame([$drinks->dish_type_id], array_column(Dish::typesOfDish((int) $tea->dish_id), 'dish_type_id'));
@@ -252,14 +249,14 @@ class DishImportTest extends TestCase
     {
         $this->type('Mains');
 
-        $this->dishes('Good Dish', 'Bad Type', 'Bad Price', 'Bad Rice', 'Bad Calories', 'No Type');
+        $this->dishes('Good Dish', 'Bad Type', 'Bad Price', 'Bad Flag', 'Bad Calories', 'No Type');
 
         $response = $this->importAs($this->superAdmin(), $this->workbook([
             ['Good Dish', 'Mains', 50],
             ['Bad Type', 'Nope', 50],
             [null, 'Mains', 50],
             ['Bad Price', 'Mains', 'free'],
-            ['Bad Rice', 'Mains', 10, null, null, 'maybe'],
+            ['Bad Flag', 'Mains', 10, null, null, 'maybe'],
             ['Bad Calories', 'Mains', 10, null, 12.5],
             ['No Type', null, 10],
         ]));
@@ -270,7 +267,7 @@ class DishImportTest extends TestCase
         $this->assertStringContainsString('Row 3: Dish type not available: Nope', $errors);
         $this->assertStringContainsString('Row 4:', $errors);
         $this->assertStringContainsString('Row 5: The Price field must be a number', $errors);
-        $this->assertStringContainsString('Row 6: Comes With Rice must be Yes or No.', $errors);
+        $this->assertStringContainsString('Row 6: Available must be Yes or No.', $errors);
         $this->assertStringContainsString('Row 7:', $errors);
         $this->assertStringContainsString('Row 8: Dish Types is required', $errors);
         $this->assertStringNotContainsString('Row 2:', $errors);
@@ -466,7 +463,7 @@ class DishImportTest extends TestCase
 
         foreach ([['Adobo Special', 'Yes'], ['Adobo', 'No']] as [$name, $available]) {
             $response = $this->importAs($this->superAdmin(), $this->workbook([
-                [$dish->dish_id, $name, 'Mains', 120, null, null, 'No', $available],
+                [$dish->dish_id, $name, 'Mains', 120, null, null, $available],
             ], self::HEADINGS_ID));
 
             $response->assertStatus(422);
@@ -612,7 +609,7 @@ class DishImportTest extends TestCase
     {
         $mains = $this->type('Mains');
         $chicken = $this->type('Chicken');
-        $adobo = $this->dish('Chicken Adobo', [$mains, $chicken], ['price' => 120.5, 'calories' => 520, 'includes_rice' => true, 'is_active' => false, 'description' => 'Braised']);
+        $adobo = $this->dish('Chicken Adobo', [$mains, $chicken], ['price' => 120.5, 'calories' => 520, 'is_active' => false, 'description' => 'Braised']);
         $this->dish('=1+1', [$mains]);                      // text that looks like a formula must stay text
         $this->dish('Gone')->delete();
 
@@ -629,8 +626,7 @@ class DishImportTest extends TestCase
         $this->assertEquals(120.5, $byName['Chicken Adobo'][3]);
         $this->assertSame('Braised', $byName['Chicken Adobo'][4]);
         $this->assertEquals(520, $byName['Chicken Adobo'][5]);
-        $this->assertSame('Yes', $byName['Chicken Adobo'][6]);
-        $this->assertSame('No', $byName['Chicken Adobo'][7]);
+        $this->assertSame('No', $byName['Chicken Adobo'][6]);
 
         // A name that starts with "=" is written as text, never as a formula the spreadsheet would run.
         $row = collect(range(2, 3))->first(fn ($number) => $sheet->getCell('B' . $number)->getValue() === '=1+1');
@@ -641,7 +637,7 @@ class DishImportTest extends TestCase
         $this->assertSame('list', $types->getType());
         $this->assertStringContainsString("'Dish Types'!\$A\$2", $types->getFormula1());
         $this->assertSame('list', $sheet->getCell('G2')->getDataValidation()->getType());
-        $this->assertSame('list', $sheet->getCell('H' . (DishImport::MAX_ROWS + 1))->getDataValidation()->getType());
+        $this->assertSame('list', $sheet->getCell('G' . (DishImport::MAX_ROWS + 1))->getDataValidation()->getType());
     }
 
     public function test_the_template_needs_permission_to_view_dishes_too(): void
@@ -654,7 +650,7 @@ class DishImportTest extends TestCase
     {
         $mains = $this->type('Mains');
         $sides = $this->type('Sides');
-        $this->dish('Chicken Adobo', [$mains, $sides], ['price' => 120.5, 'calories' => 520, 'includes_rice' => true, 'description' => 'Braised']);
+        $this->dish('Chicken Adobo', [$mains, $sides], ['price' => 120.5, 'calories' => 520, 'description' => 'Braised']);
         $this->dish('Iced Tea', [$sides], ['price' => 35, 'calories' => null, 'description' => null]);
         DB::table('dishes')->update(['updated_at' => '2020-01-01 00:00:00']);
 
@@ -681,7 +677,7 @@ class DishImportTest extends TestCase
         $kept = $this->dish('Kept', [$mains], ['price' => 10]);          // not in the file: untouched
 
         $file = $this->workbook([
-            [$adobo->dish_id, 'Adobo Special', 'Mains, Drinks', '150.00', 'New text', 600, 'Yes', 'No'],
+            [$adobo->dish_id, 'Adobo Special', 'Mains, Drinks', '150.00', 'New text', 600, 'No'],
             [null, 'iced tea', 'Drinks', 40],                             // no ID: matched by name (case ignored)
         ], self::HEADINGS_ID);
 
@@ -695,7 +691,6 @@ class DishImportTest extends TestCase
         $this->assertEquals(150, $adobo->price);
         $this->assertSame('New text', $adobo->description);
         $this->assertEquals(600, $adobo->calories);
-        $this->assertEquals(1, $adobo->includes_rice);
         $this->assertEquals(0, $adobo->is_active);
         $this->assertSame('dishes/adobo.jpg', $adobo->image);            // the picture is never touched
         $this->assertSame(['Drinks', 'Mains'], $this->typesOf(Dish::find($adobo->dish_id)));
@@ -901,7 +896,7 @@ class DishImportTest extends TestCase
     public function test_a_column_the_file_does_not_have_is_left_alone_but_an_empty_cell_clears_it(): void
     {
         $mains = $this->type('Mains');
-        $dish = $this->dish('Adobo', [$mains], ['price' => 100, 'description' => 'Braised', 'calories' => 500, 'includes_rice' => true, 'is_active' => false]);
+        $dish = $this->dish('Adobo', [$mains], ['price' => 100, 'description' => 'Braised', 'calories' => 500, 'is_active' => false]);
         $user = $this->superAdmin();
 
         // A short file (only the three required columns) changes the price and nothing else.
@@ -911,18 +906,25 @@ class DishImportTest extends TestCase
         $this->assertEquals(130, $row->price);
         $this->assertSame('Braised', $row->description);
         $this->assertEquals(500, $row->calories);
-        $this->assertEquals(1, $row->includes_rice);
         $this->assertEquals(0, $row->is_active);
 
         // With the columns in the file, an empty cell is what the person sees: it clears the value
-        // (and an empty Yes / No is back to its default: no rice, available).
-        $this->importAs($user, $this->workbook([['Adobo', 'Mains', 130, null, null, null, null]]), ['mode' => 'update'])->assertOk();
+        // (and an empty Yes / No is back to its default: available).
+        $this->importAs($user, $this->workbook([['Adobo', 'Mains', 130, null, null, null]]), ['mode' => 'update'])->assertOk();
 
         $row = DB::table('dishes')->where('dish_id', $dish->dish_id)->first();
         $this->assertNull($row->description);
         $this->assertNull($row->calories);
-        $this->assertEquals(0, $row->includes_rice);
         $this->assertEquals(1, $row->is_active);
+    }
+
+    public function test_a_file_from_before_with_a_rice_column_still_imports(): void
+    {
+        $this->type('Mains');
+        $this->dishes('Adobo');
+
+        $this->importAs($this->superAdmin(), $this->workbook([['Adobo', 'Mains', 130, 'Yes']], ['Dish Name *', 'Dish Types *', 'Price *', 'Comes With Rice']))
+            ->assertOk()->assertJson(['message' => '1 dish updated.']);
     }
 
     public function test_a_filled_in_template_without_an_id_column_still_works(): void

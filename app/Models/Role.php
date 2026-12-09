@@ -31,7 +31,7 @@ class Role extends SpatieRole
         'view pre-orders', 'complete pre-orders', 'cancel pre-orders',
         'verify pre-order-payments', 'reject pre-order-payments', 'undo pre-order-payments',
         'view roles', 'create roles', 'edit roles', 'delete roles',
-        'view users', 'create users', 'edit users', 'delete users',
+        'view users', 'create users', 'edit users', 'delete users', 'sync users',
         'view companies', 'create companies', 'edit companies', 'delete companies',
         'view discounts', 'create discounts', 'edit discounts', 'delete discounts', 'review discounts',
         'view settings', 'edit settings',

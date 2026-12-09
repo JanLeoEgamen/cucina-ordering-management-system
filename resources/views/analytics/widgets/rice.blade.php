@@ -1,7 +1,7 @@
 {{-- Analytics widget `rice`: plates ordered with and without rice. --}}
 <x-dashboard.card :csv="$csv ?? null" :title="__('Rice')">
     @if ($with + $without === 0)
-        <p class="mt-3 text-sm text-gray-600 dark:text-gray-300">{{ __('No plate of a dish that comes with rice was ordered in this range.') }}</p>
+        <p class="mt-3 text-sm text-gray-600 dark:text-gray-300">{{ __('No plate of a dish that can be had without rice was ordered in this range.') }}</p>
     @else
         <dl class="mt-3 grid grid-cols-2 gap-3">
             <div>
@@ -29,6 +29,6 @@
                 </tbody>
             </table>
         @endif
-        <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">{{ __('Counts the dishes marked as coming with rice today, or ordered without it in this range.') }}</p>
+        <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">{{ __('Counts the dishes that can be had without rice today, or were ordered without rice in this range.') }}</p>
     @endif
 </x-dashboard.card>

@@ -10,6 +10,7 @@ use App\Models\ReadyToEatMealSessionDish;
 use App\Models\Setting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -152,9 +153,14 @@ class SnackCartTest extends TestCase
 
     public function test_a_snack_plate_cannot_go_without_rice_and_nothing_is_stored(): void
     {
-        Setting::setAlaCarte('orders', 10);
-        $meal = $this->offer(false, 100, ['includes_rice' => true]);
-        $cart = $this->offer(true, 50, ['includes_rice' => true]);
+        $meal = $this->offer(false, 100);
+        $cart = $this->offer(true, 50);
+
+        // Both can go without rice: the choice is still the meal's only.
+        Setting::setRiceLess(10);
+        foreach ([$meal, $cart] as $line) {
+            Dish::factory()->create(['dish_name' => 'Plain ' . $line->dish_id . ' Without Rice', 'without_rice_of' => $line->dish_id, 'price' => 0]);
+        }
 
         $this->actingAs($this->superAdmin())->postJson(route('orders.store'), $this->cart($meal, $cart, PaymentMethod::CASH_ON_PICKUP) + [
             'ala_carte' => [$cart->ready_to_eat_meal_session_dish_id => 1],

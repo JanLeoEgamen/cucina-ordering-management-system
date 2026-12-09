@@ -22,7 +22,7 @@ class DishBulkEditTest extends TestCase
 
     private function row(int $id, array $values = []): array
     {
-        return $values + ['id' => $id, 'types' => [], 'price' => '', 'calories' => '', 'includes_rice' => false, 'description' => ''];
+        return $values + ['id' => $id, 'types' => [], 'price' => '', 'calories' => '', 'description' => ''];
     }
 
     private function save(array $rows, bool $preview = false)
@@ -53,7 +53,7 @@ class DishBulkEditTest extends TestCase
     {
         $id = $this->synced();
         $type = DishType::factory()->create();
-        $rows = [$this->row($id, ['types' => [$type->dish_type_id], 'price' => '65', 'includes_rice' => true, 'calories' => '300'])];
+        $rows = [$this->row($id, ['types' => [$type->dish_type_id], 'price' => '65', 'calories' => '300'])];
 
         $this->save($rows, true)->assertOk()->assertJsonPath('message', '1 dish will be updated.');
         $this->assertDatabaseHas('dishes', ['dish_id' => $id, 'price' => 0]);
@@ -61,7 +61,7 @@ class DishBulkEditTest extends TestCase
         $this->save($rows)->assertOk();
 
         // The name stays the item list's own spelling.
-        $this->assertDatabaseHas('dishes', ['dish_id' => $id, 'dish_name' => 'ARROZ CALDO', 'price' => 65, 'calories' => 300, 'includes_rice' => true]);
+        $this->assertDatabaseHas('dishes', ['dish_id' => $id, 'dish_name' => 'ARROZ CALDO', 'price' => 65, 'calories' => 300]);
         $this->assertDatabaseHas('dish_dish_types', ['dish_id' => $id, 'dish_type_id' => $type->dish_type_id]);
         $this->assertDatabaseHas('dish_price_histories', ['dish_id' => $id, 'new_price' => 65]);
     }

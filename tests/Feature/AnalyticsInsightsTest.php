@@ -392,7 +392,7 @@ class AnalyticsInsightsTest extends TestCase
 
     public function test_a_tab_asks_for_the_same_rows_only_once(): void
     {
-        $this->dish('Adobo', '2026-11-04', 0, 5, ['includes_rice' => true]);
+        $this->dish('Adobo', '2026-11-04', 0, 5, ['without_rice' => true]);
         $this->order('2026-11-04 10:00:00', lines: [['Adobo', 2]]);
         $admin = $this->superAdmin();
         // A typed range is not cached, so every repeat would be a query.
@@ -466,7 +466,7 @@ class AnalyticsInsightsTest extends TestCase
     public function test_every_widget_exports(): void
     {
         $admin = $this->superAdmin();
-        $this->dish('Adobo', '2026-11-25', 0, 5, ['includes_rice' => true]);
+        $this->dish('Adobo', '2026-11-25', 0, 5, ['without_rice' => true]);
         $this->order('2026-11-25 10:00:00', lines: [['Adobo', 3], ['Adobo', 1, true]], payment: ['reference_number' => 'REF-9999']);
         $this->order('2026-11-25 11:00:00', lines: [['Adobo', 1]], payment: ['reference_number' => 'REF-9999'], order: ['discount_status' => 'approved', 'discount_name' => 'Staff', 'discount_amount' => 5]);
 
