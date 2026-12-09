@@ -1476,3 +1476,12 @@ html [data-card-actions]:has(> :nth-child(4)) > a[data-row-link]::before {
 #page-root .max-w-7xl {
     max-width: 1536px;
 }
+
+/* Bulk edit: until ui/select-menu.js swaps a native select for the app's dropdown, keep its place at the
+   dropdown's size. A multi select is a tall box otherwise, and the whole table jumps on load. */
+#bulk-edit select:not([data-menu-ready]) {
+    display: block;
+    height: 2.625rem;
+    width: 100%;
+    opacity: 0;
+}

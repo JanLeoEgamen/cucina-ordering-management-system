@@ -156,19 +156,20 @@ const start = () => {
 
     /* ---- ala carte (a plate without rice, for less) ----------------------- */
 
-    // { enabled, rice_price, dishes: [ready_to_eat_meal_session_dish_id that can go without rice] }. The server judges and
-    // prices it; this only shows the customer what to expect, and follows what the server sends back.
+    // { prices: { ready_to_eat_meal_session_dish_id: price of one plate without rice } }, only for the dishes
+    // that have the choice. The server judges and prices it; this only shows the customer what to expect,
+    // and follows what the server sends back.
     let alaCarte = JSON.parse(root.dataset.alaCarte ?? '{}');
 
-    const ricePrice = () => Number(alaCarte.rice_price ?? 0);
+    const noRicePrice = (id) => Number(alaCarte.prices?.[id] ?? 0);
 
-    const canGoWithoutRice = (id) => Boolean(alaCarte.enabled) && (alaCarte.dishes ?? []).includes(Number(id));
+    const canGoWithoutRice = (id) => noRicePrice(id) > 0;
 
-    // Cents, not floats. A plate without rice costs the price less the rice, never below 0.
+    // Cents, not floats.
     const cents = (value) => Math.round(value * 100) / 100;
 
     const lineTotal = (line) => cents(
-        line.price * (line.quantity - line.noRice) + Math.max(0, cents(line.price - ricePrice())) * line.noRice,
+        line.price * (line.quantity - line.noRice) + noRicePrice(line.id) * line.noRice,
     );
 
     // The plates without rice can never be more than the plates, nor outlive the choice.
@@ -274,7 +275,7 @@ const start = () => {
                 fields.push(discountOptions);
             } else if (key === 'payment_method_id') {
                 fields.push(...paymentOptions());
-            } else if (key === 'items' || key.startsWith('items.') || key.startsWith('expected_prices') || key.startsWith('ala_carte') || key === 'expected_rice_price') {
+            } else if (key === 'items' || key.startsWith('items.') || key.startsWith('expected_prices') || key.startsWith('ala_carte') || key.startsWith('expected_no_rice_prices')) {
                 fields.push(...cartRows());
             }
         }
@@ -405,7 +406,7 @@ const start = () => {
             ${canGoWithoutRice(line.id) ? `
                 <div class="mt-3 flex items-center justify-between gap-3 rounded-xl bg-gray-50 px-3 py-2 dark:bg-gray-700/40" data-rice-row>
                     <span class="min-w-0 text-xs text-gray-600 dark:text-gray-300">${escapeHtml(root.dataset.riceLabel ?? '')}
-                        <span class="text-gray-400 dark:text-gray-500">(−${money(ricePrice())} ${escapeHtml(root.dataset.eachLabel ?? '')})</span></span>
+                        <span class="text-gray-400 dark:text-gray-500">(${money(noRicePrice(line.id))} ${escapeHtml(root.dataset.eachLabel ?? '')})</span></span>
                     <div class="flex shrink-0 items-center gap-0.5 rounded-full bg-white shadow-sm dark:bg-gray-800">
                         <button type="button" data-rice-step="-1" aria-label="${escapeHtml(root.dataset.riceLessLabel ?? '')}" ${line.noRice < 1 ? 'disabled' : ''}
                                 class="${riceButton}">−</button>
@@ -1788,22 +1789,17 @@ const start = () => {
         return changes;
     };
 
-    // The ala carte state the server sent (the live poll sends the switch and the rice price; a refused
-    // order also lists the dishes that can go without rice). Takes "no rice" off a line that can no longer
-    // have it and warns about a moved rice price. The caller redraws the cart (applyStock does).
+    // The without-rice prices the server sent (the live poll, or a refused order). Takes "no rice" off a
+    // line that can no longer have it and warns about a moved price. The caller redraws the cart
+    // (applyStock does).
     const applyAlaCarte = (next) => {
         if (! next || typeof next !== 'object') {
             return [];
         }
 
-        const before = ricePrice();
+        const before = alaCarte.prices ?? {};
 
-        alaCarte = {
-            enabled: Boolean(next.enabled),
-            rice_price: Number(next.rice_price ?? 0),
-            // The poll sends no list of dishes: keep the one the page has.
-            dishes: Array.isArray(next.dishes) ? next.dishes.map(Number) : (alaCarte.dishes ?? []),
-        };
+        alaCarte = { prices: next.prices ?? {} };
 
         const changes = [];
 
@@ -1815,12 +1811,14 @@ const start = () => {
             if (! canGoWithoutRice(line.id)) {
                 line.noRice = 0;
                 changes.push((root.dataset.riceGone ?? '').replace(':dish', line.name));
-            } else if (ricePrice() !== before) {
-                changes.push((root.dataset.riceChanged ?? '').replace(':price', money(ricePrice())));
+            } else if (noRicePrice(line.id) !== Number(before[line.id] ?? 0)) {
+                changes.push((root.dataset.riceChanged ?? '')
+                    .replace(':dish', line.name)
+                    .replace(':price', money(noRicePrice(line.id))));
             }
         }
 
-        return [...new Set(changes)];
+        return changes;
     };
 
     // The prices the server sent (live refresh, or a refused order), keyed by
@@ -1997,9 +1995,9 @@ const start = () => {
 
     const orderKeyFor = (methodIdentifier) => {
         // The price is part of the order: the same cart at another price is another order.
-        // Plates without rice (and the rice price) are part of the order too.
-        const fingerprint = [...lines.values()].map((line) => line.id + 'x' + line.quantity + '@' + line.price + 'n' + line.noRice).sort().join(',')
-            + '|' + ricePrice() + '|' + methodIdentifier
+        // Plates without rice (and their price) are part of the order too.
+        const fingerprint = [...lines.values()].map((line) => line.id + 'x' + line.quantity + '@' + line.price + 'n' + line.noRice + '@' + noRicePrice(line.id)).sort().join(',')
+            + '|' + methodIdentifier
             // Another discount is another order (and another total).
             + '|' + (pickedDiscount() ? pickedDiscount().id + '@' + pickedDiscount().percent : '');
 
@@ -2076,15 +2074,12 @@ const start = () => {
                 // refuses the order when it is not the price any more.
                 data.append('expected_prices[' + line.id + ']', String(line.price));
 
-                // The plates without rice, and (below) the rice price the customer saw: the server
-                // refuses the order when it is not the price any more.
+                // The plates without rice and the price the customer saw for one: the server refuses
+                // the order when it is not the price any more.
                 if (line.noRice > 0) {
                     data.append('ala_carte[' + line.id + ']', String(line.noRice));
+                    data.append('expected_no_rice_prices[' + line.id + ']', String(noRicePrice(line.id)));
                 }
-            }
-
-            if ([...lines.values()].some((line) => line.noRice > 0)) {
-                data.append('expected_rice_price', String(ricePrice()));
             }
 
             const response = await fetch(orderUrl, {

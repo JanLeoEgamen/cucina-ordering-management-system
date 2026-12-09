@@ -267,6 +267,42 @@ class SettingTest extends TestCase
         $this->assertSame('both', Setting::discountMode());
     }
 
+    public function test_less_without_rice_is_not_offered_until_an_amount_is_saved_from_the_page(): void
+    {
+        $admin = $this->superAdmin();
+
+        $this->assertSame(0.0, Setting::riceLess());
+        $this->actingAs($admin)->get(route('settings.index'))->assertOk()->assertSee('name="ala_carte_rice_price"', false);
+
+        $this->actingAs($admin)->putJson(route('settings.update'), $this->payload(['ala_carte_rice_price' => '12.50']))->assertOk();
+        $this->assertSame(12.5, Setting::riceLess());
+
+        // A caller that leaves it out changes nothing.
+        $this->actingAs($admin)->putJson(route('settings.update'), $this->payload())->assertOk();
+        $this->assertSame(12.5, Setting::riceLess());
+
+        // Empty = not offered.
+        $this->actingAs($admin)->putJson(route('settings.update'), $this->payload(['ala_carte_rice_price' => '']))->assertOk();
+        $this->assertSame(0.0, Setting::riceLess());
+
+        // Viewers cannot change it.
+        $this->actingAs($this->userWith('view settings'))->putJson(route('settings.update'), $this->payload(['ala_carte_rice_price' => '5']))->assertForbidden();
+        $this->assertSame(0.0, Setting::riceLess());
+    }
+
+    public function test_less_without_rice_is_validated(): void
+    {
+        foreach (['-1', '1.234', 'abc', '100001'] as $bad) {
+            $this->actingAs($this->superAdmin())->putJson(route('settings.update'), $this->payload(['ala_carte_rice_price' => $bad]))
+                ->assertStatus(422)->assertJsonValidationErrors('ala_carte_rice_price');
+        }
+
+        $this->assertSame(0.0, Setting::riceLess());
+
+        Setting::set(Setting::ALA_CARTE_RICE_PRICE, 'garbage');
+        $this->assertSame(0.0, Setting::riceLess());
+    }
+
     public function test_a_damaged_discount_mode_reads_as_off(): void
     {
         Setting::set(Setting::DISCOUNT_MODE, 'garbage');

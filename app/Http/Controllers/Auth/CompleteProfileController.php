@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\Company;
+use App\Support\CustomerSync;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -42,6 +43,9 @@ class CompleteProfileController extends Controller
         $validated['employee_id'] = Company::employeeIdFor((int) $validated['company_id'], $validated['employee_id'] ?? null);
 
         $user->forceFill($validated + ['profile_completed_at' => now()])->save();
+
+        // Google gave a name that may have been corrected here: this is the one that counts.
+        CustomerSync::queueLink((int) $user->id);
 
         return redirect()->intended(route('dashboard', absolute: false));
     }

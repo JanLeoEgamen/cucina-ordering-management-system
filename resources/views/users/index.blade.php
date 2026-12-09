@@ -1,6 +1,14 @@
 <x-app-layout>
     <x-slot name="header">
         <x-page-header title="{{ __('Users') }}" action-label="{{ __('Add User') }}" action-id="create-user">
+            {{-- Customer numbers from the company customer list: a modal that says what it would do, then confirms. --}}
+            @can('sync users')
+                <button type="button" id="sync-users"
+                        class="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 focus:outline-none focus:ring-4 focus:ring-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600 dark:focus:ring-gray-700">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h5M20 20v-5h-5M5.6 15A7 7 0 0018 17.7M18.4 9A7 7 0 006 6.3" /></svg>
+                    {{ __('Sync') }}
+                </button>
+            @endcan
             @can('create users')
                 <button type="button" id="invite-users"
                         class="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 focus:outline-none focus:ring-4 focus:ring-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600 dark:focus:ring-gray-700">
@@ -61,6 +69,7 @@
                         <th scope="col" class="{{ $th }}">{{ __('Email') }}</th>
                         <th scope="col" class="{{ $th }}">{{ __('Company') }}</th>
                         <th scope="col" class="{{ $th }}">{{ __('Employee ID') }}</th>
+                        <th scope="col" class="{{ $th }}">{{ __('Customer No.') }}</th>
                         <th scope="col" class="{{ $th }}">{{ __('Roles') }}</th>
                         <th scope="col" data-no-export class="{{ $th }} text-right">{{ __('Actions') }}</th>
                     </tr>
@@ -433,6 +442,14 @@
                     <dd id="view-user-employee-id" class="mt-1 text-sm text-gray-900 dark:text-white"></dd>
                 </div>
                 <div>
+                    <dt class="{{ $label }}">{{ __('Customer Number') }}</dt>
+                    <dd id="view-user-customer-number" class="mt-1 text-sm text-gray-900 dark:text-white"></dd>
+                </div>
+                <div>
+                    <dt class="{{ $label }}">{{ __('BOS Customer Name') }}</dt>
+                    <dd id="view-user-bos-customer-name" class="mt-1 text-sm text-gray-900 dark:text-white"></dd>
+                </div>
+                <div>
                     <dt class="{{ $label }}">{{ __('Roles') }}</dt>
                     <dd id="view-user-roles" class="mt-1 text-sm text-gray-700 dark:text-gray-300"></dd>
                 </div>
@@ -443,6 +460,25 @@
             <button type="button" class="{{ $cancelButton }}" x-on:click="show = false">{{ __('Close') }}</button>
         </div>
     </x-ui.drawer>
+
+    @can('sync users')
+        <x-ui.modal name="sync-users-modal" size="lg">
+            <form id="sync-users-form" method="POST" action="{{ route('users.sync') }}" class="p-6"
+                  data-checking="{{ __('Checking the customer list...') }}"
+                  data-failed="{{ __('The sync did not run. Try again.') }}">
+                @csrf
+                <input type="hidden" name="preview" value="1">
+                <h3 class="text-lg font-semibold text-gray-900 dark:text-white">{{ __('Sync users') }}</h3>
+                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ __('A user whose first and last name match a customer gets that customer number. Nothing else on the account changes.') }}</p>
+                <div id="sync-users-errors" class="mt-4 hidden rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300"></div>
+                <p id="sync-users-summary" aria-live="polite" class="mt-4 text-sm leading-6 text-gray-800 dark:text-gray-200"></p>
+                <div class="mt-6 flex justify-end gap-3">
+                    <button type="button" class="{{ $cancelButton }}" x-on:click="show = false">{{ __('Cancel') }}</button>
+                    <button type="submit" id="sync-users-submit" data-loading-label="{{ __('Syncing...') }}" class="{{ $submitButton }} disabled:opacity-50">{{ __('Confirm sync') }}</button>
+                </div>
+            </form>
+        </x-ui.modal>
+    @endcan
 
     <x-delete-confirmation-modal
         title="{{ __('Confirm Delete') }}"

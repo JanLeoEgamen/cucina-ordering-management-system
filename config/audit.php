@@ -82,6 +82,7 @@ return [
      */
     'actions' => [
         'users.store' => 'Created a user',
+        'users.sync' => 'Synced users from the customer list',
         'users.invite' => 'Invited people by email',
         'invitations.resend' => 'Resent an invite',
         'invitations.destroy' => 'Cancelled an invite',
@@ -106,6 +107,8 @@ return [
         'dish-requests.destroy' => 'Cancelled a dish request',
         'dishes.import.template' => 'Downloaded the dish import template',
         'dishes.update' => 'Edited a dish',
+        'dishes.bulk-edit.save' => 'Bulk edited dishes',
+        'dishes.image' => 'Changed a dish picture',
         'dish-types.store' => 'Created a dish type',
         'dish-types.update' => 'Edited a dish type',
         'dish-types.destroy' => 'Deleted a dish type',

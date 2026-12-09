@@ -43,13 +43,16 @@ Role::createRole(['name' => 'Cashier'], $permissionIds(['verify payments']));
 $person('customer@example.com', 'Casey', Role::CUSTOMER);
 $person('manager@example.com', 'Morgan', 'User manager');
 
-// Two dishes with known prices: one comes with rice, one does not. (No dish is seeded.)
+// Two dishes with known prices: one can be had without rice (₱20 less, in System Configuration), one cannot.
+// (No dish is seeded.)
 $typeId = (int) DB::table('dish_types')->value('dish_type_id');
 
-$riceId = Dish::createDish(['dish_name' => 'Browser Adobo', 'price' => 100, 'includes_rice' => true, 'is_active' => true, 'dish_types' => [$typeId]]);
-$plainId = Dish::createDish(['dish_name' => 'Browser Soup', 'price' => 80, 'includes_rice' => false, 'is_active' => true, 'dish_types' => [$typeId]]);
+$riceId = Dish::createDish(['dish_name' => 'Browser Adobo', 'price' => 100, 'is_active' => true, 'dish_types' => [$typeId]]);
+$plainId = Dish::createDish(['dish_name' => 'Browser Soup', 'price' => 80, 'is_active' => true, 'dish_types' => [$typeId]]);
 
-Setting::setAlaCarte('both', 20);
+Dish::createDish(['dish_name' => 'Browser Adobo Without Rice', 'price' => 0, 'is_active' => true, 'dish_types' => []]);
+DB::table('dishes')->where('dish_name', 'Browser Adobo Without Rice')->update(['without_rice_of' => $riceId]);
+Setting::setRiceLess(20);
 Setting::setPreOrderLimits(1, null);
 
 $window = ['created_by' => $adminId, 'order_date' => now()->toDateString(), 'start_time' => '00:00:00', 'end_time' => '23:59:59'];

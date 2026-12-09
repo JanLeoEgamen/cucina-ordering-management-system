@@ -77,6 +77,11 @@ Route::middleware(['auth', 'profile.complete'])->group(function () {
     // Import dishes (with their dish types) from an Excel file: the template to fill in, and the upload.
     Route::get('/dishes/import/template', [DishController::class, 'importTemplate'])->name('dishes.import.template');
     Route::post('/dishes/import', [DishController::class, 'import'])->name('dishes.import');
+    // Bulk edit: every dish's details in one table, and a picture per dish.
+    Route::get('/dishes/bulk-edit', [DishController::class, 'bulkEdit'])->name('dishes.bulk-edit');
+    Route::post('/dishes/bulk-edit', [DishController::class, 'bulkUpdate'])->name('dishes.bulk-edit.save');
+    Route::post('/dishes/{id}/image', [DishController::class, 'image'])
+        ->whereNumber('id')->name('dishes.image');
     Route::get('/dishes/{id}/edit', [DishController::class, 'edit'])
         ->whereNumber('id')->name('dishes.edit');
     Route::put('/dishes/{id}', [DishController::class, 'update'])
@@ -257,6 +262,7 @@ Route::middleware(['auth', 'profile.complete'])->group(function () {
     // Users
     Route::get('/users', [UserController::class, 'index'])->name('users.index');
     Route::post('/users', [UserController::class, 'store'])->name('users.store');
+    Route::post('/users/sync', [UserController::class, 'sync'])->name('users.sync');
     // Email people a link to sign up (no account or role is created).
     Route::post('/users/invite', [UserController::class, 'invite'])->middleware('throttle:6,1')->name('users.invite');
     // Pending invites (the list under the invite form). Resend has its own throttle counter.

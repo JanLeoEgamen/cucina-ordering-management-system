@@ -7,7 +7,9 @@ use App\Listeners\AuditAuthEvents;
 use App\Support\TableCache;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Http\Request;
+use RuntimeException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
@@ -62,6 +64,22 @@ class AppServiceProvider extends ServiceProvider
         // Cached reads (the signed-in user, master data) are dropped by the write that changes their tables.
         Auth::provider('cached-eloquent', fn ($app, array $config) => new CachedUserProvider($app['hash'], $config['model']));
         TableCache::watch();
+
+        // The read-only `items` connection cannot help if DB_* is pointed at the item database itself,
+        // so migrate / db:wipe / db:seed are refused when their target is that database.
+        Event::listen(CommandStarting::class, function (CommandStarting $event) {
+            $items = (string) config('database.connections.items.database');
+
+            if ($items === '' || ! preg_match('/^(migrate|db:wipe|db:seed)/', (string) $event->command)) {
+                return;
+            }
+
+            $target = $event->input->getParameterOption('--database') ?: config('database.default');
+
+            if ($target === 'items' || strcasecmp((string) config("database.connections.$target.database"), $items) === 0) {
+                throw new RuntimeException('Refused: this would run against the company item database (ITEMS_DB_DATABASE). Check DB_DATABASE and --database.');
+            }
+        });
 
         // The audit trail's sign in / out / failed sign in entries.
         Event::subscribe(AuditAuthEvents::class);

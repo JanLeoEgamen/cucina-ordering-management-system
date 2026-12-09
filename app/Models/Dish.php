@@ -3,10 +3,12 @@
 namespace App\Models;
 
 use App\Exceptions\DishGoneException;
+use App\Support\DishImport;
 use App\Support\TableCache;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Collection;
@@ -40,11 +42,12 @@ class Dish extends Model
         'image',
         'price',
         'calories',
-        'includes_rice',
         'is_active',
     ];
 
-    protected $fillable = self::COLUMNS;
+    // `without_rice_of` (on an "X Without Rice" row: the dish X) follows the item list (ItemSync writes it), so
+    // it is not one of the columns a form or an import may write; it is only fillable for factories.
+    protected $fillable = [...self::COLUMNS, 'without_rice_of'];
 
     // Casts apply to Eloquent reads; query builder rows come back as raw values.
     protected function casts(): array
@@ -52,7 +55,6 @@ class Dish extends Model
         return [
             'price' => 'decimal:2',
             'calories' => 'integer',
-            'includes_rice' => 'boolean',
             'is_active' => 'boolean',
         ];
     }
@@ -150,17 +152,24 @@ class Dish extends Model
         return TableCache::remember(['dishes', 'dish_dish_types', 'dish_types'], 'dish.all', fn () => self::loadAll());
     }
 
-    // The query behind the cached method above.
+    // The query behind the cached method above. The "X Without Rice" items are records, not dishes people
+    // see: they are left out, and the dish X says `without_rice` (an active such item is linked to it).
     protected static function loadAll(): Collection
     {
         $types = self::typesByDish();
 
-        return DB::table(self::TABLE)
+        $rows = DB::table(self::TABLE)
             ->whereNull('deleted_at')
-            ->select(['dish_id', 'item_code', 'dish_name', 'image', 'price', 'is_active'])
+            ->select(['dish_id', 'item_code', 'dish_name', 'image', 'price', 'without_rice_of', 'is_active'])
             ->orderBy('dish_name')
-            ->get()
-            ->map(function (object $row) use ($types) {
+            ->get();
+
+        $withoutRice = $rows->filter(fn (object $row) => $row->without_rice_of !== null && $row->is_active)
+            ->mapWithKeys(fn (object $row) => [(int) $row->without_rice_of => true]);
+
+        return $rows
+            ->reject(fn (object $row) => self::isWithoutRiceItem($row->dish_name))
+            ->map(function (object $row) use ($types, $withoutRice) {
                 // A stored path becomes a public URL the table and cards can use;
                 // absolute URLs (fixtures, factory data) are left alone.
                 if ($row->image && ! str_starts_with($row->image, 'http')) {
@@ -169,9 +178,48 @@ class Dish extends Model
 
                 $row->dish_name = self::label($row->dish_name);
                 $row->dish_types = self::asList($types[$row->dish_id] ?? collect());
+                $row->without_rice = (int) isset($withoutRice[(int) $row->dish_id]);
 
                 return $row;
-            });
+            })
+            ->values();
+    }
+
+    // Is this the item list's "X Without Rice" (the same plate with the rice taken off)? Such a row is kept
+    // as a record, with its item code, and is never shown or sold as a dish of its own.
+    public static function isWithoutRiceItem(?string $name): bool
+    {
+        return (bool) preg_match('/\swithout rice$/i', trim((string) $name));
+    }
+
+    // SQL: does the `dishes` row of the query have an active, live "X Without Rice" item linked to it?
+    public static function canBeWithoutRiceSql(): string
+    {
+        return 'EXISTS (SELECT 1 FROM dishes AS plain WHERE plain.without_rice_of = dishes.dish_id'
+            . ' AND plain.deleted_at IS NULL AND plain.is_active = 1)';
+    }
+
+    // The price of one plate WITHOUT rice, as a SQL select on the dishes table: the dish price less what
+    // System Configuration takes off (Setting::riceLess), for a dish that has an active without-rice item;
+    // NULL when it has no such choice (no such item, nothing set, or no price left to pay). The one place
+    // that says what "can be had without rice" means. The amount is a number the setting guarantees (two
+    // decimals), so it is safe to print into the SQL.
+    public static function noRicePriceSql(): Expression
+    {
+        $less = number_format(Setting::riceLess(), 2, '.', '');
+
+        return DB::raw('CASE WHEN ' . self::canBeWithoutRiceSql() . ' AND ' . $less . ' > 0 AND dishes.price > ' . $less
+            . ' THEN dishes.price - ' . $less . ' END as no_rice_price');
+    }
+
+    // Is any live dish offered without rice? (The page guides only talk about it then.)
+    public static function anyWithoutRice(): bool
+    {
+        return Setting::riceLess() > 0 && TableCache::remember([self::TABLE], 'dish.any_without_rice', fn () => DB::table(self::TABLE)
+            ->whereNull('deleted_at')
+            ->whereNotNull('without_rice_of')
+            ->where('is_active', true)
+            ->exists());
     }
 
     // How a dish name is shown. The stored name keeps the item list's spelling, which is all capitals:
@@ -230,8 +278,9 @@ class Dish extends Model
 
         return DB::table(self::TABLE)
             ->whereNull('deleted_at')
+            ->where('dish_name', 'not like', '% without rice')
             ->orderBy('dish_name')
-            ->get(['dish_id', 'item_code', 'dish_name', 'description', 'price', 'calories', 'includes_rice', 'is_active'])
+            ->get(['dish_id', 'item_code', 'dish_name', 'description', 'price', 'calories', 'is_active'])
             ->mapWithKeys(function (object $row) use ($types) {
                 $own = $types[$row->dish_id] ?? collect();
 
@@ -242,7 +291,6 @@ class Dish extends Model
                     'description' => $row->description,
                     'price' => $row->price,
                     'calories' => $row->calories === null ? null : (int) $row->calories,
-                    'includes_rice' => (bool) $row->includes_rice,
                     'is_active' => (bool) $row->is_active,
                     'types' => $own->mapWithKeys(fn (object $type) => [mb_strtolower(trim((string) $type->type_name)) => (int) $type->dish_type_id])->all(),
                     'type_names' => $own->pluck('type_name')->all(),
@@ -341,6 +389,7 @@ class Dish extends Model
             }
 
             self::recordPriceChanges($oldPrices, array_column($updates, 'price', 'dish_id'));
+            self::syncWithoutRicePrices();
 
             // The type links of the dishes whose types changed: one delete, one bulk insert.
             $retyped = array_values(array_filter($updates, fn (array $update) => $update['dish_types'] !== null));
@@ -379,6 +428,7 @@ class Dish extends Model
 
             if ($changed > 0 && array_key_exists('price', $attributes)) {
                 self::recordPriceChanges([$dishId => $oldPrice], [$dishId => $attributes['price']]);
+                self::syncWithoutRicePrices();
             }
 
             return $changed;
@@ -390,6 +440,88 @@ class Dish extends Model
         }
 
         return $changed;
+    }
+
+    // Point every "X Without Rice" row at the dish X (and every other row at nothing), by name, as the rows
+    // are now. Only the rows that change are written, in ONE statement per 500. Returns how many changed.
+    public static function linkWithoutRiceItems(): int
+    {
+        $dishes = DB::table(self::TABLE)->whereNull('deleted_at')->orderBy('dish_id')->get(['dish_id', 'dish_name', 'without_rice_of']);
+        $bases = [];
+
+        foreach ($dishes as $dish) {
+            if (! self::isWithoutRiceItem($dish->dish_name)) {
+                $bases[DishImport::fold($dish->dish_name)] ??= (int) $dish->dish_id;
+            }
+        }
+
+        $changes = [];
+
+        foreach ($dishes as $dish) {
+            $target = self::isWithoutRiceItem($dish->dish_name)
+                ? ($bases[DishImport::fold(preg_replace('/\s+without rice$/i', '', trim($dish->dish_name)))] ?? null)
+                : null;
+
+            if (($dish->without_rice_of === null ? null : (int) $dish->without_rice_of) !== $target) {
+                $changes[(int) $dish->dish_id] = $target;
+            }
+        }
+
+        foreach (array_chunk($changes, 500, true) as $chunk) {
+            $cases = '';
+
+            foreach ($chunk as $id => $target) {
+                $cases .= ' WHEN ' . $id . ' THEN ' . ($target === null ? 'NULL' : $target);
+            }
+
+            DB::table(self::TABLE)->whereIn('dish_id', array_keys($chunk))
+                ->update(['without_rice_of' => DB::raw('CASE dish_id' . $cases . ' END'), 'updated_at' => now()]);
+        }
+
+        self::syncWithoutRicePrices();
+
+        return count($changes);
+    }
+
+    // Keep the stored price of every "X Without Rice" row equal to what a plate without rice costs: the
+    // price of its dish X less System Configuration's amount (never below 0; with no amount it is X's own
+    // price). The row is a record that no screen lists and orders never read its price (they use
+    // noRicePriceSql), so this is only so the database table reads right. Called whenever a dish's price
+    // or the amount changes and by the sync's linking. No price history is written for these rows.
+    // One read, then one UPDATE per 500 rows that really differ. Returns how many it changed.
+    public static function syncWithoutRicePrices(?float $amount = null): int
+    {
+        // The setting's own save passes the new amount: its cached copy is still the old one until commit.
+        $less = $amount ?? Setting::riceLess();
+
+        $rows = DB::table(self::TABLE . ' as item')
+            ->join(self::TABLE . ' as plain', 'plain.dish_id', '=', 'item.without_rice_of')
+            ->whereNull('item.deleted_at')
+            ->whereNull('plain.deleted_at')
+            ->get(['item.dish_id', 'item.price as item_price', 'plain.price as plain_price']);
+
+        $changes = [];
+
+        foreach ($rows as $row) {
+            $price = round(max((float) $row->plain_price - $less, 0), 2);
+
+            if (round((float) $row->item_price, 2) !== $price) {
+                $changes[(int) $row->dish_id] = $price;
+            }
+        }
+
+        foreach (array_chunk($changes, 500, true) as $chunk) {
+            $cases = '';
+
+            foreach ($chunk as $id => $price) {
+                $cases .= ' WHEN ' . $id . ' THEN ' . number_format($price, 2, '.', '');
+            }
+
+            DB::table(self::TABLE)->whereIn('dish_id', array_keys($chunk))
+                ->update(['price' => DB::raw('CASE dish_id' . $cases . ' END'), 'updated_at' => now()]);
+        }
+
+        return count($changes);
     }
 
     // Soft delete many dishes with ONE statement per 500; returns how many were removed. Only the sync
@@ -453,15 +585,13 @@ class Dish extends Model
         ])->values()->all();
     }
 
-    // Keep only the writable columns, and store the two flags (is_active, includes_rice) as 0 or 1.
+    // Keep only the writable columns, and store the flag (is_active) as 0 or 1.
     protected static function values(array $attributes): array
     {
         $values = Arr::only($attributes, self::COLUMNS);
 
-        foreach (['is_active', 'includes_rice'] as $flag) {
-            if (array_key_exists($flag, $values)) {
-                $values[$flag] = (int) (bool) $values[$flag];
-            }
+        if (array_key_exists('is_active', $values)) {
+            $values['is_active'] = (int) (bool) $values['is_active'];
         }
 
         return $values;

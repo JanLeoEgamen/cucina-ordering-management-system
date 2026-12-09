@@ -8,10 +8,12 @@ use App\Models\Invitation;
 use App\Models\Role;
 use App\Models\User;
 use App\Support\AccessGuard;
+use App\Support\CustomerSync;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Yajra\DataTables\Facades\DataTables;
 
@@ -27,6 +29,8 @@ class UserController extends Controller implements HasMiddleware
             new Middleware('permission:create users', only: ['store', 'invite']),
             new Middleware('permission:edit users', only: ['edit', 'update']),
             new Middleware('permission:delete users', only: ['destroy']),
+            new Middleware('permission:sync users', only: ['sync']),
+            new Middleware('throttle:10,1', only: ['sync']),
         ];
     }
 
@@ -101,6 +105,32 @@ class UserController extends Controller implements HasMiddleware
             'grantableRoles' => $guard->grantableRoles($roleOptions),
             'companyOptions' => Company::allOptions(),
         ]);
+    }
+
+    // Give accounts their number from the company customer list. `preview` = only say what it would do.
+    public function sync(Request $request)
+    {
+        if (! config('database.connections.items.database')) {
+            return $this->errorResponse('The customer database is not set up yet (ITEMS_DB_* in .env).', 422);
+        }
+
+        try {
+            $customers = CustomerSync::customers();
+        } catch (\Throwable $exception) {
+            // The driver's message holds the host and the SQL: it goes to the log, not the screen.
+            Log::warning('User sync: the customer database could not be read.', ['error' => $exception->getMessage()]);
+
+            return $this->errorResponse('The customer database could not be read. Check the connection and try again.', 422);
+        }
+
+        // Accounts with no match are cleared, so an empty answer would clear everyone.
+        if ($customers === []) {
+            return $this->errorResponse('The customer list came back empty, so nothing was changed.', 422);
+        }
+
+        $preview = $request->boolean('preview');
+
+        return $this->successResponse(CustomerSync::summary(CustomerSync::run($customers, ! $preview), ! $preview));
     }
 
     // Rules shared by create and update.

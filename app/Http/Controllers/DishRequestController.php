@@ -41,8 +41,6 @@ class DishRequestController extends Controller implements HasMiddleware
 
     public function store(Request $request)
     {
-        $request->merge(['includes_rice' => $request->boolean('includes_rice')]);
-
         $validated = $request->validate([
             'dish_name' => ['required', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:500'],

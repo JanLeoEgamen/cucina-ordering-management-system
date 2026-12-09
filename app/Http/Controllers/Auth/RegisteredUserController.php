@@ -7,6 +7,7 @@ use App\Models\Company;
 use App\Models\Invitation;
 use App\Models\User;
 use App\Support\AccessGuard;
+use App\Support\CustomerSync;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -102,6 +103,9 @@ class RegisteredUserController extends Controller
         });
 
         event(new Registered($user));
+
+        // After the commit: the customer number is looked up in the background.
+        CustomerSync::queueLink((int) $user->id);
 
         Auth::login($user);
 

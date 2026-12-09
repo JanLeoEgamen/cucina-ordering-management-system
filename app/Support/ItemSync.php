@@ -11,7 +11,9 @@ use Illuminate\Support\Facades\DB;
 // Active / Inactive status come from the item. A new item arrives with no price and no types ("needs
 // details", not sellable until filled in); a dish with no item is removed (soft delete); an item that
 // comes back restores its dish with the details it had. Waiting dish requests with the same name are
-// approved.
+// approved. An item named "X Without Rice" is stored like any other (its item code is kept for the records)
+// but is not a dish people see: it is linked to the dish X (dishes.without_rice_of, Dish::linkWithoutRiceItems),
+// which can be had without rice for as long as that item is active.
 class ItemSync
 {
     public const VIEW = 'items_dbase';
@@ -153,6 +155,9 @@ class ItemSync
             foreach (array_chunk($adds, 100) as $chunk) {
                 DB::table('dishes')->insert($chunk);
             }
+
+            // The "X Without Rice" rows point at their dish X (or at nothing), as the names are now.
+            Dish::linkWithoutRiceItems();
 
             $result['approved'] = DishRequest::approveMatching(
                 DB::table('dishes')->whereNull('deleted_at')->pluck('dish_id', 'dish_name')
