@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 // Dishes. The reads and writes below use the query builder, so the soft delete
 // filter is written in every method instead of coming from a global scope.
@@ -39,7 +40,6 @@ class Dish extends Model
         'image',
         'price',
         'calories',
-        'main_ingredients',
         'includes_rice',
         'is_active',
     ];
@@ -107,7 +107,7 @@ class Dish extends Model
     // picture and fills with photos as they are added. Prices and stock are never included.
     public static function showcase(int $limit = 24): array
     {
-        $dishes = self::getAll()->filter(fn (object $dish) => (bool) $dish->is_active);
+        $dishes = self::getAll()->filter(fn (object $dish) => $dish->is_active && ! self::needsDetails($dish));
 
         $photos = $dishes->filter(fn (object $dish) => $dish->image)->shuffle()->take(12)->values();
         $plain = $dishes->reject(fn (object $dish) => $dish->image)->shuffle()->take(max($limit - $photos->count(), 0))->values();
@@ -157,7 +157,7 @@ class Dish extends Model
 
         return DB::table(self::TABLE)
             ->whereNull('deleted_at')
-            ->select(['dish_id', 'dish_name', 'image', 'price', 'is_active'])
+            ->select(['dish_id', 'item_code', 'dish_name', 'image', 'price', 'is_active'])
             ->orderBy('dish_name')
             ->get()
             ->map(function (object $row) use ($types) {
@@ -167,10 +167,29 @@ class Dish extends Model
                     $row->image = Storage::disk('public')->url($row->image);
                 }
 
+                $row->dish_name = self::label($row->dish_name);
                 $row->dish_types = self::asList($types[$row->dish_id] ?? collect());
 
                 return $row;
             });
+    }
+
+    // How a dish name is shown. The stored name keeps the item list's spelling, which is all capitals:
+    // that is shown in title case, a name with its own mix of capitals is left alone.
+    public static function label(?string $name): string
+    {
+        $name = (string) $name;
+
+        return $name === mb_strtoupper($name) ? Str::title($name) : $name;
+    }
+
+    // A synced dish with no price or no type yet. Takes a row of getAll() or forImport().
+    public static function needsDetails(object|array $dish): bool
+    {
+        $dish = (array) $dish;
+
+        return ($dish['item_code'] ?? null) !== null
+            && ((float) $dish['price'] <= 0 || empty($dish['dish_types'] ?? $dish['types'] ?? []));
     }
 
     // Get one dish, for the edit drawer.
@@ -212,17 +231,17 @@ class Dish extends Model
         return DB::table(self::TABLE)
             ->whereNull('deleted_at')
             ->orderBy('dish_name')
-            ->get(['dish_id', 'dish_name', 'description', 'price', 'calories', 'main_ingredients', 'includes_rice', 'is_active'])
+            ->get(['dish_id', 'item_code', 'dish_name', 'description', 'price', 'calories', 'includes_rice', 'is_active'])
             ->mapWithKeys(function (object $row) use ($types) {
                 $own = $types[$row->dish_id] ?? collect();
 
                 return [(int) $row->dish_id => [
                     'dish_id' => (int) $row->dish_id,
                     'dish_name' => (string) $row->dish_name,
+                    'item_code' => $row->item_code,
                     'description' => $row->description,
                     'price' => $row->price,
                     'calories' => $row->calories === null ? null : (int) $row->calories,
-                    'main_ingredients' => $row->main_ingredients,
                     'includes_rice' => (bool) $row->includes_rice,
                     'is_active' => (bool) $row->is_active,
                     'types' => $own->mapWithKeys(fn (object $type) => [mb_strtolower(trim((string) $type->type_name)) => (int) $type->dish_type_id])->all(),
@@ -282,54 +301,6 @@ class Dish extends Model
         self::syncTypes($dishId, $attributes['dish_types'] ?? []);
 
         return $dishId;
-    }
-
-    // Create many dishes with their types in ONE transaction and a handful of statements (the import:
-    // a row-by-row loop would be hundreds of round trips on a remote database). Each entry is
-    // `createDish()`'s attributes, with `dish_types` = ids. The names must be unique among live dishes
-    // (the import checks), because the new ids are found again by name. Returns how many were stored.
-    public static function createMany(array $dishes): int
-    {
-        if ($dishes === []) {
-            return 0;
-        }
-
-        return DB::transaction(function () use ($dishes) {
-            $now = now();
-
-            // Every id above this one was created by the inserts below (soft deleted rows count: ids are never reused).
-            $after = (int) DB::table(self::TABLE)->max('dish_id');
-
-            foreach (array_chunk($dishes, 100) as $chunk) {
-                DB::table(self::TABLE)->insert(array_map(
-                    fn (array $dish) => self::values($dish) + ['created_at' => $now, 'updated_at' => $now],
-                    $chunk
-                ));
-            }
-
-            $ids = DB::table(self::TABLE)
-                ->where('dish_id', '>', $after)
-                ->whereNull('deleted_at')
-                ->pluck('dish_id', 'dish_name');
-
-            $links = [];
-
-            foreach ($dishes as $dish) {
-                $dishId = $ids[$dish['dish_name']] ?? null;
-
-                foreach (array_unique(array_map('intval', $dish['dish_types'] ?? [])) as $dishTypeId) {
-                    if ($dishId) {
-                        $links[] = ['dish_id' => (int) $dishId, 'dish_type_id' => $dishTypeId];
-                    }
-                }
-            }
-
-            foreach (array_chunk($links, 500) as $chunk) {
-                DB::table(self::PIVOT)->insert($chunk);
-            }
-
-            return count($dishes);
-        });
     }
 
     // Update many dishes in ONE transaction with a handful of statements (the import: an UPDATE per dish
@@ -421,9 +392,8 @@ class Dish extends Model
         return $changed;
     }
 
-    // Soft delete many dishes with ONE statement per 500 (the import's replace mode); returns how many
-    // were removed. Like the Delete button it keeps the row and the picture's file, so nothing is lost
-    // for good.
+    // Soft delete many dishes with ONE statement per 500; returns how many were removed. Only the sync
+    // calls it (nobody deletes a dish by hand): the row and the picture's file are kept.
     public static function deleteMany(array $dishIds): int
     {
         $now = now();
@@ -437,17 +407,6 @@ class Dish extends Model
         }
 
         return $removed;
-    }
-
-    // Soft delete a dish; false when it was already deleted.
-    public static function deleteDish(int $dishId): bool
-    {
-        $now = now();
-
-        return DB::table(self::TABLE)
-            ->where('dish_id', $dishId)
-            ->whereNull('deleted_at')
-            ->update(['deleted_at' => $now, 'updated_at' => $now]) === 1;
     }
 
     /* -------- Internals -------- */

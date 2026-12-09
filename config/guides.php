@@ -179,12 +179,14 @@ return [
     'dishes.index' => [
         'title' => 'Dish Masterlist',
         'steps' => [
-            ['Add a dish', 'Give it a name and a price, then add a description, calories, ingredients, its dish types and a picture so customers know what they are getting.', 'Add Dish', ['form', 'Create Dish', null, ['Dish Name|Chicken Adobo', 'Price|95.00', 'Dish Types|Main'], 'Dish created'], 'create dishes'],
+            ['Sync the item list', 'Sync brings the dishes, their names and whether they are active from the company item list. You see what it will add and remove first, and nothing changes until you confirm.', 'Sync', ['card', 'Sync dishes', null, ['To add|12', 'To update|3'], 'Masterlist synced'], 'sync dishes'],
+            ['Fill in the details', 'A synced dish needs a price and its dish types before it can be sold. Press Edit on a dish marked Needs details, then add a picture, description and calories.', 'Edit', ['form', 'Edit Dish', null, ['Price|95.00', 'Dish Types|Main'], 'Dish updated'], 'edit dishes'],
+            ['Ask for a missing dish', 'A dish that is not in the item list is requested here. It is approved by itself when a sync brings an item with the same name.', 'Request Dish', ['form', 'Request Dish', null, ['Dish Name|Chicken Adobo'], 'Dish requested'], 'request dishes'],
             ['Say which dishes come with rice', 'Tick Comes with rice on a dish. Customers can then order it without rice for less, by the amount set in System Configuration.', 'Comes with rice', ['form', 'Rice', null, ['Comes with rice|✓'], 'Saved'], 'edit dishes', 'rice.any'],
             ['Organise by type', 'Types such as Main or Dessert let customers filter the menu. Add, rename or switch them off here.', 'Manage Types', ['card', 'Dish Types', null, ['Main|12', 'Dessert|4'], null], 'view dish-types'],
-            ['Prepare an Excel file', 'To add many dishes at once, press Import and download the template. Download it filled with your current menu to edit prices and names in bulk.', 'Import', ['card', 'Import dishes', null, ['Template|dishes.xlsx', 'Dishes|30 rows'], null], 'create dishes'],
-            ['Check before saving', 'Your file is checked first and every problem is listed with its row number. Nothing is saved until you confirm, so a mistake never half-saves.', 'Confirm import', ['card', 'File checked', 'OK', ['To add|12', 'To update|3'], 'Import finished'], 'create dishes'],
-            ['Find and change a dish', 'Search, filter by status or type, then edit a dish. Turning a dish off stops it from being offered, without losing it or its past orders.', 'Edit', ['list', 'adobo', 'row', ['Chicken Adobo|Active', 'Pork Adobo|Inactive'], null], 'edit dishes'],
+            ['Fill in many at once', 'Press Import, download your masterlist, type the prices and types in Excel and upload it. It never adds or removes a dish.', 'Import', ['card', 'Import dishes', null, ['Template|dish-masterlist.xlsx', 'Dishes|30 rows'], null], 'edit dishes'],
+            ['Check before saving', 'Your file is checked first and every problem is listed with its row number. Nothing is saved until you confirm, so a mistake never half-saves.', 'Confirm import', ['card', 'File checked', 'OK', ['To update|12'], 'Import finished'], 'edit dishes'],
+            ['Find and change a dish', 'Search, filter by status or type, then edit a dish. Whether a dish is active is decided by the item list.', 'Edit', ['list', 'adobo', 'row', ['Chicken Adobo|Active', 'Pork Adobo|Inactive'], null], 'edit dishes'],
         ],
     ],
 

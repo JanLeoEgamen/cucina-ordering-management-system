@@ -43,11 +43,11 @@ Role::createRole(['name' => 'Cashier'], $permissionIds(['verify payments']));
 $person('customer@example.com', 'Casey', Role::CUSTOMER);
 $person('manager@example.com', 'Morgan', 'User manager');
 
-// Two dishes with known prices: one comes with rice, one does not.
-[$riceId, $plainId] = Dish::query()->where('is_active', true)->orderBy('dish_id')->limit(2)->pluck('dish_id')->map(fn ($id) => (int) $id)->all();
+// Two dishes with known prices: one comes with rice, one does not. (No dish is seeded.)
+$typeId = (int) DB::table('dish_types')->value('dish_type_id');
 
-DB::table('dishes')->where('dish_id', $riceId)->update(['dish_name' => 'Browser Adobo', 'price' => 100, 'includes_rice' => true]);
-DB::table('dishes')->where('dish_id', $plainId)->update(['dish_name' => 'Browser Soup', 'price' => 80, 'includes_rice' => false]);
+$riceId = Dish::createDish(['dish_name' => 'Browser Adobo', 'price' => 100, 'includes_rice' => true, 'is_active' => true, 'dish_types' => [$typeId]]);
+$plainId = Dish::createDish(['dish_name' => 'Browser Soup', 'price' => 80, 'includes_rice' => false, 'is_active' => true, 'dish_types' => [$typeId]]);
 
 Setting::setAlaCarte('both', 20);
 Setting::setPreOrderLimits(1, null);

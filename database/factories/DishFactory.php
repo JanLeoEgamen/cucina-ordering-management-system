@@ -36,7 +36,6 @@ class DishFactory extends Factory
             'image' => fake()->imageUrl(640, 480, 'food', true),
             'price' => fake()->randomFloat(2, 5, 50),
             'calories' => fake()->numberBetween(100, 800),
-            'main_ingredients' => fake()->sentence(6),
             // No rice flagged until a test (or staff) says so: see the `withRice()` state.
             'includes_rice' => false,
             'is_active' => true,

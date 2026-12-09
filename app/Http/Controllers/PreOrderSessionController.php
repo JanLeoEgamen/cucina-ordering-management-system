@@ -86,7 +86,7 @@ class PreOrderSessionController extends Controller implements HasMiddleware
 
         return view('pre-order-sessions.index', [
             // The dish list in the create and edit drawers offers every live dish.
-            'dishes' => Dish::getAll(),
+            'dishes' => Dish::getAll()->reject(fn (object $dish) => Dish::needsDetails($dish))->values(),
             // The times a new session starts with (System Configuration): the same
             // defaults as a Ready-To-Eat Meal Session.
             'sessionWindow' => Setting::sessionWindow(),

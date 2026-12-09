@@ -141,7 +141,7 @@ class PreOrderSession extends Model
             ->map(fn (object $dish) => [
                 'pre_order_session_dish_id' => (int) $dish->pre_order_session_dish_id,
                 'dish_id' => (int) $dish->dish_id,
-                'dish_name' => $dish->dish_name,
+                'dish_name' => Dish::label($dish->dish_name),
                 'price' => (float) $dish->price,
             ])
             ->values()
