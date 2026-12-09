@@ -82,6 +82,7 @@
                  `data-endpoint` is read by resources/js/pages/dishes.js. --}}
             <table id="dishes-table"
                    data-endpoint="{{ route('dishes.index') }}"
+                   data-without-rice="{{ __('Can be without rice') }}"
                    class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                 <thead class="bg-gray-50/70 dark:bg-gray-900/40">
                     <tr>
@@ -171,12 +172,6 @@
                         <input type="file" name="image" id="request-image" accept="image/*"
                                class="mt-1 block w-full cursor-pointer rounded-xl border border-gray-200 bg-gray-50 text-sm text-gray-700 file:mr-4 file:cursor-pointer file:border-0 file:bg-gray-200 file:px-4 file:py-2.5 file:text-sm file:font-medium file:text-gray-700 hover:file:bg-gray-300 focus:outline-none focus:ring-4 focus:ring-gray-200 dark:border-gray-600 dark:bg-gray-700/60 dark:text-gray-200 dark:file:bg-gray-600 dark:file:text-gray-100 dark:hover:file:bg-gray-500 dark:focus:ring-gray-600">
                         <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('PNG, JPG or WebP, up to 2 MB') }}</p>
-                    </div>
-                    <div>
-                        <span class="{{ $label }}">{{ __('Rice') }}</span>
-                        <div class="mt-2">
-                            <x-ui.toggle name="includes_rice" id="request-includes_rice" :on-label="__('Comes with rice')" :off-label="__('No rice')" />
-                        </div>
                     </div>
                     <div class="sm:col-span-2">
                         <label for="request-dish-notes" class="{{ $label }}">{{ __('Notes') }}</label>
@@ -473,13 +468,10 @@
                     </div>
                 </div>
 
-                <div>
-                    <span class="{{ $label }}">{{ __('Rice') }}</span>
-                    <div class="mt-2">
-                        <x-ui.toggle name="includes_rice" id="edit-includes_rice" :on-label="__('Comes with rice')" :off-label="__('No rice')" />
-                    </div>
-                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('Only a dish that comes with rice can be ordered ala carte (without rice, for less). See System Configuration.') }}</p>
-                </div>
+                {{-- Comes from the item list (an item named "... Without Rice"), like the name: read only. --}}
+                <p data-without-rice-note data-yes="{{ __('Can be without rice: the item list has a \'Without Rice\' item for this dish. How much less it costs is set in System Configuration.') }}"
+                   data-no="{{ __('Always with rice: the item list has no \'Without Rice\' item for this dish.') }}"
+                   class="rounded-lg bg-gray-50 p-3 text-sm text-gray-600 dark:bg-gray-700/40 dark:text-gray-300"></p>
 
                 <div class="flex justify-end gap-3 border-t border-gray-200 pt-4 dark:border-gray-700">
                     <button type="button" class="{{ $cancelButton }}" x-on:click="show = false">{{ __('Cancel') }}</button>
@@ -541,9 +533,9 @@
                     <dd id="view-dish-calories" class="mt-1 text-sm text-gray-900 dark:text-white"></dd>
                 </div>
                 <div>
-                    <dt class="{{ $label }}">{{ __('Rice') }}</dt>
+                    <dt class="{{ $label }}">{{ __('Without rice') }}</dt>
                     <dd id="view-dish-rice" class="mt-1 text-sm text-gray-900 dark:text-white"
-                        data-yes="{{ __('Comes with rice') }}" data-no="{{ __('No rice') }}"></dd>
+                        data-yes="{{ __('Can be without rice') }}" data-no="{{ __('Always with rice') }}"></dd>
                 </div>
                 <div class="col-span-2">
                     <dt class="{{ $label }}">{{ __('Description') }}</dt>

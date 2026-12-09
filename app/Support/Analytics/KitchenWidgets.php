@@ -177,13 +177,13 @@ class KitchenWidgets
     }
 
     // How much rice to cook: plates sold with and without it. An order line only records
-    // "without", so a RICE DISH is one marked as coming with rice today, or one that was ordered
+    // "without", so a RICE DISH is one that can be had without rice today, or one that was ordered
     // without it in the range; all of such a dish's other plates count as "with". (Taking only
-    // the "without" lines of a dish since unticked would report 100% without rice.)
+    // the "without" lines of a dish since taken off would report 100% without rice.)
     public static function rice(User $user, Period $period): array
     {
         $lines = self::lines($period);
-        $riceDishes = $lines->filter(fn (object $row) => $row->includes_rice || $row->no_rice)->pluck('dish_id')->flip();
+        $riceDishes = $lines->filter(fn (object $row) => (bool) $row->without_rice || $row->no_rice)->pluck('dish_id')->flip();
         $rows = $lines->filter(fn (object $row) => $riceDishes->has($row->dish_id));
 
         $with = (int) $rows->where('no_rice', 0)->sum('plates');

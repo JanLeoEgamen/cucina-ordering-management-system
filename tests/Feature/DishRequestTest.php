@@ -89,12 +89,11 @@ class DishRequestTest extends TestCase
             'price' => '95',
             'description' => 'Purple',
             'calories' => '300',
-            'includes_rice' => '1',
             'image' => UploadedFile::fake()->image('ube.jpg'),
         ], ['Accept' => 'application/json'])->assertOk();
 
         $row = DB::table('dish_requests')->first();
-        $this->assertEquals([95, 'Purple', 300, 1], [(float) $row->price, $row->description, $row->calories, $row->includes_rice]);
+        $this->assertEquals([95, 'Purple', 300], [(float) $row->price, $row->description, $row->calories]);
         Storage::disk('public')->assertExists($row->image);
     }
 

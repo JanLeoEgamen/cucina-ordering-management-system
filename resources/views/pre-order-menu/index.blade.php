@@ -181,7 +181,7 @@
 
                             {{-- Ala carte: how many of these plates go without rice, for less. Hidden until the script
                                  sees the choice is on for this dish and the dish is in the order. --}}
-                            @if ($dish->includes_rice)
+                            @if ($dish->no_rice_price !== null)
                                 <div data-rice-row class="mt-2 hidden flex-wrap items-center gap-1.5"> {{-- the script swaps `hidden` for `flex` --}}
                                     <span class="text-xs font-medium text-gray-600 dark:text-gray-300">{{ __('Without rice') }}</span>
                                     <button type="button" data-rice-step="-1" aria-label="{{ __('One less without rice') }}" disabled
@@ -195,7 +195,7 @@
                                             class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 transition hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700 dark:focus:ring-gray-700">
                                         <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
                                     </button>
-                                    {{-- "−₱20.00 each": filled by the script from the rice price it holds now. --}}
+                                    {{-- "₱80.00 each": filled by the script from the price it holds now. --}}
                                     <span class="text-xs text-gray-400 dark:text-gray-500" data-rice-hint></span>
                                 </div>
                             @endif

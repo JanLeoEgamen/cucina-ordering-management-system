@@ -13,7 +13,7 @@
         $checkbox = 'h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 dark:border-gray-500 dark:bg-gray-700';
         $secondary = 'rounded-full border border-gray-200 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 focus:outline-none focus:ring-4 focus:ring-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600';
         // One row per dish: columns from lg up, stacked with their labels below it.
-        $grid = 'grid grid-cols-2 gap-3 px-4 py-3 lg:grid-cols-[1.25rem_3.5rem_minmax(0,1.3fr)_5.5rem_minmax(0,1.3fr)_7rem_6rem_3rem_minmax(0,1.5fr)] lg:items-center';
+        $grid = 'grid grid-cols-2 gap-3 px-4 py-3 lg:grid-cols-[1.25rem_3.5rem_minmax(0,1.3fr)_5.5rem_minmax(0,1.3fr)_7rem_6rem_minmax(0,1.5fr)] lg:items-center';
         $label = 'mb-1 block text-xs font-medium text-gray-500 lg:sr-only dark:text-gray-400';
     @endphp
 
@@ -38,13 +38,6 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="w-36">
-                        <select id="bulk-set-rice" aria-label="{{ __('Set rice') }}">
-                            <option value="">{{ __('Set rice') }}</option>
-                            <option value="1">{{ __('Comes with rice') }}</option>
-                            <option value="0">{{ __('No rice') }}</option>
-                        </select>
-                    </div>
                     <button type="button" id="bulk-apply" class="{{ $secondary }}">{{ __('Apply') }}</button>
                 </div>
             </div>
@@ -61,7 +54,6 @@
                 <span class="hidden lg:block">{{ __('Dish Types') }} *</span>
                 <span class="hidden lg:block">{{ __('Price') }} *</span>
                 <span class="hidden lg:block">{{ __('Calories') }}</span>
-                <span class="hidden lg:block">{{ __('Rice') }}</span>
                 <span class="hidden lg:block">{{ __('Description') }}</span>
             </div>
 
@@ -113,11 +105,6 @@
                             <label>
                                 <span class="{{ $label }}">{{ __('Calories') }}</span>
                                 <input type="number" data-field="calories" min="0" class="{{ $input }}" value="{{ $detail['calories'] }}">
-                            </label>
-
-                            <label class="flex items-center gap-2">
-                                <input type="checkbox" data-field="includes_rice" class="{{ $checkbox }}" @checked($detail['includes_rice'])>
-                                <span class="text-xs text-gray-500 lg:sr-only dark:text-gray-400">{{ __('Comes with rice') }}</span>
                             </label>
 
                             <label class="col-span-2 lg:col-span-1">

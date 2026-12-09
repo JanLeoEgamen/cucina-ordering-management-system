@@ -212,25 +212,19 @@
                             </x-settings.field>
                         </x-settings.section>
 
-                        {{-- Ala carte: a plate without its rice, for less. Which dishes come with rice is ticked on the Dish Masterlist. --}}
+                        {{-- Ala carte: a plate without its rice, for less. Which dishes can be had that way is a tick on the Dish Masterlist. --}}
                         <x-settings.section :title="__('Ala carte (no rice)')"
                             :description="__('Let customers order a plate without its rice, for less.')"
-                            :detail="__('Only dishes marked \'Comes with rice\' on the Dish Masterlist can be ordered this way.')">
-                            <x-settings.field :label="__('Offer ala carte on')" for="ala-carte-mode">
-                                <select name="ala_carte_mode" id="ala-carte-mode" @disabled(! $canEdit) class="{{ $input }}">
-                                    <option value="off" @selected($alaCarteMode === 'off')>{{ __('Nothing (ala carte is off)') }}</option>
-                                    <option value="orders" @selected($alaCarteMode === 'orders')>{{ __('Regular orders only') }}</option>
-                                    <option value="pre_orders" @selected($alaCarteMode === 'pre_orders')>{{ __('Pre-orders only') }}</option>
-                                    <option value="both" @selected($alaCarteMode === 'both')>{{ __('Regular orders and pre-orders') }}</option>
-                                </select>
-                            </x-settings.field>
-
-                            <x-settings.field :label="__('Rice price (taken off each plate)')" for="ala-carte-rice-price"
-                                :hint="__('Taken off every plate ordered without rice.')"
-                                :detail="__('A plate ordered without rice costs the dish price minus this amount. A dish that costs no more than the rice is not offered without it. Switching this off stops new ala carte plates at once; orders that already have them keep their price.')">
-                                <input type="number" name="ala_carte_rice_price" id="ala-carte-rice-price" min="0" max="100000" step="0.01" required
-                                       value="{{ number_format($ricePrice, 2, '.', '') }}" @disabled(! $canEdit)
-                                       class="{{ $input }}">
+                            :detail="__('Only dishes the item list also has an active \'Without Rice\' item for (shown as \'Can be without rice\' on the Dish Masterlist) can be ordered this way.')">
+                            <x-settings.field :label="__('Less without rice')" for="ala-carte-rice-price"
+                                :hint="__('What a plate costs less when a customer orders it without rice. Leave it empty to turn it off.')"
+                                :detail="__('A plate ordered without rice costs the dish price minus this amount; a dish that costs no more than it is not offered without rice. Emptying it stops new plates without rice at once; orders that already have them keep their price.')">
+                                <div class="relative">
+                                    <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-gray-500 dark:text-gray-400">₱</span>
+                                    <input type="number" name="ala_carte_rice_price" id="ala-carte-rice-price" min="0" max="100000" step="0.01"
+                                           value="{{ $riceLess > 0 ? number_format($riceLess, 2, '.', '') : '' }}" placeholder="{{ __('Not offered') }}" @disabled(! $canEdit)
+                                           class="{{ $input }} pl-8">
+                                </div>
                             </x-settings.field>
                         </x-settings.section>
                     </x-settings.panel>

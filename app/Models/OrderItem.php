@@ -101,8 +101,8 @@ class OrderItem extends Model
             ->fromSub($perOffer, 'sold')
             ->join(self::TABLE_SESSION_DISH, self::TABLE_SESSION_DISH . '.ready_to_eat_meal_session_dish_id', '=', 'sold.ready_to_eat_meal_session_dish_id')
             ->join(self::TABLE_DISH, self::TABLE_DISH . '.dish_id', '=', self::TABLE_SESSION_DISH . '.dish_id')
-            ->selectRaw('dishes.dish_id, dishes.dish_name, dishes.includes_rice, sold.no_rice, SUM(sold.plates) as plates, SUM(sold.amount) as amount')
-            ->groupBy(self::TABLE_DISH . '.dish_id', self::TABLE_DISH . '.dish_name', self::TABLE_DISH . '.includes_rice', 'sold.no_rice')
+            ->selectRaw('dishes.dish_id, dishes.dish_name, (' . Dish::canBeWithoutRiceSql() . ') as without_rice, sold.no_rice, SUM(sold.plates) as plates, SUM(sold.amount) as amount')
+            ->groupBy(self::TABLE_DISH . '.dish_id', self::TABLE_DISH . '.dish_name', 'sold.no_rice')
             ->get()
             ->each(fn (object $row) => $row->dish_name = Dish::label($row->dish_name));
     }

@@ -56,7 +56,6 @@ class DishImport
         'price' => ['Price', true],
         'description' => ['Description', false],
         'calories' => ['Calories', false],
-        'includes_rice' => ['Comes With Rice', false],
         'is_active' => ['Available', false],
     ];
 
@@ -68,8 +67,6 @@ class DishImport
         'types' => 'dish_types',
         'name' => 'dish_name',
         'dish' => 'dish_name',
-        'rice' => 'includes_rice',
-        'withrice' => 'includes_rice',
         'active' => 'is_active',
     ];
 
@@ -125,7 +122,7 @@ class DishImport
             [null, null],
             ['Good to know', null],
             ['*', 'Columns marked * are required: Dish Name, Dish Types and Price.'],
-            ['Yes / No', 'Comes With Rice and Available are dropdowns. Left empty, a dish does NOT come with rice and IS available.'],
+            ['Yes / No', 'Available is a dropdown. Left empty, a dish IS available.'],
             ['Checked first', 'The app checks the file and tells you what it would change before anything is saved. If any row has a problem, nothing is imported and you are told which rows to fix.'],
             ['Updates only', 'An import never adds or deletes a dish. Dishes come from Sync; ask for a missing one with Request Dish. A dish with no price and no type yet can be left as it is.'],
             ['Also', 'Type plain values, not formulas. Pictures are not imported: add them later with Edit on the dish. Existing dish types are never changed by an import.'],
@@ -199,7 +196,7 @@ class DishImport
             $sheet->setCellValue($letters[$key] . '1', $columns[$key][0] . ($columns[$key][1] ? ' *' : ''));
         }
 
-        $widths = ['dish_id' => 8, 'dish_name' => 28, 'dish_types' => 30, 'price' => 12, 'description' => 40, 'calories' => 12, 'includes_rice' => 18, 'is_active' => 14];
+        $widths = ['dish_id' => 8, 'dish_name' => 28, 'dish_types' => 30, 'price' => 12, 'description' => 40, 'calories' => 12, 'is_active' => 14];
 
         foreach ($letters as $key => $letter) {
             $sheet->getColumnDimension($letter)->setWidth($widths[$key]);
@@ -220,7 +217,6 @@ class DishImport
             self::put($sheet, $letters['price'] . $row, (float) $dish['price'] > 0 ? (float) $dish['price'] : null);
             self::put($sheet, $letters['description'] . $row, $dish['description']);
             self::put($sheet, $letters['calories'] . $row, $dish['calories']);
-            self::put($sheet, $letters['includes_rice'] . $row, $dish['includes_rice'] ? 'Yes' : 'No');
             self::put($sheet, $letters['is_active'] . $row, $dish['is_active'] ? 'Yes' : 'No');
         }
 
@@ -252,7 +248,6 @@ class DishImport
             'Pick a type from the list. For more than one type, type them separated by commas (Main Course, Chicken) and press OK. A new type must be added to the Dish Types sheet first.',
             DataValidation::STYLE_INFORMATION,
         );
-        self::validation($sheet, $range('includes_rice'), DataValidation::TYPE_LIST, '"Yes,No"', null, 'Pick Yes or No.');
         self::validation($sheet, $range('is_active'), DataValidation::TYPE_LIST, '"Yes,No"', null, 'Pick Yes or No.');
         self::validation($sheet, $range('price'), DataValidation::TYPE_DECIMAL, '0.01', '99999999.99', 'The price must be at least 0.01.');
         self::validation($sheet, $range('calories'), DataValidation::TYPE_WHOLE, '0', '100000', 'Calories must be a whole number of 0 or more.');
@@ -488,7 +483,6 @@ class DishImport
         return [
             'description' => (string) ($stored['description'] ?? ''),
             'calories' => $stored['calories'] === null ? '' : (string) $stored['calories'],
-            'includes_rice' => $stored['includes_rice'] ? 'yes' : 'no',
             'is_active' => $stored['is_active'] ? 'yes' : 'no',
         ];
     }
@@ -517,10 +511,8 @@ class DishImport
             $differs[] = 'calories';
         }
 
-        foreach (['includes_rice', 'is_active'] as $flag) {
-            if ($stored[$flag] !== $row[$flag]) {
-                $differs[] = $flag;
-            }
+        if ($stored['is_active'] !== $row['is_active']) {
+            $differs[] = 'is_active';
         }
 
         $new = $row['dish_types'];
@@ -710,12 +702,7 @@ class DishImport
                 . '.';
         }
 
-        $rice = self::yesNo($values['includes_rice'], false);
         $active = self::yesNo($values['is_active'], true);
-
-        if ($rice === null) {
-            $problems[] = 'Comes With Rice must be Yes or No.';
-        }
 
         if ($active === null) {
             $problems[] = 'Available must be Yes or No.';
@@ -730,7 +717,6 @@ class DishImport
             'description' => $values['description'] === '' ? null : $values['description'],
             'price' => $price,
             'calories' => $values['calories'] === '' ? null : (int) $values['calories'],
-            'includes_rice' => $rice,
             'is_active' => $active,
             'dish_types' => array_values($ids),
         ], []];
@@ -739,7 +725,7 @@ class DishImport
     /* -------- The Bulk edit page -------- */
 
     // Rows typed on the page become the same table a file holds, so the rules are one. Each row: id, types
-    // (ids), price, calories, includes_rice, description. Errors come back keyed 'rows.<dish id>'.
+    // (ids), price, calories, description. Errors come back keyed 'rows.<dish id>'.
     public static function fromRows(array $rows): array
     {
         $rows = array_values($rows);
@@ -765,7 +751,6 @@ class DishImport
                 'price' => $row['price'] ?? null,
                 'description' => $row['description'] ?? null,
                 'calories' => $row['calories'] ?? null,
-                'includes_rice' => $row['includes_rice'] ? 'yes' : 'no',
                 'is_active' => ($dish['is_active'] ?? true) ? 'yes' : 'no',
             ];
 

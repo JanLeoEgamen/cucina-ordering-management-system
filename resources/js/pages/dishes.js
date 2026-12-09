@@ -68,9 +68,17 @@ const start = () => {
         return type === 'display' ? '<span class="tabular-nums text-gray-400 dark:text-gray-500">' + number + '</span>' : number;
     };
 
-    const nameCell = (value, type) => (type === 'display'
-        ? '<span class="font-medium text-gray-900 dark:text-white">' + escapeHtml(value) + '</span>'
-        : value ?? '');
+    // A dish that can be had without rice says so under its name.
+    const nameCell = (value, type, row) => {
+        if (type !== 'display') {
+            return value ?? '';
+        }
+
+        const note = Number(row?.without_rice ?? 0) === 1 ? escapeHtml(tableElement.dataset.withoutRice ?? '') : '';
+
+        return '<span class="font-medium text-gray-900 dark:text-white">' + escapeHtml(value) + '</span>'
+            + (note ? '<span class="block text-xs text-gray-500 dark:text-gray-400">' + note + '</span>' : '');
+    };
 
     // Thumbnail with a placeholder underneath: no URL shows the icon alone,
     // and a broken image removes itself (onerror) so the icon shows through.
@@ -308,6 +316,10 @@ const start = () => {
             field.value = field.name === 'price' && Number(record.price) <= 0 ? '' : record[field.name] ?? '';
         });
 
+        const riceNote = form.querySelector('[data-without-rice-note]');
+
+        riceNote.textContent = (Number(record.without_rice ?? 0) === 1 ? riceNote.dataset.yes : riceNote.dataset.no) ?? '';
+
         // A synced dish takes its name and status from the item list.
         const synced = Boolean(record.item_code);
 
@@ -394,8 +406,8 @@ const start = () => {
                 : [element('li', 'px-3 py-2.5 text-gray-500 dark:text-gray-400', viewPriceHistory.dataset.empty)]));
         }
         fillText(viewCalories, record.calories);
-        // Whether the plate comes with rice (what ala carte can take off).
-        fillText(viewRice, record.includes_rice ? viewRice?.dataset.yes : viewRice?.dataset.no);
+        // Can a plate be had without rice?
+        fillText(viewRice, Number(record.without_rice ?? 0) === 1 ? viewRice?.dataset.yes : viewRice?.dataset.no);
         fillText(viewDescription, record.description);
 
         // The badge is rendered server side and travels with the record.

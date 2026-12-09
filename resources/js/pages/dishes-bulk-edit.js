@@ -34,7 +34,6 @@ const start = () => {
         types: [...field(row, 'types').selectedOptions].map((option) => Number(option.value)),
         price: field(row, 'price').value.trim(),
         calories: field(row, 'calories').value.trim(),
-        includes_rice: field(row, 'includes_rice').checked,
         description: field(row, 'description').value.trim(),
     });
 
@@ -251,12 +250,11 @@ const start = () => {
 
     root.querySelector('#bulk-apply').addEventListener('click', () => {
         const types = [...root.querySelector('#bulk-set-types').selectedOptions].map((option) => option.value);
-        const rice = root.querySelector('#bulk-set-rice').value;
         // Only what is on screen: a ticked row hidden by a search is not changed behind your back.
         const ticked = rows.filter((row) => !row.classList.contains('hidden') && row.querySelector('[data-tick]').checked);
 
-        if (!ticked.length || (!types.length && rice === '')) {
-            showToast('Tick some dishes, then choose types or rice.', 'warning');
+        if (!ticked.length || !types.length) {
+            showToast('Tick some dishes, then choose types.', 'warning');
 
             return;
         }
@@ -272,9 +270,6 @@ const start = () => {
                 select.dispatchEvent(new Event('change', { bubbles: true }));
             }
 
-            if (rice !== '') {
-                field(row, 'includes_rice').checked = rice === '1';
-            }
         });
 
         count();

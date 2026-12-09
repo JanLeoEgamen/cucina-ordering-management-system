@@ -119,7 +119,7 @@
          data-rice-less-label="{{ __('One less without rice') }}"
          data-rice-more-label="{{ __('One more without rice') }}"
          data-rice-gone="{{ __(':dish can no longer be ordered without rice. It was put back with rice.') }}"
-         data-rice-changed="{{ __('The rice price changed: a plate without rice now takes :price off. Check your total.') }}"
+         data-rice-changed="{{ __(':dish without rice is now :price. Check your total.') }}"
          data-step-progress="{{ __('Step :current of :total') }}"
          data-empty-cart="{{ __('Your cart is empty. Pick a dish from the menu.') }}"
          data-stock-left="{{ __('left') }}"

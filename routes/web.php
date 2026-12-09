@@ -262,6 +262,7 @@ Route::middleware(['auth', 'profile.complete'])->group(function () {
     // Users
     Route::get('/users', [UserController::class, 'index'])->name('users.index');
     Route::post('/users', [UserController::class, 'store'])->name('users.store');
+    Route::post('/users/sync', [UserController::class, 'sync'])->name('users.sync');
     // Email people a link to sign up (no account or role is created).
     Route::post('/users/invite', [UserController::class, 'invite'])->middleware('throttle:6,1')->name('users.invite');
     // Pending invites (the list under the invite form). Resend has its own throttle counter.

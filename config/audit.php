@@ -82,6 +82,7 @@ return [
      */
     'actions' => [
         'users.store' => 'Created a user',
+        'users.sync' => 'Synced users from the customer list',
         'users.invite' => 'Invited people by email',
         'invitations.resend' => 'Resent an invite',
         'invitations.destroy' => 'Cancelled an invite',
