@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Company;
 use App\Models\User;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Schema\Blueprint;
@@ -162,6 +163,91 @@ class CustomerSyncTest extends TestCase
         $this->assertSame('EMP00001', collect($feed)->firstWhere('id', $user->id)['customer_number']);
         $this->actingAs($admin)->getJson(route('users.edit', $user->id))
             ->assertJson(['customer_number' => 'EMP00001', 'bos_customer_name' => 'AARON RAMIREZ']);
+    }
+
+    public function test_a_person_who_registers_with_the_name_of_a_customer_gets_the_number_at_once(): void
+    {
+        $this->customer('EMP00002', 'ADRIAN DELA CRUZ');
+        $this->customer('EMP00003', 'ADRIAN DELA CROSS');
+
+        $this->post(route('register'), [
+            'first_name' => 'adrian',
+            'last_name' => 'Dela  Cruz',
+            'company_id' => Company::factory()->create()->company_id,
+            'employee_id' => 'E-1',
+            'email' => 'adrian@example.com',
+            'password' => 'Passw0rd!',
+            'password_confirmation' => 'Passw0rd!',
+        ])->assertRedirect();
+
+        $user = User::where('email', 'adrian@example.com')->first();
+        $this->assertSame(['EMP00002', 'ADRIAN DELA CRUZ'], $this->link($user));
+    }
+
+    public function test_a_name_with_no_customer_or_two_accounts_is_left_for_the_nightly_run(): void
+    {
+        $this->customer('EMP00001', 'AARON RAMIREZ');
+        $this->person('Aaron', 'Ramirez');
+
+        $this->post(route('register'), [
+            'first_name' => 'Aaron',
+            'last_name' => 'Ramirez',
+            'company_id' => Company::factory()->create()->company_id,
+            'employee_id' => 'E-1',
+            'email' => 'second@example.com',
+            'password' => 'Passw0rd!',
+            'password_confirmation' => 'Passw0rd!',
+        ])->assertRedirect();
+
+        // A namesake exists: nobody is guessed.
+        $this->assertSame([null, null], $this->link(User::where('email', 'second@example.com')->first()));
+    }
+
+    public function test_a_google_sign_up_is_matched_when_its_profile_is_completed(): void
+    {
+        $this->customer('EMP00004', 'ANA REYES');
+        $user = User::factory()->profileIncomplete()->create(['first_name' => 'Ana', 'last_name' => 'Reyez']);
+
+        $this->actingAs($user)->post(route('profile.complete.store'), [
+            'first_name' => 'Ana',
+            'last_name' => 'Reyes',
+            'company_id' => Company::factory()->create()->company_id,
+            'employee_id' => 'E-2002',
+        ])->assertRedirect();
+
+        $this->assertSame(['EMP00004', 'ANA REYES'], $this->link($user));
+    }
+
+    public function test_changing_the_name_in_the_profile_matches_or_clears_the_number(): void
+    {
+        $this->customer('EMP00001', 'AARON RAMIREZ');
+        $user = $this->person('Aron', 'Ramirez');
+        $company = Company::factory()->create();
+        $data = fn (string $first) => ['first_name' => $first, 'last_name' => 'Ramirez', 'company_id' => $company->company_id, 'employee_id' => 'E-1', 'email' => $user->email];
+
+        $this->actingAs($user)->patch(route('profile.update'), $data('Aaron'))->assertRedirect();
+        $this->assertSame(['EMP00001', 'AARON RAMIREZ'], $this->link($user));
+
+        $this->actingAs($user)->patch(route('profile.update'), $data('Aron'))->assertRedirect();
+        $this->assertSame([null, null], $this->link($user));
+    }
+
+    public function test_an_unreachable_customer_database_never_breaks_a_sign_up(): void
+    {
+        config(['database.connections.items' => ['driver' => 'sqlite', 'database' => 'Z:/no/such/folder/items.sqlite', 'prefix' => '']]);
+        DB::purge('items');
+
+        $this->post(route('register'), [
+            'first_name' => 'Aaron',
+            'last_name' => 'Ramirez',
+            'company_id' => Company::factory()->create()->company_id,
+            'employee_id' => 'E-1',
+            'email' => 'aaron@example.com',
+            'password' => 'Passw0rd!',
+            'password_confirmation' => 'Passw0rd!',
+        ])->assertRedirect();
+
+        $this->assertNotNull(User::where('email', 'aaron@example.com')->first());
     }
 
     public function test_the_nightly_command_syncs_and_is_scheduled(): void

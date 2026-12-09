@@ -2,7 +2,10 @@
 
 namespace App\Support;
 
+use App\Jobs\LinkCustomerNumber;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 // Users -> Sync: an account gets the customer number of the company customer list (view
 // `customers_dbase` of the `items` connection, read only) whose name is the account's first + last
@@ -35,6 +38,88 @@ class CustomerSync
         }
 
         return $customers;
+    }
+
+    // Match ONE account right after it signed up (or changed its name), instead of waiting for the
+    // nightly run: the same rules as run(), asked of the customer list with a narrow query so a
+    // sign-up never reads the whole view. Returns whether the account was changed.
+    public static function linkUser(int $userId): bool
+    {
+        return DB::transaction(function () use ($userId) {
+            $user = DB::table('users')->where('id', $userId)->whereNull('deleted_at')->lockForUpdate()->first();
+
+            if (! $user) {
+                return false;
+            }
+
+            $first = self::squash((string) $user->first_name);
+            $last = self::squash((string) $user->last_name);
+            $key = self::fold($first . ' ' . $last);
+
+            // The view is big: only rows that contain the first word of the first name and the last
+            // word of the last name (spacing in the middle may differ), then the exact comparison in PHP.
+            $like = fn (string $word) => '%' . addcslashes($word, '\\%_') . '%';
+            $rows = DB::connection('items')->table(self::VIEW)
+                ->where('so_warehouse_code', self::WAREHOUSE)
+                ->where('bos_customer_name', 'like', $like(Str::before($first, ' ')))
+                ->where('bos_customer_name', 'like', $like(Str::afterLast($last, ' ')))
+                ->get(['customer_number', 'bos_customer_name']);
+
+            $customers = $numbers = [];
+
+            foreach ($rows as $row) {
+                $number = trim((string) $row->customer_number);
+                $name = mb_substr(self::squash((string) $row->bos_customer_name), 0, 255);
+
+                if ($number !== '' && mb_strlen($number) <= 50 && self::fold($name) === $key) {
+                    $customers[$number] = $name;
+                    $numbers[] = $number;
+                }
+            }
+
+            // Another live account with this name would make the match a guess.
+            // Narrowed by a word of each name, then compared the way run() does (case, spaces).
+            $namesakes = 1 + DB::table('users')->whereNull('deleted_at')->where('id', '!=', $userId)
+                ->where('first_name', 'like', $like(Str::before($first, ' ')))
+                ->where('last_name', 'like', $like(Str::afterLast($last, ' ')))
+                ->get(['first_name', 'last_name'])
+                ->filter(fn (object $other) => self::fold($other->first_name . ' ' . $other->last_name) === $key)
+                ->count();
+
+            $number = null;
+
+            if (in_array((string) $user->customer_number, $numbers, true)) {
+                $number = (string) $user->customer_number;
+            } elseif (count($numbers) === 1 && $namesakes === 1) {
+                $number = $numbers[0];
+            }
+
+            $name = $number === null ? null : $customers[$number];
+
+            if ($user->customer_number === $number && $user->bos_customer_name === $name) {
+                return false;
+            }
+
+            DB::table('users')->where('id', $userId)->update([
+                'customer_number' => $number,
+                'bos_customer_name' => $name,
+                'updated_at' => now(),
+            ]);
+
+            return true;
+        });
+    }
+
+    // Ask for that match after the sign-up is saved. Queued: the customer database is another
+    // server, and a person registering must never wait for it (or fail because of it).
+    public static function queueLink(int $userId): void
+    {
+        if (! config('database.connections.items.database')) {
+            return;
+        }
+
+        // Bus::dispatch inside rescue(): a PendingDispatch would fire only after rescue() returned.
+        rescue(fn () => Bus::dispatch(new LinkCustomerNumber($userId)));
     }
 
     // Bring the accounts in line with `$customers`. `$apply` false = only say what would happen.
