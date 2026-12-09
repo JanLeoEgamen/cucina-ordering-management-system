@@ -16,7 +16,7 @@ class Role extends SpatieRole
 {
     // The permissions the app checks, in the order the picker lists them.
     public const PERMISSIONS = [
-        'view dishes', 'create dishes', 'edit dishes', 'delete dishes',
+        'view dishes', 'request dishes', 'sync dishes', 'edit dishes',
         'view dish-types', 'create dish-types', 'edit dish-types', 'delete dish-types',
         'view payment-methods', 'create payment-methods', 'edit payment-methods', 'delete payment-methods',
         'view payments', 'verify payments', 'reject payments', 'undo payments', 'delete payments',

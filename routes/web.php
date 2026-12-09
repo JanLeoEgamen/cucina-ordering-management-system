@@ -7,6 +7,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PreOrderController;
 use App\Http\Controllers\PreOrderSessionController;
 use App\Http\Controllers\DishController;
+use App\Http\Controllers\DishRequestController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LegalPageController;
 use App\Http\Controllers\DishTypeController;
@@ -67,7 +68,12 @@ Route::middleware(['auth', 'profile.complete'])->group(function () {
 
     // Dishes
     Route::get('/dishes', [DishController::class, 'index'])->name('dishes.index');
-    Route::post('/dishes', [DishController::class, 'store'])->name('dishes.store');
+    // The masterlist follows the company item list; a dish that is not on it is asked for.
+    Route::post('/dishes/sync', [DishController::class, 'sync'])->name('dishes.sync');
+    Route::get('/dish-requests', [DishRequestController::class, 'index'])->name('dish-requests.index');
+    Route::post('/dish-requests', [DishRequestController::class, 'store'])->name('dish-requests.store');
+    Route::delete('/dish-requests/{id}', [DishRequestController::class, 'destroy'])
+        ->whereNumber('id')->name('dish-requests.destroy');
     // Import dishes (with their dish types) from an Excel file: the template to fill in, and the upload.
     Route::get('/dishes/import/template', [DishController::class, 'importTemplate'])->name('dishes.import.template');
     Route::post('/dishes/import', [DishController::class, 'import'])->name('dishes.import');
@@ -75,8 +81,6 @@ Route::middleware(['auth', 'profile.complete'])->group(function () {
         ->whereNumber('id')->name('dishes.edit');
     Route::put('/dishes/{id}', [DishController::class, 'update'])
         ->whereNumber('id')->name('dishes.update');
-    Route::delete('/dishes/{id}', [DishController::class, 'destroy'])
-        ->whereNumber('id')->name('dishes.destroy');
 
     // Payment methods: what the checkout offers to pay with.
     Route::get('/payment-methods', [PaymentMethodController::class, 'index'])->name('payment-methods.index');

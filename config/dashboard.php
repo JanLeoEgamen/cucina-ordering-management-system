@@ -30,7 +30,7 @@ return [
             'permission' => 'view dashboard-attention',
             // The widget is a list of things to do, each line behind its own permission. Someone
             // holding none of these would get an empty card, so they get no card at all.
-            'requires' => ['view payments', 'review discounts', 'view orders'],
+            'requires' => ['view payments', 'review discounts', 'view orders', 'edit dishes'],
             'section' => 'top',
             'row' => 'dashboard',
             'label' => 'Attention',

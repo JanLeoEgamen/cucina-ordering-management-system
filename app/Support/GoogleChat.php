@@ -252,7 +252,7 @@ class GoogleChat
         'discount_resent' => '🪪',
         'dish_sold_out' => '📢',
         'session_opened' => '🍽️',
-        'dish_added' => '🍲',
+        'dish_requested' => '🍲',
         'announcement' => '📢',
         'welcome' => '👋',
         'connection_check' => '✅',

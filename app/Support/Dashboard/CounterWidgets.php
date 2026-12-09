@@ -2,6 +2,7 @@
 
 namespace App\Support\Dashboard;
 
+use App\Models\Dish;
 use App\Models\Order;
 use App\Models\ReadyToEatMealSession;
 use App\Models\Payment;
@@ -91,6 +92,17 @@ class CounterWidgets
                 ->filter(fn (object $order) => self::sessionEnded($order));
 
             $lines[] = self::heldLine($late, 'order still open after its session ended|orders still open after their session ended', $ordersUrl);
+        }
+
+        if ($user->can('edit dishes')) {
+            $count = Dish::getAll()->filter(fn (object $dish) => Dish::needsDetails($dish))->count();
+
+            $lines[] = [
+                'count' => $count,
+                'label' => trans_choice('synced dish needs its details|synced dishes need their details', $count),
+                'detail' => null,
+                'url' => $user->can('view dishes') ? route('dishes.index') : null,
+            ];
         }
 
         return ['lines' => array_values(array_filter($lines, fn (array $line) => $line['count'] > 0))];

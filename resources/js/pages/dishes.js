@@ -7,10 +7,10 @@
  * `data-*` attributes, so nothing is hard coded here.
  *
  * Flow:
- *   #create-dish            -> reset the create form, open its drawer
+ *   #request-dish           -> the Request Dish drawer (send one, see the others)
+ *   #sync-dishes            -> say what a sync would do, then confirm it
  *   [data-view-mode]        -> swap the table for the card grid (and back)
  *   [data-row-action=edit]  -> GET the record, fill the edit form, open its drawer
- *   [data-row-action=delete]-> delete form points at the record, open the modal
  *   form submit             -> confirmation modal (copy from the form's data-*)
  *   confirm                 -> send the form, toast, reload; failures keep the drawer open
  */
@@ -18,21 +18,17 @@ import DataTable from 'datatables.net-dt';
 import { initImportWizard } from '../ui/import-wizard';
 import { initTableToolbar } from '../ui/table-toolbar';
 import { showToast } from '../ui/toast';
+import { forgetChanges } from '../ui/unsaved-guard';
 
 const start = () => {
     const tableElement = document.querySelector('#dishes-table');
-    const createButton = document.querySelector('#create-dish');
-    const createForm = document.querySelector('#create-dish-form');
-    const createErrors = document.querySelector('#create-dish-errors');
     const editForm = document.querySelector('#edit-dish-form');
     const editErrors = document.querySelector('#edit-dish-errors');
-    const deleteForm = document.querySelector('#delete-modal-form');
-    const deleteErrors = document.querySelector('#delete-modal-errors');
-    const deleteButton = document.querySelector('#delete-modal-button');
     const viewErrors = document.querySelector('#view-dish-errors');
     const viewImage = document.querySelector('#view-dish-image');
     const viewImageWrapper = document.querySelector('#view-dish-image-wrapper');
     const viewName = document.querySelector('#view-dish-name');
+    const viewCode = document.querySelector('#view-dish-code');
     const viewType = document.querySelector('#view-dish-type');
     const viewPrice = document.querySelector('#view-dish-price');
     const viewCalories = document.querySelector('#view-dish-calories');
@@ -40,13 +36,12 @@ const start = () => {
     const viewRice = document.querySelector('#view-dish-rice');
     const viewStatus = document.querySelector('#view-dish-status');
     const viewDescription = document.querySelector('#view-dish-description');
-    const viewIngredients = document.querySelector('#view-dish-ingredients');
     const confirmTitle = document.querySelector('#save-modal-title');
     const confirmMessage = document.querySelector('#save-modal-message');
     const confirmButton = document.querySelector('#save-modal-button');
     const confirmSubject = document.querySelector('#save-modal-subject');
 
-    if (!tableElement || !createForm || !editForm) {
+    if (!tableElement || !editForm) {
         console.warn('The dishes page is incomplete; nothing was wired.');
 
         return;
@@ -296,62 +291,6 @@ const start = () => {
         }
     };
 
-    const resetForm = (form) => {
-        eachField(form, (field) => {
-            if (field.type === 'checkbox') {
-                field.checked = field.defaultChecked;
-
-                return;
-            }
-
-            field.value = '';
-        });
-
-        if (form.elements['remove_image']) {
-            form.elements['remove_image'].value = '';
-        }
-
-        const typePicker = form.querySelector('[data-type-picker]');
-
-        if (typePicker) {
-            for (const box of typePicker.querySelectorAll('input[name="dish_types[]"]')) {
-                box.checked = false;
-            }
-
-            typePicker.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-
-        // File inputs can only be cleared (set to ''), never to a filename.
-        for (const field of form.elements) {
-            if (field.type === 'file') {
-                field.value = '';
-            }
-        }
-
-        // Reset image preview state when the form is reset.
-        const preview = form.querySelector('img[id$="-image-preview"]');
-        const remove = form.querySelector('button[id$="-remove-image"]');
-        const wrapper = form.querySelector('[id$="-image-wrapper"]');
-        if (preview) {
-            preview.src = '';
-            preview.classList.add('hidden');
-        }
-        if (wrapper) {
-            wrapper.classList.add('hidden');
-        }
-
-        // Bring the upload content back so the zone shows its default state again.
-        const uploadContent = form.querySelector('[id$="-upload-content"]');
-        if (uploadContent) {
-            uploadContent.classList.remove('hidden');
-        }
-
-        const fileInfo = form.querySelector('[id$="-file-info"]');
-        if (fileInfo) {
-            fileInfo.textContent = fileInfo.dataset.default ?? '';
-        }
-    };
-
     const fillForm = (form, record) => {
         // A "remove" clicked for the previous dish must not apply to this one.
         if (form.elements['remove_image']) {
@@ -365,8 +304,16 @@ const start = () => {
                 return;
             }
 
-            field.value = record[field.name] ?? '';
+            // A synced dish with no price yet shows an empty box, not 0.00.
+            field.value = field.name === 'price' && Number(record.price) <= 0 ? '' : record[field.name] ?? '';
         });
+
+        // A synced dish takes its name and status from the item list.
+        const synced = Boolean(record.item_code);
+
+        form.querySelector('[name="dish_name"]').readOnly = synced;
+        form.querySelector('#edit-is_active').disabled = synced;
+        form.querySelector('[data-synced-hint]').classList.toggle('hidden', !synced);
 
         // Dish types: tick the boxes the record has, and hand the picker any
         // type the list no longer offers so saving does not silently drop it.
@@ -418,30 +365,38 @@ const start = () => {
     // Read only counterpart of fillForm: the same record, laid out as text.
     const fillView = (record) => {
         fillText(viewName, record.dish_name);
+        fillText(viewCode, record.item_code);
         if (viewType) {
             viewType.innerHTML = typeCell(record.dish_types, 'display');
         }
         fillText(viewPrice, money(record.price));
         if (viewPriceHistory) {
-            const lines = (record.price_history ?? []).map((change) => [
-                `${money(change.old_price)} → ${money(change.new_price)}`,
-                // The stored time is in the app's timezone: printed as it is, to the minute.
-                String(change.changed_at).slice(0, 16),
-                change.changed_by_name?.trim(),
-            ].filter(Boolean).join(' · '));
+            const element = (tag, classes, ...children) => {
+                const node = document.createElement(tag);
+                node.className = classes;
+                node.append(...children);
 
-            viewPriceHistory.replaceChildren(...(lines.length ? lines : [viewPriceHistory.dataset.empty]).map((line) => {
-                const item = document.createElement('li');
-                item.textContent = line;
+                return node;
+            };
+            const muted = 'text-xs text-gray-500 dark:text-gray-400';
 
-                return item;
-            }));
+            const rows = (record.price_history ?? []).map((change) => element('li', 'px-3 py-2.5',
+                element('div', 'flex flex-wrap items-baseline justify-between gap-x-3',
+                    element('span', 'text-gray-500 dark:text-gray-400', `${money(change.old_price)} → `,
+                        element('span', 'font-semibold text-gray-900 dark:text-white', money(change.new_price))),
+                    // The stored time is in the app's timezone: printed as it is, to the minute.
+                    element('span', muted, String(change.changed_at).slice(0, 16))),
+                element('div', `mt-0.5 ${muted}`, change.changed_by_name?.trim() ?? ''),
+            ));
+
+            viewPriceHistory.replaceChildren(...(rows.length
+                ? rows
+                : [element('li', 'px-3 py-2.5 text-gray-500 dark:text-gray-400', viewPriceHistory.dataset.empty)]));
         }
         fillText(viewCalories, record.calories);
         // Whether the plate comes with rice (what ala carte can take off).
         fillText(viewRice, record.includes_rice ? viewRice?.dataset.yes : viewRice?.dataset.no);
         fillText(viewDescription, record.description);
-        fillText(viewIngredients, record.main_ingredients);
 
         // The badge is rendered server side and travels with the record.
         if (viewStatus) {
@@ -460,7 +415,7 @@ const start = () => {
 
     /* ---- image drag & drop zone + preview -------------------------------- */
 
-    // Set up the drag & drop upload zone for a given form prefix ('create' | 'edit').
+    // Set up the drag & drop upload zone for a given form prefix ('edit').
     const setupImageUpload = (prefix) => {
         const zone = document.getElementById(`${prefix}-drop-zone`);
         const input = document.getElementById(`${prefix}-image`);
@@ -581,7 +536,6 @@ const start = () => {
         }
     };
 
-    setupImageUpload('create');
     setupImageUpload('edit');
 
     /* ---- view mode ------------------------------------------------------- */
@@ -590,7 +544,7 @@ const start = () => {
      * The switch itself lives in the Blade view; this wires it up. Cards are
      * rendered from the current page of the table's filtered rows, so search,
      * page length and pagination keep working unchanged in both views. The
-     * Edit / Delete buttons inside `row.action` already carry `data-row-action`
+     * View / Edit buttons inside `row.action` already carry `data-row-action`
      * and their URLs, so the delegated listener below serves them from cards
      * exactly as it does from table rows.
      */
@@ -705,18 +659,162 @@ const start = () => {
 
     /* ---- wiring ---------------------------------------------------------- */
 
-    createButton?.addEventListener('click', () => {
-        resetForm(createForm);
-        showErrors(createErrors, []);
-        emit('open-drawer', createForm.dataset.drawer);
+    /* ---- import from Excel (a three step modal) ---------------------------- */
+
+    initImportWizard({ name: 'import-dishes', send, busy, showErrors, messages, emit, reload, firstStep: 2 });
+
+    /* ---- sync from the item list ------------------------------------------- */
+
+    const syncForm = document.querySelector('#sync-dishes-form');
+    const syncSummary = document.querySelector('#sync-dishes-summary');
+    const syncErrors = document.querySelector('#sync-dishes-errors');
+    const syncSubmit = document.querySelector('#sync-dishes-submit');
+    let syncing = false;
+
+    // preview = 1 only says what would happen; 0 does it.
+    const runSync = async (preview) => {
+        if (syncing) {
+            return;
+        }
+
+        syncing = true;
+        syncForm.elements.preview.value = preview ? '1' : '0';
+        showErrors(syncErrors, []);
+
+        const done = busy(syncSubmit);
+
+        if (preview) {
+            syncSummary.textContent = syncForm.dataset.checking;
+        }
+
+        const { ok, payload } = await send(syncForm);
+
+        done();
+        syncing = false;
+
+        if (!ok) {
+            syncSummary.textContent = '';
+            showErrors(syncErrors, messages(payload).length ? messages(payload) : [syncForm.dataset.failed]);
+            syncSubmit.disabled = true;
+
+            return;
+        }
+
+        if (preview) {
+            syncSummary.textContent = payload.message;
+
+            return;
+        }
+
+        emit('close-modal', 'sync-dishes-modal');
+        showToast(payload.message);
+        reload();
+    };
+
+    document.querySelector('#sync-dishes')?.addEventListener('click', () => {
+        emit('open-modal', 'sync-dishes-modal');
+        runSync(true);
     });
 
-    /* ---- import from Excel (a four step modal) ----------------------------- */
+    syncForm?.addEventListener('submit', (event) => {
+        event.preventDefault();
+        runSync(false);
+    });
 
-    initImportWizard({ name: 'import-dishes', send, busy, showErrors, messages, emit, reload });
+    /* ---- request a dish ---------------------------------------------------- */
+
+    const requestForm = document.querySelector('#request-dish-form');
+    const requestErrors = document.querySelector('#request-dish-errors');
+    const requestList = document.querySelector('#request-dish-list');
+
+    const loadRequests = async () => {
+        const response = await fetch(requestList.dataset.url, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
+        });
+        const rows = response.ok ? await response.json() : [];
+
+        requestList.innerHTML = rows.length
+            ? rows.map((row) => `
+                <li class="flex items-start justify-between gap-3 py-3 text-sm">
+                    <div class="min-w-0">
+                        <p class="font-medium text-gray-900 dark:text-white">${escapeHtml(row.dish_name)}</p>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">${escapeHtml([row.requested_by, row.date, row.notes].filter(Boolean).join(' · '))}</p>
+                    </div>
+                    <div class="flex shrink-0 flex-col items-end gap-1">
+                        <span class="rounded-full px-2.5 py-0.5 text-xs font-medium ${row.status === 'approved' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200' : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'}">${escapeHtml(requestList.dataset[row.status])}</span>
+                        ${row.cancel_url ? `<button type="button" data-cancel-request="${escapeHtml(row.cancel_url)}" class="text-xs font-medium text-red-600 hover:underline dark:text-red-400">${escapeHtml(requestList.dataset.cancel)}</button>` : ''}
+                    </div>
+                </li>`).join('')
+            : '<li class="py-3 text-sm text-gray-500 dark:text-gray-400">' + escapeHtml(requestList.dataset.empty) + '</li>';
+    };
+
+    // reset() unticks the type boxes; the picker redraws its chips on change.
+    const clearRequest = () => {
+        requestForm.reset();
+        requestForm.querySelector('[data-type-picker]')?.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+
+    document.querySelector('#request-dish')?.addEventListener('click', () => {
+        clearRequest();
+        showErrors(requestErrors, []);
+        emit('open-drawer', requestForm.dataset.drawer);
+        loadRequests();
+    });
+
+    requestForm?.addEventListener('submit', async (event) => {
+        event.preventDefault();
+
+        const button = requestForm.querySelector('#request-dish-submit');
+
+        if (button.disabled) {
+            return;
+        }
+
+        showErrors(requestErrors, []);
+
+        const done = busy(button);
+        const { ok, payload } = await send(requestForm);
+
+        done();
+
+        if (!ok) {
+            showErrors(requestErrors, messages(payload));
+
+            return;
+        }
+
+        clearRequest();
+        forgetChanges(requestForm);
+        showToast(payload.message);
+        loadRequests();
+    });
+
+    requestList?.addEventListener('click', async (event) => {
+        const button = event.target.closest('[data-cancel-request]');
+
+        if (!button || button.disabled) {
+            return;
+        }
+
+        button.disabled = true;
+
+        const body = new FormData();
+        body.set('_token', requestForm.elements._token.value);
+        body.set('_method', 'DELETE');
+
+        const response = await fetch(button.dataset.cancelRequest, {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
+            body,
+        });
+        const payload = await response.json().catch(() => ({}));
+
+        showToast(payload.message, response.ok ? 'success' : 'error');
+        loadRequests();
+    });
 
     // One click = one action: a button ignores further clicks for this long, so
-    // hammering Edit or Delete cannot fire a burst of requests or modal opens.
+    // hammering View or Edit cannot fire a burst of requests or modal opens.
     const CLICK_COOLDOWN_MS = 600;
 
     // Rows are injected by DataTables, so the actions are handled by delegation.
@@ -794,24 +892,14 @@ const start = () => {
             return;
         }
 
-        if (button.dataset.rowAction === 'delete') {
-            // The confirmation is already up: ignore repeat clicks on the row.
-            if (deleteForm.closest('[role="dialog"]')?.getAttribute('aria-hidden') === 'false') {
-                return;
-            }
-
-            deleteForm.action = button.dataset.deleteUrl;
-            showErrors(deleteErrors, []);
-            emit('open-modal', 'delete-confirmation-modal');
-        }
     });
 
     // Confirmation before saving: the form waits in `pendingForm`.
     let pendingForm = null;
     let saving = false;
 
-    [createForm, editForm].forEach((form) => {
-        const errors = form === createForm ? createErrors : editErrors;
+    [editForm].forEach((form) => {
+        const errors = editErrors;
 
         form.addEventListener('submit', (event) => {
             event.preventDefault();
@@ -867,37 +955,6 @@ const start = () => {
         }
     });
 
-    // Delete (soft delete on the server).
-    let deleting = false;
-
-    deleteForm.addEventListener('submit', async (event) => {
-        event.preventDefault();
-
-        if (deleting) {
-            return;
-        }
-
-        deleting = true;
-
-        const done = busy(deleteButton);
-
-        try {
-            const { ok, payload } = await send(deleteForm);
-
-            if (!ok) {
-                showErrors(deleteErrors, messages(payload));
-
-                return;
-            }
-
-            emit('close-modal', 'delete-confirmation-modal');
-            showToast(payload.message);
-            reload();
-        } finally {
-            deleting = false;
-            done();
-        }
-    });
 };
 
 // Started by resources/js/ui/soft-nav.js on every visit (see <x-page-module>); what start() adds to

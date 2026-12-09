@@ -23,13 +23,10 @@ use Throwable;
 //   Dish Types    the first table: the types that exist (pre-filled) and any NEW type typed below them,
 //   Dishes        the second table: one dish per row; its "Dish Types" cell is a dropdown fed by the
 //                 Dish Types sheet, so a type typed there shows up in the dropdown.
-// So a single import creates the new dish types AND the dishes that use them.
 //
-// The template comes blank, or FILLED with the current menu (an ID column then says which dish a row is).
-// Two modes on upload: MODE_ADD adds the new dishes and skips (lists) the ones already on the menu;
-// MODE_UPDATE also updates the existing ones (matched by ID, else by name). MODE_REPLACE does the same
-// and then makes the file THE menu: a dish the file does not carry is deleted (soft delete, like the
-// Delete button; a dish that is in the file keeps its id, so its sessions and orders stay linked).
+// It only fills in the details of dishes that are already on the masterlist (dishes come from Sync):
+// the template is filled with them, a row is matched by its ID (else its name), and nothing is ever
+// added or deleted. A synced dish's name and Available flag belong to the item list.
 //
 // `template()` builds the .xlsx staff download; `read()` turns an uploaded one into rows; `store()` saves
 // them. The import is all or nothing: `read()` judges EVERY row of both tables first and reports every
@@ -38,13 +35,6 @@ use Throwable;
 // The cell helpers (header, put, validation, grid, locateColumns, normalise, text, fold) are public: SessionImport uses them too.
 class DishImport
 {
-    // What an upload does with a dish that is already on the menu.
-    public const MODE_ADD = 'add';
-
-    public const MODE_UPDATE = 'update';
-
-    public const MODE_REPLACE = 'replace';
-
     // Most dishes one file may carry (a whole menu fits; keeps the request small).
     public const MAX_ROWS = 2000;
 
@@ -60,13 +50,12 @@ class DishImport
 
     // The columns of the Dishes sheet, in the order of the template: key => [heading, required].
     public const COLUMNS = [
-        'dish_id' => ['ID', false], // only in the filled-in template: which existing dish the row is
+        'dish_id' => ['ID', false], // which dish the row is
         'dish_name' => ['Dish Name', true],
         'dish_types' => ['Dish Types', true],
         'price' => ['Price', true],
         'description' => ['Description', false],
         'calories' => ['Calories', false],
-        'main_ingredients' => ['Main Ingredients', false],
         'includes_rice' => ['Comes With Rice', false],
         'is_active' => ['Available', false],
     ];
@@ -98,14 +87,13 @@ class DishImport
 
     // The file staff download. `$types` are the available dish types: they are listed on the Dish Types
     // sheet so the dropdown works at once; the person adds any new type below them. `$dishes` (from
-    // `Dish::forImport()`) fills the Dishes sheet with the current menu and adds the ID column; null is
-    // the blank template.
-    public static function template(Collection $types, ?array $dishes = null): Spreadsheet
+    // `Dish::forImport()`) fills the Dishes sheet.
+    public static function template(Collection $types, array $dishes): Spreadsheet
     {
         $book = new Spreadsheet();
 
         // A sheet is styled only once it belongs to the workbook, so each one comes from it.
-        self::instructionsSheet($book->getActiveSheet(), $dishes !== null);
+        self::instructionsSheet($book->getActiveSheet());
         self::typesSheet($book->createSheet(), $types);
         self::dishesSheet($book->createSheet(), $dishes);
 
@@ -123,7 +111,7 @@ class DishImport
         ]);
     }
 
-    private static function instructionsSheet(Worksheet $sheet, bool $current): void
+    private static function instructionsSheet(Worksheet $sheet): void
     {
         $sheet->setTitle('Instructions');
 
@@ -131,18 +119,15 @@ class DishImport
             ['How to import dishes', null],
             [null, null],
             ['Step 1', 'Open the "Dish Types" sheet. Your current types are already there. To add a NEW type, type its name on the next empty row (leave no empty rows in between). Description is optional.'],
-            $current
-                ? ['Step 2', 'Open the "Dishes" sheet. Your current dishes are already listed. Change a cell to UPDATE that dish, or type NEW dishes on the empty rows below. Do not change the grey ID column: it tells the app which dish a row is (leave it empty on a new dish). In "Dish Types", pick from the dropdown; for more than one type, type them with commas, like: Main Course, Chicken'
-                    . ' To leave a dish as it is, leave its row alone.']
-                : ['Step 2', 'Open the "Dishes" sheet and fill in one dish per row, from row 2. In "Dish Types", pick from the dropdown: it lists the types of the "Dish Types" sheet. For more than one type, type them with commas, like: Main Course, Chicken'],
+            ['Step 2', 'Open the "Dishes" sheet. Your dishes are already listed: fill in or change their details. Do not change the grey ID column, or the Dish Name and Available of a synced dish. In "Dish Types", pick from the dropdown; for more than one type, type them with commas, like: Main Course, Chicken'],
             ['Step 3', 'Save the file as .xlsx.'],
-            ['Step 4', 'In the app: Dish Masterlist > Import > choose what to do ("Add new dishes only" or "Add new and update existing") > choose the file > Check file > Confirm import.'],
+            ['Step 4', 'In the app: Dish Masterlist > Import > choose the file > Check file > Confirm import.'],
             [null, null],
             ['Good to know', null],
             ['*', 'Columns marked * are required: Dish Name, Dish Types and Price.'],
             ['Yes / No', 'Comes With Rice and Available are dropdowns. Left empty, a dish does NOT come with rice and IS available.'],
-            ['Checked first', 'The app checks the file and tells you what it would add and update before anything is saved. If any row has a problem, nothing is imported and you are told which rows to fix.'],
-            ['Add or update', '"Add new dishes only" skips a dish whose name is already on the menu, so uploading the same file twice does not double your menu. "Add new and update existing" also changes the dishes that are already there. An import never deletes a dish.'],
+            ['Checked first', 'The app checks the file and tells you what it would change before anything is saved. If any row has a problem, nothing is imported and you are told which rows to fix.'],
+            ['Updates only', 'An import never adds or deletes a dish. Dishes come from Sync; ask for a missing one with Request Dish. A dish with no price and no type yet can be left as it is.'],
             ['Also', 'Type plain values, not formulas. Pictures are not imported: add them later with Edit on the dish. Existing dish types are never changed by an import.'],
         ];
 
@@ -199,13 +184,13 @@ class DishImport
         $sheet->freezePane('A2');
     }
 
-    // The Dishes sheet. The column letters come from COLUMNS (the ID column only exists when the sheet is
-    // filled with the current menu), so a column added later cannot get out of step with its validation.
-    private static function dishesSheet(Worksheet $sheet, ?array $dishes): void
+    // The Dishes sheet. The column letters come from COLUMNS, so a column added later cannot get out of
+    // step with its validation.
+    private static function dishesSheet(Worksheet $sheet, array $dishes): void
     {
         $sheet->setTitle(self::SHEET_DISHES);
 
-        $columns = $dishes === null ? array_diff_key(self::COLUMNS, ['dish_id' => true]) : self::COLUMNS;
+        $columns = self::COLUMNS;
 
         $letters = [];
 
@@ -214,7 +199,7 @@ class DishImport
             $sheet->setCellValue($letters[$key] . '1', $columns[$key][0] . ($columns[$key][1] ? ' *' : ''));
         }
 
-        $widths = ['dish_id' => 8, 'dish_name' => 28, 'dish_types' => 30, 'price' => 12, 'description' => 40, 'calories' => 12, 'main_ingredients' => 36, 'includes_rice' => 18, 'is_active' => 14];
+        $widths = ['dish_id' => 8, 'dish_name' => 28, 'dish_types' => 30, 'price' => 12, 'description' => 40, 'calories' => 12, 'includes_rice' => 18, 'is_active' => 14];
 
         foreach ($letters as $key => $letter) {
             $sheet->getColumnDimension($letter)->setWidth($widths[$key]);
@@ -223,32 +208,29 @@ class DishImport
         $sheet->getRowDimension(1)->setRowHeight(22);
         $sheet->freezePane('A2');
 
-        // Room for every dish of the file plus the empty rows to add new ones in.
-        $lastRow = max(self::MAX_ROWS, count($dishes ?? [])) + 1;
+        $lastRow = max(self::MAX_ROWS, count($dishes)) + 1;
 
-        foreach (array_values($dishes ?? []) as $index => $dish) {
+        foreach (array_values($dishes) as $index => $dish) {
             $row = $index + 2;
 
             self::put($sheet, $letters['dish_id'] . $row, $dish['dish_id']);
             self::put($sheet, $letters['dish_name'] . $row, $dish['dish_name']);
             self::put($sheet, $letters['dish_types'] . $row, implode(', ', $dish['type_names']));
-            self::put($sheet, $letters['price'] . $row, (float) $dish['price']);
+            // A dish still waiting for its price is left blank.
+            self::put($sheet, $letters['price'] . $row, (float) $dish['price'] > 0 ? (float) $dish['price'] : null);
             self::put($sheet, $letters['description'] . $row, $dish['description']);
             self::put($sheet, $letters['calories'] . $row, $dish['calories']);
-            self::put($sheet, $letters['main_ingredients'] . $row, $dish['main_ingredients']);
             self::put($sheet, $letters['includes_rice'] . $row, $dish['includes_rice'] ? 'Yes' : 'No');
             self::put($sheet, $letters['is_active'] . $row, $dish['is_active'] ? 'Yes' : 'No');
         }
 
         // Styles go on the WHOLE column (one entry), not on a range of rows: a range makes a cell object for
         // every row, which is megabytes for a 2,000 row sheet. The header, styled after, keeps its own look.
-        if (isset($letters['dish_id'])) {
-            // Grey and slanted: "this one is not for you to change".
-            $sheet->getStyle($letters['dish_id'] . ':' . $letters['dish_id'])->applyFromArray([
-                'font' => ['italic' => true, 'color' => ['rgb' => '6B7280']],
-                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'E5E7EB']],
-            ]);
-        }
+        // Grey and slanted: "this one is not for you to change".
+        $sheet->getStyle($letters['dish_id'] . ':' . $letters['dish_id'])->applyFromArray([
+            'font' => ['italic' => true, 'color' => ['rgb' => '6B7280']],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'E5E7EB']],
+        ]);
 
         // Price as a number with two decimals; the dropdowns and limits stop typos at the cell.
         $sheet->getStyle($letters['price'] . ':' . $letters['price'])->getNumberFormat()->setFormatCode('0.00');
@@ -298,11 +280,10 @@ class DishImport
 
     /* -------- Reading -------- */
 
-    // Read an uploaded .xlsx. Returns ['rows' => dishes, 'new_types' => types to create, 'errors' => [...]];
-    // when there is any error the caller must store nothing. `$canCreateTypes`: may this person add dish types?
-    // `$mode`: MODE_ADD (dishes already on the menu are skipped), MODE_UPDATE (they are updated) or
-    // MODE_REPLACE (updated, and the ones the file does not carry are removed).
-    public static function read(string $path, bool $canCreateTypes = true, string $mode = self::MODE_ADD): array
+    // Read an uploaded .xlsx. Returns ['updates' => dishes to change, 'new_types' => types to create,
+    // 'unchanged' => how many, 'errors' => [...]]; with any error the caller must store nothing.
+    // `$canCreateTypes`: may this person add dish types?
+    public static function read(string $path, bool $canCreateTypes = true): array
     {
         try {
             $reader = new XlsxReader();
@@ -336,7 +317,7 @@ class DishImport
             return self::failed('The file could not be read. Save it as an Excel workbook (.xlsx), or download the template again.');
         }
 
-        return self::judge($dishGrid, $typeGrid, $canCreateTypes, $mode);
+        return self::judge($dishGrid, $typeGrid, $canCreateTypes);
     }
 
     // A sheet's cells as a plain array (row 1 = the headings), after a size check. Formulas are not calculated.
@@ -357,11 +338,7 @@ class DishImport
     }
 
     // Judge both tables (row 1 of each = the headings). Public so tests can feed it plain arrays.
-    //
-    // Returns ['rows' => dishes to add, 'updates' => dishes to change, 'new_types' => types to create,
-    // 'skipped' => names left alone because they are on the menu (add mode), 'unchanged' => how many rows
-    // matched a dish that already reads the same, 'errors' => [...]]. With any error the rest is empty.
-    public static function judge(array $dishGrid, array $typeGrid = [], bool $canCreateTypes = true, string $mode = self::MODE_ADD): array
+    public static function judge(array $dishGrid, array $typeGrid = [], bool $canCreateTypes = true): array
     {
         $columns = self::locateColumns(array_shift($dishGrid) ?? [], self::headingMap());
 
@@ -375,9 +352,6 @@ class DishImport
 
             return self::failed('Column ' . implode(', ', $names) . ' is missing on the Dishes sheet. Download the template again and keep its headings in row 1.');
         }
-
-        $replace = $mode === self::MODE_REPLACE;
-        $update = $mode !== self::MODE_ADD; // update and replace both change the dishes that exist
 
         // The first table: which types the dishes may use, and which of them are new.
         $known = DishType::namesInUse();
@@ -393,12 +367,10 @@ class DishImport
             $byName[self::fold($dish['dish_name'])] = $id;
         }
 
-        $adds = [];
         $updates = [];
-        $skipped = [];
         $unchanged = 0;
         $seen = [];      // dish id => the sheet row that already named it
-        $fileRows = [];  // every accepted row: [sheet row, dish id or null, name], to check the names afterwards
+        $fileRows = [];  // every accepted row: [sheet row, dish id, name], to check the names afterwards
 
         foreach ($dishGrid as $index => $cells) {
             $number = $index + 2; // the sheet's own row number (row 1 was the headings)
@@ -421,7 +393,7 @@ class DishImport
 
             if ($values['dish_id'] !== '') {
                 if (! ctype_digit($values['dish_id'])) {
-                    $problems[] = 'ID must be the number of the template. Leave it empty for a new dish.';
+                    $problems[] = 'ID must be the number of the template.';
                 } elseif (! isset($live[(int) $values['dish_id']])) {
                     $problems[] = 'ID ' . $values['dish_id'] . ' is not a dish on the menu (was it deleted?). Download the template again.';
                 } else {
@@ -429,6 +401,10 @@ class DishImport
                 }
             } elseif ($values['dish_name'] !== '' && isset($byName[self::fold($values['dish_name'])])) {
                 $match = $byName[self::fold($values['dish_name'])];
+            }
+
+            if ($match === null && ! $problems) {
+                $problems[] = 'This dish is not on the masterlist. An import cannot add dishes: use Sync or Request Dish.';
             }
 
             if ($match !== null && isset($seen[$match])) {
@@ -441,13 +417,11 @@ class DishImport
                 continue;
             }
 
-            if ($match !== null) {
-                $seen[$match] = $number;
-            }
+            $seen[$match] = $number;
 
-            // Add mode leaves a dish that is already there alone (it is listed, not an error).
-            if ($match !== null && ! $update) {
-                $skipped[] = $live[$match]['dish_name'];
+            // A synced dish still waiting for its details, left untouched, is not a mistake.
+            if (Dish::needsDetails($live[$match]) && $values['price'] === '' && $values['dish_types'] === '') {
+                $unchanged++;
 
                 continue;
             }
@@ -455,15 +429,13 @@ class DishImport
             // A column the file does not have is not something the person decided: the dish keeps its value
             // (a short file that only carries names, types and prices changes only the prices). A column
             // that IS in the file speaks for itself, an empty cell included.
-            if ($match !== null) {
-                foreach (self::keptColumns($live[$match]) as $key => $stored) {
-                    if (! isset($columns[$key])) {
-                        $values[$key] = $stored;
-                    }
+            foreach (self::keptColumns($live[$match]) as $key => $stored) {
+                if (! isset($columns[$key])) {
+                    $values[$key] = $stored;
                 }
             }
 
-            [$row, $problems] = self::judgeRow($values, $usable, $known, $match === null ? [] : $live[$match]['types']);
+            [$row, $problems] = self::judgeRow($values, $usable, $known, $live[$match]['types']);
 
             if ($problems) {
                 $errors[] = 'Row ' . $number . ': ' . implode(' ', $problems);
@@ -471,13 +443,14 @@ class DishImport
                 continue;
             }
 
-            $fileRows[] = [$number, $match, $row['dish_name']];
-
-            if ($match === null) {
-                $adds[] = $row;
+            if ($live[$match]['item_code'] !== null
+                && (self::fold($row['dish_name']) !== self::fold($live[$match]['dish_name']) || $row['is_active'] !== $live[$match]['is_active'])) {
+                $errors[] = 'Row ' . $number . ': the Dish Name and Available of "' . $live[$match]['dish_name'] . '" come from the item list and cannot be changed.';
 
                 continue;
             }
+
+            $fileRows[] = [$number, $match, $row['dish_name']];
 
             $changes = self::changed($live[$match], $row);
 
@@ -491,26 +464,11 @@ class DishImport
             $updates[] = ['dish_id' => $match, ...$row, 'dish_types' => in_array('dish_types', $changes, true) ? $row['dish_types'] : null];
         }
 
-        // Two dishes may not end up with one name: a new dish with the name of another, a dish renamed
-        // to a name that is taken, two rows with one name. A name freed by a rename in this same file counts as free.
-        // In replace mode the dishes the file does not carry are the ones that go: their names are free too.
-        $removed = [];
+        // Two dishes may not end up with one name (a rename of a dish that is not synced).
+        $errors = array_merge($errors, self::nameClashes($live, $fileRows));
 
-        if ($replace) {
-            foreach (array_diff_key($live, $seen) as $id => $dish) {
-                $removed[$id] = $dish['dish_name'];
-            }
-        }
-
-        $errors = array_merge($errors, self::nameClashes($live, $fileRows, array_keys($removed)));
-
-        // A replace that carries no dish (a file with only types, or an empty one) would empty the menu.
-        if ($replace && $fileRows === [] && $errors === []) {
-            return self::failed('Replacing the menu needs at least one dish in the file, or the menu would be emptied. Fill in the Dishes sheet from row 2.');
-        }
-
-        if ($adds === [] && $updates === [] && $newTypes === [] && $skipped === [] && $unchanged === 0 && $errors === []) {
-            return self::failed('The file has no dishes. Fill in the Dishes sheet from row 2.');
+        if ($updates === [] && $newTypes === [] && $unchanged === 0 && $errors === []) {
+            return self::failed('The file has no dishes. Download your masterlist and fill it in.');
         }
 
         if (count($errors) > self::MAX_REPORTED) {
@@ -521,7 +479,7 @@ class DishImport
 
         return $errors
             ? self::failed(...$errors)
-            : ['rows' => $adds, 'updates' => $updates, 'new_types' => $newTypes, 'skipped' => $skipped, 'unchanged' => $unchanged, 'removed' => $removed, 'errors' => []];
+            : ['updates' => $updates, 'new_types' => $newTypes, 'unchanged' => $unchanged, 'errors' => []];
     }
 
     // The optional columns of a dish on the menu, as the text a cell would hold.
@@ -530,7 +488,6 @@ class DishImport
         return [
             'description' => (string) ($stored['description'] ?? ''),
             'calories' => $stored['calories'] === null ? '' : (string) $stored['calories'],
-            'main_ingredients' => (string) ($stored['main_ingredients'] ?? ''),
             'includes_rice' => $stored['includes_rice'] ? 'yes' : 'no',
             'is_active' => $stored['is_active'] ? 'yes' : 'no',
         ];
@@ -546,7 +503,7 @@ class DishImport
             $differs[] = 'dish_name';
         }
 
-        foreach (['description', 'main_ingredients'] as $text) {
+        foreach (['description'] as $text) {
             if ((string) ($stored[$text] ?? '') !== (string) ($row[$text] ?? '')) {
                 $differs[] = $text;
             }
@@ -585,24 +542,18 @@ class DishImport
 
     // The names clash after the file is applied: every dish keeps its name unless the file renames it,
     // then any name held twice is reported on the file's row(s) that hold it.
-    private static function nameClashes(array $live, array $fileRows, array $removedIds = []): array
+    private static function nameClashes(array $live, array $fileRows): array
     {
-        $removedIds = array_flip($removedIds);
-
         $claims = [];
         $inFile = [];
 
         foreach ($fileRows as [$number, $id, $name]) {
             $claims[self::fold($name)][] = [$number, $name];
-
-            if ($id !== null) {
-                $inFile[$id] = true;
-            }
+            $inFile[$id] = true;
         }
 
         foreach ($live as $id => $dish) {
-            // A dish that is going away no longer holds its name.
-            if (! isset($inFile[$id]) && ! isset($removedIds[$id])) {
+            if (! isset($inFile[$id])) {
                 $claims[self::fold($dish['dish_name'])][] = [null, $dish['dish_name']];
             }
         }
@@ -714,19 +665,16 @@ class DishImport
             'price' => $price,
             'description' => $values['description'] === '' ? null : $values['description'],
             'calories' => $values['calories'] === '' ? null : $values['calories'],
-            'main_ingredients' => $values['main_ingredients'] === '' ? null : $values['main_ingredients'],
         ], [
             'dish_name' => ['required', 'string', 'max:255'],
             'price' => ['required', 'numeric', 'min:0.01', 'max:99999999.99'],
             'description' => ['nullable', 'string', 'max:255'],
             'calories' => ['nullable', 'integer', 'min:0', 'max:100000'],
-            'main_ingredients' => ['nullable', 'string', 'max:255'],
         ], [], [
             'dish_name' => 'Dish Name',
             'price' => 'Price',
             'description' => 'Description',
             'calories' => 'Calories',
-            'main_ingredients' => 'Main Ingredients',
         ]);
 
         foreach ($validator->errors()->all() as $message) {
@@ -782,7 +730,6 @@ class DishImport
             'description' => $values['description'] === '' ? null : $values['description'],
             'price' => $price,
             'calories' => $values['calories'] === '' ? null : (int) $values['calories'],
-            'main_ingredients' => $values['main_ingredients'] === '' ? null : $values['main_ingredients'],
             'includes_rice' => $rice,
             'is_active' => $active,
             'dish_types' => array_values($ids),
@@ -791,9 +738,9 @@ class DishImport
 
     /* -------- Storing -------- */
 
-    // Save what read() accepted, in ONE transaction: the new dish types first, then the new dishes, then
-    // the changes to existing ones. Returns how many of each were stored. Throws DishGoneException when a
-    // dish to update was deleted since the file was checked (nothing is stored then).
+    // Save what read() accepted, in ONE transaction: the new dish types first, then the changes to the
+    // dishes. Returns how many of each were stored. Throws DishGoneException when a dish to update was
+    // deleted since the file was checked (nothing is stored then).
     public static function store(array $result): array
     {
         return DB::transaction(function () use ($result) {
@@ -802,81 +749,39 @@ class DishImport
             // 'new:<name>' placeholders become the ids of the types just created.
             $resolve = fn (array $types) => array_map(fn ($type) => is_string($type) ? $typeIds[substr($type, 4)] : $type, $types);
 
-            $rows = array_map(fn (array $row) => ['dish_types' => $resolve($row['dish_types'])] + $row, $result['rows']);
-
             $updates = array_map(
                 fn (array $update) => $update['dish_types'] === null ? $update : ['dish_types' => $resolve($update['dish_types'])] + $update,
-                $result['updates'] ?? [],
+                $result['updates'],
             );
 
-            return [
-                'dishes' => Dish::createMany($rows),
-                'updated' => Dish::updateMany($updates),
-                'removed' => Dish::deleteMany(array_keys($result['removed'] ?? [])),
-                'types' => count($typeIds),
-            ];
+            return ['updated' => Dish::updateMany($updates), 'types' => count($typeIds)];
         });
     }
 
-    // The sentence the person reads: `$done` false = what a check found ("2 dishes to add"), true = what was saved.
+    // The sentence the person reads: `$done` false = what a check found, true = what was saved.
     public static function summary(array $result, bool $done): string
     {
-        $adds = count($result['rows']);
-        $updates = count($result['updates'] ?? []);
+        $updates = count($result['updates']);
         $types = count($result['new_types']);
-        $unchanged = (int) ($result['unchanged'] ?? 0);
-        $skipped = $result['skipped'] ?? [];
-        $removed = $result['removed'] ?? [];
+        $unchanged = (int) $result['unchanged'];
 
         $dishes = fn (int $count) => $count . ($count === 1 ? ' dish' : ' dishes');
         $sentences = [];
 
-        if ($done) {
-            if ($adds > 0 || ($updates === 0 && $removed === [])) {
-                $sentences[] = $dishes($adds) . ' imported.';
-            }
+        if ($updates + $types === 0) {
+            $sentences[] = 'Nothing to import.';
+        }
 
-            if ($types > 0) {
-                $sentences[] = $types . ($types === 1 ? ' new dish type' : ' new dish types') . ' added.';
-            }
+        if ($updates > 0) {
+            $sentences[] = $dishes($updates) . ($done ? ' updated.' : ' to update.');
+        }
 
-            if ($updates > 0) {
-                $sentences[] = $dishes($updates) . ' updated.';
-            }
-
-            if ($removed !== []) {
-                $sentences[] = $dishes(count($removed)) . ' removed.';
-            }
-        } else {
-            if ($adds + $updates + $types + count($removed) === 0) {
-                $sentences[] = 'Nothing to import.';
-            }
-
-            if ($adds > 0) {
-                $sentences[] = $dishes($adds) . ' to add.';
-            }
-
-            if ($updates > 0) {
-                $sentences[] = $dishes($updates) . ' to update.';
-            }
-
-            if ($types > 0) {
-                $sentences[] = $types . ($types === 1 ? ' new dish type' : ' new dish types') . ' to add.';
-            }
-
-            if ($removed !== []) {
-                $names = array_values($removed);
-
-                $sentences[] = $dishes(count($names)) . ' to REMOVE from the menu (' . implode(', ', array_slice($names, 0, 8)) . (count($names) > 8 ? ', ...' : '') . ').';
-            }
+        if ($types > 0) {
+            $sentences[] = $types . ($types === 1 ? ' new dish type' : ' new dish types') . ($done ? ' added.' : ' to add.');
         }
 
         if ($unchanged > 0) {
             $sentences[] = $dishes($unchanged) . ' unchanged.';
-        }
-
-        if ($skipped !== []) {
-            $sentences[] = $dishes(count($skipped)) . ' skipped because already on the menu (' . implode(', ', array_slice($skipped, 0, 5)) . (count($skipped) > 5 ? ', ...' : '') . ').';
         }
 
         return implode(' ', $sentences);
@@ -959,6 +864,6 @@ class DishImport
     // Nothing to store: only these problems.
     private static function failed(string ...$messages): array
     {
-        return ['rows' => [], 'updates' => [], 'new_types' => [], 'skipped' => [], 'unchanged' => 0, 'removed' => [], 'errors' => array_values($messages)];
+        return ['updates' => [], 'new_types' => [], 'unchanged' => 0, 'errors' => array_values($messages)];
     }
 }

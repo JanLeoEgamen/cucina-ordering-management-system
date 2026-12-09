@@ -76,7 +76,8 @@ class OrderItem extends Model
             ->orderByRaw('sum(' . self::TABLE . '.quantity) desc')
             ->orderBy(self::TABLE_DISH . '.dish_name')
             ->limit($limit)
-            ->get([self::TABLE_DISH . '.dish_id', self::TABLE_DISH . '.dish_name']));
+            ->get([self::TABLE_DISH . '.dish_id', self::TABLE_DISH . '.dish_name'])
+            ->each(fn (object $row) => $row->dish_name = Dish::label($row->dish_name)));
     }
 
     // For the analytics: plates and money (before any order discount) per dish and per with /
@@ -102,7 +103,8 @@ class OrderItem extends Model
             ->join(self::TABLE_DISH, self::TABLE_DISH . '.dish_id', '=', self::TABLE_SESSION_DISH . '.dish_id')
             ->selectRaw('dishes.dish_id, dishes.dish_name, dishes.includes_rice, sold.no_rice, SUM(sold.plates) as plates, SUM(sold.amount) as amount')
             ->groupBy(self::TABLE_DISH . '.dish_id', self::TABLE_DISH . '.dish_name', self::TABLE_DISH . '.includes_rice', 'sold.no_rice')
-            ->get();
+            ->get()
+            ->each(fn (object $row) => $row->dish_name = Dish::label($row->dish_name));
     }
 
     // Pairs of different dishes that share at least $minOrders orders of the range, most often
@@ -135,7 +137,11 @@ class OrderItem extends Model
             ->orderBy('first_name')
             ->orderBy('other_name')
             ->limit($limit)
-            ->get();
+            ->get()
+            ->each(function (object $pair) {
+                $pair->first_name = Dish::label($pair->first_name);
+                $pair->other_name = Dish::label($pair->other_name);
+            });
     }
 
     // In how many orders of the range each dish appears: dish id => orders.
@@ -183,7 +189,7 @@ class OrderItem extends Model
                 'ready_to_eat_meal_session_dish_id' => (int) $item->ready_to_eat_meal_session_dish_id,
                 // A plate sold without rice reads "Adobo (no rice)" everywhere a line is printed
                 // (popups, exports, notifications, Chat), so no screen needs to know about it.
-                'dish_name' => $item->dish_name . ($item->no_rice ? AlaCarte::suffix() : ''),
+                'dish_name' => Dish::label($item->dish_name) . ($item->no_rice ? AlaCarte::suffix() : ''),
                 'no_rice' => (bool) $item->no_rice,
                 'quantity' => (int) $item->quantity,
                 'unit_price' => (float) $item->unit_price,
@@ -213,7 +219,7 @@ class OrderItem extends Model
             ])
             ->map(fn (object $item) => [
                 'ready_to_eat_meal_session_dish_id' => (int) $item->ready_to_eat_meal_session_dish_id,
-                'dish_name' => $item->dish_name . ($item->no_rice ? AlaCarte::suffix() : ''),
+                'dish_name' => Dish::label($item->dish_name) . ($item->no_rice ? AlaCarte::suffix() : ''),
                 'no_rice' => (bool) $item->no_rice,
                 'quantity' => (int) $item->quantity,
                 'unit_price' => (float) $item->unit_price,
