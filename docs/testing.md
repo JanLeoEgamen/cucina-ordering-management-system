@@ -1,7 +1,7 @@
 # Testing
 
 ```
-php artisan test                      # all (baseline 2026-12-09: 1118 tests)
+php artisan test                      # all (baseline 2026-12-09: 1123 tests)
 php artisan test --filter=DishTest    # one class
 php scripts/harness.php               # docs drift check + full suite
 npm run test:browser                  # builds the assets, then the browser tests (not part of the harness)
@@ -43,7 +43,7 @@ npm run test:browser                  # builds the assets, then the browser test
 | Dish bulk edit: permissions, preview saves nothing, details / types / price history, name and status locked, one bad row saves nothing, picture replace and refusal | `DishBulkEditTest` |
 | Item sync (filter, status, details missing, preview, linking by name, removal, restore, rename, duplicate names, empty / unreadable source changes nothing, requests approved, dashboard line, the nightly command and its schedule) on an in-memory `items` connection | `ItemSyncTest` |
 | Full `DatabaseSeeder` (the owner from config becomes Super Admin; a random password is shown once when none is set; no developer account outside local / testing; an existing or deleted account with the owner's email is never touched or promoted; `PermissionSeeder` gives nobody a role; companies, roles, dishes; a re-run changes nothing) | `DatabaseSeederTest` |
-| User sync (warehouse filter, name match, preview, cleared and renumbered links, namesakes, deleted accounts, empty / unreadable source, permission, feed and record, the nightly command) on an in-memory `items` connection | `CustomerSyncTest` |
+| User sync (warehouse filter, name match, preview, cleared and renumbered links, namesakes, deleted accounts, empty / unreadable source, permission, feed and record, the nightly command; **one account matched at once** after register, Google profile completion and a Profile name change, a namesake left alone, an unreachable customer database never breaking a sign-up) on an in-memory `items` connection | `CustomerSyncTest` |
 | User names (first / last, required, full name in feeds and joins, the migration's split) | `UserNameTest` |
 | User company (a required dropdown: the register form lists only active, live companies and says so when there are none; required + exists at register, profile, Users create / edit; inactive / deleted / typed text refused; a person's own switched-off company stays valid; feed + edit record carry the name and id) | `UserCompanyTest` |
 | Companies (page + feed with live user counts, create / edit / read, name required / unique among live rows / reusable after delete, soft delete, refused while users belong to it, the protected Guest (edit / delete 422, row only offers View, nobody can take its name), per-action 403s, Customer 403, sidebar link, name sent raw for the page to escape, audit entry with the name, the data migration up and down: typed names become companies, case / spaces merged, blanks stay empty) | `CompanyTest` |

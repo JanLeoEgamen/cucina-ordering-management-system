@@ -6,6 +6,7 @@ use App\Models\Company;
 use App\Models\Order;
 use App\Models\Setting;
 use App\Models\User;
+use App\Support\CustomerSync;
 use App\Support\GoogleChat;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -88,7 +89,14 @@ class ProfileController extends Controller
             $request->user()->email_verified_at = null;
         }
 
+        $nameChanged = $request->user()->isDirty(['first_name', 'last_name']);
+
         $request->user()->save();
+
+        // A corrected name may now match (or stop matching) the customer list.
+        if ($nameChanged) {
+            CustomerSync::queueLink((int) $request->user()->id);
+        }
 
         return Redirect::route('profile.edit')->with('status', 'profile-updated');
     }
