@@ -267,8 +267,8 @@
             @endcanany
 
             {{-- Catalog --}}
-            @canany(['view dishes', 'request dishes', 'view payment-methods', 'view discounts'])
-                <div class="pt-3" data-nav-group="catalog" @if (request()->routeIs('dishes.*', 'dish-requests.*', 'payment-methods.*', 'discounts.*')) data-has-active @endif>
+            @canany(['view dishes', 'view payment-methods', 'view discounts'])
+                <div class="pt-3" data-nav-group="catalog" @if (request()->routeIs('dishes.*', 'payment-methods.*', 'discounts.*')) data-has-active @endif>
                     <div class="nav-group-panel space-y-1">
                     {{-- The title is a button: it folds the group (state: html[data-nav-closed], kept in
                          localStorage, see layouts/app.blade.php). The icon rail has no room for it, so a
@@ -292,17 +292,6 @@
                        class="sidebar-link flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('dishes.*') ? 'bg-accent text-accent-on shadow-sm' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white' }}">
                         <svg class="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
                         <span class="sidebar-label">{{ __('Dish Masterlist') }}</span>
-                    </a>
-                @endcan
-
-                @can('request dishes')
-                    <a href="{{ route('dish-requests.index') }}"
-                       @click="open = false"
-                       title="{{ __('Dish Requests') }}"
-                       @if (request()->routeIs('dish-requests.*')) aria-current="page" @endif
-                       class="sidebar-link flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('dish-requests.*') ? 'bg-accent text-accent-on shadow-sm' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white' }}">
-                        <svg class="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v6m3-3H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                        <span class="sidebar-label">{{ __('Dish Requests') }}</span>
                     </a>
                 @endcan
 

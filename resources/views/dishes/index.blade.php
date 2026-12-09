@@ -1,6 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
-        <x-page-header title="{{ __('Dish Masterlist') }}">
+        <x-page-header title="{{ __('Dish Masterlist') }}"
+            :action-label="auth()->user()->can('request dishes') ? __('Request Dish') : null" action-id="request-dish">
             {{-- Bring the dishes from the company item list: a modal that says what it would do, then confirms. --}}
             @can('sync dishes')
                 <button type="button" id="sync-dishes"
@@ -102,6 +103,104 @@
                  data-empty="{{ __('No data available yet') }}"></div>
         </div>
     </div>
+
+    {{-- Ask for a dish the item list does not have, and see what was asked: two tabs of one modal. --}}
+    @can('request dishes')
+        <x-ui.modal name="request-dish-modal" size="2xl">
+            <div x-data="{ tab: 'new' }">
+                <div class="border-b border-gray-100 px-6 pb-4 pt-5 dark:border-gray-700">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-lg font-semibold text-gray-900 dark:text-white">{{ __('Request Dish') }}</h3>
+                        <button type="button"
+                                class="rounded-full border border-gray-200 p-2 text-gray-500 transition hover:bg-gray-100 dark:border-gray-600 hover:text-gray-900 focus:outline-none focus:ring-4 focus:ring-gray-200 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-white"
+                                x-on:click="show = false">
+                            <span class="sr-only">{{ __('Close') }}</span>
+                            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 6L6 18M6 6l12 12" />
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="mt-4 flex gap-2" role="tablist">
+                        <button type="button" id="request-tab-new" role="tab" x-on:click="tab = 'new'" x-bind:aria-selected="tab === 'new'"
+                                x-bind:class="tab === 'new' ? 'bg-accent text-accent-on' : 'text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700'"
+                                class="rounded-full px-4 py-2 text-sm font-medium transition">{{ __('New request') }}</button>
+                        <button type="button" id="request-tab-list" role="tab" x-on:click="tab = 'list'" x-bind:aria-selected="tab === 'list'"
+                                x-bind:class="tab === 'list' ? 'bg-accent text-accent-on' : 'text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700'"
+                                class="rounded-full px-4 py-2 text-sm font-medium transition">{{ __('Requests') }}</button>
+                    </div>
+                </div>
+
+                <div class="px-6 py-5" role="tabpanel" x-show="tab === 'new'">
+                    <div id="request-dish-errors" class="mb-4 hidden rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300"></div>
+
+                    <form id="request-dish-form" method="POST" action="{{ route('dish-requests.store') }}" enctype="multipart/form-data" class="grid gap-4 sm:grid-cols-2"
+                      data-modal="request-dish-modal" data-loading-label="{{ __('Sending...') }}">
+                    @csrf
+                    <div>
+                        <label for="request-dish-type" class="{{ $label }}">{{ __('Dish Types') }}</label>
+                        <div class="mt-1">
+                            <x-ui.type-picker id="request-dish-type" :types="$dishTypes" />
+                        </div>
+                    </div>
+                    <div>
+                        <label for="request-dish-name" class="{{ $label }}">{{ __('Dish Name') }}</label>
+                        <input type="text" name="dish_name" id="request-dish-name" required maxlength="255"
+                               class="{{ $input }} mt-1" placeholder="{{ __('Enter dish name') }}">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label for="request-description" class="{{ $label }}">{{ __('Description') }}</label>
+                        <textarea name="description" id="request-description" rows="2" maxlength="255" class="{{ $input }} mt-1"
+                                  placeholder="{{ __('Enter description') }}"></textarea>
+                    </div>
+                    <div class="grid gap-4 sm:col-span-2 sm:grid-cols-2">
+                        <div>
+                            <label for="request-price" class="{{ $label }}">{{ __('Price') }}</label>
+                            <div class="relative mt-1">
+                                <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-gray-500 dark:text-gray-400">₱</span>
+                                <input type="number" name="price" id="request-price" step="0.01" min="0.01" required
+                                       class="{{ $input }} pl-8" placeholder="0.00">
+                            </div>
+                        </div>
+                        <div>
+                            <label for="request-calories" class="{{ $label }}">{{ __('Calories') }}</label>
+                            <input type="number" name="calories" id="request-calories" min="0" class="{{ $input }} mt-1" placeholder="{{ __('Calories') }}">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="request-image" class="{{ $label }}">{{ __('Image') }}</label>
+                        <input type="file" name="image" id="request-image" accept="image/*"
+                               class="mt-1 block w-full cursor-pointer rounded-xl border border-gray-200 bg-gray-50 text-sm text-gray-700 file:mr-4 file:cursor-pointer file:border-0 file:bg-gray-200 file:px-4 file:py-2.5 file:text-sm file:font-medium file:text-gray-700 hover:file:bg-gray-300 focus:outline-none focus:ring-4 focus:ring-gray-200 dark:border-gray-600 dark:bg-gray-700/60 dark:text-gray-200 dark:file:bg-gray-600 dark:file:text-gray-100 dark:hover:file:bg-gray-500 dark:focus:ring-gray-600">
+                        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('PNG, JPG or WebP, up to 2 MB') }}</p>
+                    </div>
+                    <div>
+                        <span class="{{ $label }}">{{ __('Rice') }}</span>
+                        <div class="mt-2">
+                            <x-ui.toggle name="includes_rice" id="request-includes_rice" :on-label="__('Comes with rice')" :off-label="__('No rice')" />
+                        </div>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label for="request-dish-notes" class="{{ $label }}">{{ __('Notes') }}</label>
+                        <textarea name="notes" id="request-dish-notes" rows="2" maxlength="500" class="{{ $input }} mt-1"
+                                  placeholder="{{ __('Anything the person adding it should know') }}"></textarea>
+                    </div>
+                    <div class="flex justify-end gap-3 sm:col-span-2">
+                        <button type="button" class="{{ $cancelButton }}" x-on:click="show = false">{{ __('Cancel') }}</button>
+                        <button type="submit" id="request-dish-submit" data-loading-label="{{ __('Sending...') }}" class="{{ $submitButton }}">{{ __('Send request') }}</button>
+                    </div>
+                </form>
+                </div>
+
+                <div class="px-6 py-2" role="tabpanel" x-show="tab === 'list'">
+                    <ul id="request-dish-list" class="min-h-48 divide-y divide-gray-100 dark:divide-gray-700"
+                        data-url="{{ route('dish-requests.index') }}"
+                        data-empty="{{ __('No requests yet.') }}"
+                        data-pending="{{ __('Pending') }}"
+                        data-approved="{{ __('Approved') }}"
+                        data-cancel="{{ __('Cancel request') }}"></ul>
+                </div>
+            </div>
+        </x-ui.modal>
+    @endcan
 
     @can('sync dishes')
         <x-ui.modal name="sync-dishes-modal" size="lg">
@@ -224,8 +323,10 @@
 
     {{-- Opens by itself when synced dishes still need a price or a type (DishController::index decides). --}}
     @if ($needsDetails > 0)
-        {{-- Opened a moment after the page is painted: a modal born open skips its fade and scale. --}}
-        <div x-data x-init="setTimeout(() => $dispatch('open-modal', 'dish-details-prompt'), 250)"></div>
+        {{-- Opened only after the page's slide-in (main, app.css) has ended: while `main` is transformed, a
+             fixed modal is centred on it instead of the screen, then jumps. Born open, it would not fade either. --}}
+        <div x-data x-init="Promise.allSettled($el.closest('main').getAnimations().map((animation) => animation.finished))
+            .then(() => requestAnimationFrame(() => $dispatch('open-modal', 'dish-details-prompt')))"></div>
         <x-ui.modal name="dish-details-prompt" size="md">
             <div class="p-6">
                 <h3 class="text-lg font-semibold text-gray-900 dark:text-white">

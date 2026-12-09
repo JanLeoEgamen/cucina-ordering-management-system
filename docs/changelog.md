@@ -6,8 +6,9 @@ Newest first. One entry per feature / fix / error resolved / schema or permissio
 
 ## [Unreleased]
 
+- fix: the *needs details* prompt no longer jumps sideways as it opens: it waits for the page's slide-in to end (a transformed `main` re-anchors fixed modals). — dishes view
 - fix: Bulk edit no longer jumps on reload (the native selects keep the dropdowns' size until they are swapped). — app.css
-- feat: **Dish Requests has its own page** (sidebar, Catalog; `request dishes`) with the list and the *Request Dish* form, moved out of the Dish Masterlist drawer; a *Dish requested* notification now opens it. — DishRequestController, OrderNotifier, dish-requests view + dish-requests.js, dishes view + dishes.js, navigation, guides, docs
+- change: **Request Dish is a modal** on the Dish Masterlist (tabs *New request* and *Requests*), replacing the drawer; a separate Dish Requests page was tried and dropped. — dishes view + dishes.js, docs
 - feat: **Bulk edit** page for dishes (details and pictures in one table, the Excel import's rules; name and status read only), offered by the *needs details* prompt and the masterlist header. Also: the unsaved-changes prompt now notices every option of a multi select. — DishController, DishImport::fromRows, dishes/bulk-edit view + dishes-bulk-edit.js, unsaved-guard.js, routes, config/audit.php, guides, DishBulkEditTest, docs
 - security: **migrations cannot touch the company item database**: the `items` connection is read only, and `migrate*` / `db:wipe` / `db:seed` are refused when aimed at it. — config/database.php, AppServiceProvider, ItemSyncTest, security.md
 - feat: the Dish Masterlist **prompts when dishes need details** (looks like the Google Chat prompt, but opens on every visit until none are left), with buttons to edit them here or import their details. — DishController, dishes view, ItemSyncTest, frontend.md
