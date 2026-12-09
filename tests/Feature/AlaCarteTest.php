@@ -172,8 +172,9 @@ class AlaCarteTest extends TestCase
             'includes_rice' => '1',
         ];
 
-        $this->actingAs($admin)->post(route('dishes.store'), $payload)->assertOk();
-        $dish = Dish::query()->where('dish_name', 'Tapsilog')->first();
+        $dish = Dish::factory()->create();
+        $this->actingAs($admin)->put(route('dishes.update', $dish->dish_id), $payload)->assertOk();
+        $dish = Dish::query()->find($dish->dish_id);
         $this->assertTrue((bool) $dish->includes_rice);
 
         $this->actingAs($admin)->getJson(route('dishes.edit', $dish->dish_id))->assertOk()->assertJsonPath('includes_rice', 1);
@@ -184,7 +185,9 @@ class AlaCarteTest extends TestCase
 
     public function test_a_new_dish_does_not_come_with_rice_unless_ticked(): void
     {
-        $this->actingAs($this->superAdmin())->post(route('dishes.store'), [
+        $dish = Dish::factory()->create();
+
+        $this->actingAs($this->superAdmin())->put(route('dishes.update', $dish->dish_id), [
             'dish_types' => [DishType::factory()->create()->dish_type_id],
             'dish_name' => 'Halo-halo',
             'price' => '60',

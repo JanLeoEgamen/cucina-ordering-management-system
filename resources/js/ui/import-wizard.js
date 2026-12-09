@@ -6,7 +6,7 @@
  */
 import { showToast } from './toast';
 
-export const initImportWizard = ({ name, send, busy, showErrors, messages, emit, reload }) => {
+export const initImportWizard = ({ name, send, busy, showErrors, messages, emit, reload, firstStep = 1 }) => {
     // Steps: 1 what to do (the `mode`), 2 the template that fits it, 3 the file ("Check file" reads it and
     // saves nothing: preview=1), 4 review what it would do and confirm (the same file is sent again with
     // preview=0). The modal is only drawn for people who may create, so every part may be missing.
@@ -67,7 +67,7 @@ export const initImportWizard = ({ name, send, busy, showErrors, messages, emit,
     };
 
     const LAST_STEP = 4;
-    let importStep = 1;
+    let importStep = firstStep;
     let importing = false;
 
     // The chosen mode (add / update / replace) and the words of its card.
@@ -88,7 +88,7 @@ export const initImportWizard = ({ name, send, busy, showErrors, messages, emit,
             return;
         }
 
-        importStep = Math.min(Math.max(step, 1), LAST_STEP);
+        importStep = Math.min(Math.max(step, firstStep), LAST_STEP);
 
         importForm.querySelectorAll('[data-import-step]').forEach((section) => {
             section.classList.toggle('hidden', Number(section.dataset.importStep) !== importStep);
@@ -112,7 +112,7 @@ export const initImportWizard = ({ name, send, busy, showErrors, messages, emit,
             dot?.classList.add(...(number === importStep ? dotNow : number < importStep ? dotDone : dotTodo));
 
             if (dot) {
-                dot.textContent = number < importStep ? '✓' : String(number);
+                dot.textContent = number < importStep ? '✓' : String(number - firstStep + 1);
             }
 
             // Only the current step keeps its name on a phone; every name shows from `sm` up.
@@ -121,7 +121,7 @@ export const initImportWizard = ({ name, send, busy, showErrors, messages, emit,
             name?.classList.toggle('dark:text-white', number === importStep);
         });
 
-        importBack?.classList.toggle('hidden', importStep === 1);
+        importBack?.classList.toggle('hidden', importStep === firstStep);
         importNext?.classList.toggle('hidden', importStep > 2);
         importSubmit?.classList.toggle('hidden', importStep < 3);
 
@@ -150,7 +150,7 @@ export const initImportWizard = ({ name, send, busy, showErrors, messages, emit,
 
     importButton?.addEventListener('click', () => {
         importForm?.reset();
-        goTo(1);
+        goTo(firstStep);
         emit('open-modal', importForm?.dataset.modal ?? name + '-modal');
     });
 
@@ -219,7 +219,7 @@ export const initImportWizard = ({ name, send, busy, showErrors, messages, emit,
             emit('close-modal', importForm.dataset.modal);
             showToast(payload.message);
             importForm.reset();
-            goTo(1);
+            goTo(firstStep);
             reload();
         } finally {
             importing = false;

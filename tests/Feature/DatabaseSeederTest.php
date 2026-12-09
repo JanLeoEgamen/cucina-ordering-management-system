@@ -137,13 +137,13 @@ class DatabaseSeederTest extends TestCase
         $this->assertCount(0, $owner->fresh()->roles);
     }
 
-    public function test_a_fresh_seed_loads_roles_permissions_dishes_and_dish_types(): void
+    public function test_a_fresh_seed_loads_roles_permissions_and_dish_types_but_no_dishes(): void
     {
         $this->seed(DatabaseSeeder::class);
 
         $this->assertSame(count(Role::PERMISSIONS), \Spatie\Permission\Models\Permission::count());
         $this->assertSame(1, \Spatie\Permission\Models\Role::where('name', Role::CUSTOMER)->count());
-        $this->assertGreaterThan(0, Dish::count());
+        $this->assertSame(0, Dish::count()); // dishes come from Sync
         $this->assertGreaterThan(0, DishType::count());
     }
 

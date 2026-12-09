@@ -117,7 +117,7 @@ class DishTypeTest extends TestCase
 
         // Once its dishes are soft deleted the type can go too.
         // Qualified: dish_id exists on both sides of the pivot join.
-        Dish::deleteDish((int) $dishType->dishes()->value('dishes.dish_id'));
+        Dish::deleteMany([(int) $dishType->dishes()->value('dishes.dish_id')]);
 
         $this->actingAs($this->user())->deleteJson(route('dish-types.destroy', $dishType))->assertOk();
 

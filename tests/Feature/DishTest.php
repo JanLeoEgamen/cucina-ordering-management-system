@@ -34,7 +34,6 @@ class DishTest extends TestCase
             'image' => UploadedFile::fake()->image('dish.jpg'),
             'price' => '12.50',
             'calories' => 480,
-            'main_ingredients' => 'Chicken, spices',
             'is_active' => '1',
         ], $overrides);
     }
@@ -76,7 +75,8 @@ class DishTest extends TestCase
         $this->assertStringContainsString(__('Active'), $rows[0]['is_active']);
         $this->assertStringContainsString(route('dishes.edit', $live->dish_id), $rows[0]['action']);
         $this->assertStringContainsString(route('dishes.update', $live->dish_id), $rows[0]['action']);
-        $this->assertStringContainsString(route('dishes.destroy', $live->dish_id), $rows[0]['action']);
+        // Nobody deletes a dish by hand.
+        $this->assertStringNotContainsString('data-row-action="delete"', $rows[0]['action']);
         $this->assertStringContainsString('data-row-action="view"', $rows[0]['action']);
         $this->assertStringContainsString('data-view-url="' . route('dishes.edit', $live->dish_id) . '"', $rows[0]['action']);
 
@@ -98,7 +98,7 @@ class DishTest extends TestCase
             ->assertJsonPath('dish_types.0.type_name', 'Mains')
             ->assertJsonStructure([
                 'dish_id', 'dish_name', 'description', 'dish_types',
-                'image', 'price', 'calories', 'main_ingredients', 'is_active',
+                'image', 'price', 'calories', 'is_active',
             ]);
     }
 
@@ -123,7 +123,6 @@ class DishTest extends TestCase
 
         $this->actingAs($user)->getJson(route('dishes.edit', $id))->assertNotFound();
         $this->actingAs($user)->put(route('dishes.update', $id), $this->payload())->assertNotFound();
-        $this->actingAs($user)->deleteJson(route('dishes.destroy', $id))->assertNotFound();
 
         $this->assertSoftDeleted('dishes', ['dish_id' => $id]);
         $this->assertDatabaseHas('dishes', ['dish_id' => $id, 'dish_name' => 'Doomed']);
@@ -139,19 +138,23 @@ class DishTest extends TestCase
             ->assertSee('data-view-mode="table"', false)
             ->assertSee('data-view-mode="card"', false)
             ->assertSee('id="dishes-cards"', false)
-            ->assertSee('id="create-dish-form"', false)
+            ->assertSee('id="request-dish-form"', false)
             ->assertSee('id="edit-dish-form"', false);
     }
 
-    public function test_a_dish_can_be_created(): void
+    // Send the edit form for a dish that is not linked to the item list; returns its id.
+    private function save(array $payload, ?int $dishId = null): int
     {
-        $response = $this->actingAs($this->user())
-            ->post(route('dishes.store'), $this->payload())
-            ->assertOk()
-            ->assertJson(['status' => 'success']);
+        $dishId ??= Dish::factory()->create(['image' => null])->dish_id;
 
-        $this->assertStringContainsString('created', $response->json('message'));
-        $this->assertDatabaseHas('dishes', ['dish_name' => 'Grilled Chicken', 'is_active' => true]);
+        $this->actingAs($this->user())->put(route('dishes.update', $dishId), $payload)->assertOk();
+
+        return $dishId;
+    }
+
+    public function test_there_is_no_way_to_create_a_dish_by_hand(): void
+    {
+        $this->actingAs($this->superAdmin())->post('/dishes', $this->payload())->assertStatus(405);
     }
 
     public function test_a_dish_can_carry_several_dish_types(): void
@@ -159,17 +162,24 @@ class DishTest extends TestCase
         $main = DishType::factory()->create(['type_name' => 'Mains']);
         $salad = DishType::factory()->create(['type_name' => 'Salads']);
 
-        $this->actingAs($this->user())
-            ->post(route('dishes.store'), $this->payload([
-                'dish_name' => 'Mixed Plate',
-                'dish_types' => [$main->dish_type_id, $salad->dish_type_id],
-            ]))
-            ->assertOk();
+        $this->save($this->payload([
+            'dish_name' => 'Mixed Plate',
+            'dish_types' => [$main->dish_type_id, $salad->dish_type_id],
+        ]));
 
         $dish = Dish::getAll()->firstWhere('dish_name', 'Mixed Plate');
 
-        $this->assertCount(2, $dish->dish_types);
         $this->assertSame(['Mains', 'Salads'], array_column($dish->dish_types, 'type_name'));
+    }
+
+    public function test_a_synced_dish_keeps_its_name_and_status_whatever_is_posted(): void
+    {
+        $dish = Dish::factory()->create(['dish_name' => 'SAUSAGE ROLL', 'price' => 0, 'is_active' => true]);
+        DB::table('dishes')->update(['item_code' => '40000010']);
+
+        $this->save($this->payload(['dish_name' => 'Renamed', 'is_active' => '0', 'price' => '45']), $dish->dish_id);
+
+        $this->assertDatabaseHas('dishes', ['dish_name' => 'SAUSAGE ROLL', 'is_active' => true, 'price' => 45]);
     }
 
     public function test_updating_a_dish_replaces_its_dish_types(): void
@@ -191,51 +201,9 @@ class DishTest extends TestCase
     {
         // The availability toggle posts nothing for the checkbox and "0" for its
         // hidden companion, which is exactly what this covers.
-        $payload = $this->payload(['is_active' => '0']);
-
-        $this->actingAs($this->user())->post(route('dishes.store'), $payload)->assertOk();
+        $this->save($this->payload(['is_active' => '0']));
 
         $this->assertDatabaseHas('dishes', ['dish_name' => 'Grilled Chicken', 'is_active' => false]);
-
-        // ...and a form that posts no is_active key at all behaves the same.
-        $withoutKey = $this->payload(['dish_name' => 'No Toggle']);
-        unset($withoutKey['is_active']);
-
-        $this->actingAs($this->user())->post(route('dishes.store'), $withoutKey)->assertOk();
-
-        $this->assertDatabaseHas('dishes', ['dish_name' => 'No Toggle', 'is_active' => false]);
-    }
-
-    public function test_a_dish_can_be_updated(): void
-    {
-        $dish = Dish::factory()->create(['dish_name' => 'Old Name', 'is_active' => true]);
-
-        $this->actingAs($this->user())
-            ->put(route('dishes.update', $dish), $this->payload([
-                'dish_name' => 'New Name',
-                'is_active' => '0',
-            ]))
-            ->assertOk()
-            ->assertJson(['status' => 'success']);
-
-        $dish->refresh();
-
-        $this->assertSame('New Name', $dish->dish_name);
-        $this->assertFalse($dish->is_active);
-    }
-
-    public function test_destroy_soft_deletes_the_dish(): void
-    {
-        $dish = Dish::factory()->create();
-
-        $this->actingAs($this->user())
-            ->deleteJson(route('dishes.destroy', $dish))
-            ->assertOk()
-            ->assertJson(['status' => 'success']);
-
-        $this->assertSoftDeleted('dishes', ['dish_id' => $dish->dish_id]);
-        $this->assertDatabaseHas('dishes', ['dish_id' => $dish->dish_id]);
-        $this->assertSame([], $this->feed('dishes.index')->json('data'));
     }
 
     /**
@@ -262,29 +230,31 @@ class DishTest extends TestCase
     {
         $payload = $this->payload([$field => $value]);
 
+        $dish = Dish::factory()->create(['dish_name' => 'Untouched']);
+
         $this->actingAs($this->user())
             ->withHeaders(['Accept' => 'application/json'])
-            ->post(route('dishes.store'), $payload)
+            ->put(route('dishes.update', $dish->dish_id), $payload)
             ->assertStatus(422)
             ->assertJsonValidationErrors($expectedError);
 
-        $this->assertDatabaseCount('dishes', 0);
+        $this->assertDatabaseHas('dishes', ['dish_id' => $dish->dish_id, 'dish_name' => 'Untouched']);
     }
 
     public function test_nullable_columns_may_be_omitted(): void
     {
-        $payload = array_diff_key($this->payload(), array_flip(['description', 'image', 'calories', 'main_ingredients']));
+        $payload = array_diff_key($this->payload(), array_flip(['description', 'image', 'calories']));
 
-        $this->actingAs($this->user())->post(route('dishes.store'), $payload)->assertOk();
+        $dishId = Dish::factory()->create(['image' => null, 'calories' => null])->dish_id;
+
+        $this->save($payload, $dishId);
 
         $this->assertDatabaseHas('dishes', ['dish_name' => 'Grilled Chicken', 'calories' => null, 'image' => null]);
     }
 
     public function test_a_dish_image_is_stored_on_the_public_disk(): void
     {
-        $this->actingAs($this->user())
-            ->post(route('dishes.store'), $this->payload())
-            ->assertOk();
+        $this->save($this->payload());
 
         $dish = DB::table('dishes')->where('dish_name', 'Grilled Chicken')->first();
 
@@ -295,11 +265,7 @@ class DishTest extends TestCase
 
     public function test_updating_a_dish_replaces_its_image_and_deletes_the_previous_one(): void
     {
-        $this->actingAs($this->user())
-            ->post(route('dishes.store'), $this->payload())
-            ->assertOk();
-
-        $dishId = DB::table('dishes')->where('dish_name', 'Grilled Chicken')->value('dish_id');
+        $dishId = $this->save($this->payload());
         $previousImage = DB::table('dishes')->where('dish_id', $dishId)->value('image');
 
         $this->assertTrue(Storage::disk('public')->exists($previousImage));
@@ -312,21 +278,12 @@ class DishTest extends TestCase
         $this->assertTrue(Storage::disk('public')->exists(DB::table('dishes')->where('dish_id', $dishId)->value('image')));
     }
 
-    public function test_deleting_a_dish_removes_its_image_file(): void
+    public function test_a_dish_cannot_be_deleted_by_hand(): void
     {
-        $this->actingAs($this->user())
-            ->post(route('dishes.store'), $this->payload())
-            ->assertOk();
+        $dish = Dish::factory()->create();
 
-        $dishId = DB::table('dishes')->where('dish_name', 'Grilled Chicken')->value('dish_id');
-        $image = DB::table('dishes')->where('dish_id', $dishId)->value('image');
+        $this->actingAs($this->superAdmin())->deleteJson('/dishes/' . $dish->dish_id)->assertStatus(405);
 
-        $this->assertTrue(Storage::disk('public')->exists($image));
-
-        $this->actingAs($this->user())
-            ->delete(route('dishes.destroy', $dishId))
-            ->assertOk();
-
-        $this->assertFalse(Storage::disk('public')->exists($image));
+        $this->assertDatabaseHas('dishes', ['dish_id' => $dish->dish_id, 'deleted_at' => null]);
     }
 }

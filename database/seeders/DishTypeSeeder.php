@@ -5,26 +5,27 @@ namespace Database\Seeders;
 use App\Models\DishType;
 use Illuminate\Database\Seeder;
 
-// The dish types the menu is grouped by. Running it again keeps the rows it
-// already made: a type is looked up by its name.
+// The dish types synced dishes are filed under, from database/seeders/data/dish_types.csv.
+// Running it again keeps the rows it already made: a type is looked up by its name.
+// (There is no dish seeder: dishes come from Dish Masterlist -> Sync.)
 class DishTypeSeeder extends Seeder
 {
-    // The types, in the order the menu is read.
-    public const TYPES = [
-        ['type_name' => 'Appetizers', 'description' => 'Small plates to start the meal.'],
-        ['type_name' => 'Main Courses', 'description' => 'The plates the kitchen is known for.'],
-        ['type_name' => 'Sides', 'description' => 'Rice, breads and vegetables to go with a main.'],
-        ['type_name' => 'Desserts', 'description' => 'Something sweet to finish.'],
-        ['type_name' => 'Beverages', 'description' => 'Cold drinks and juices.'],
-    ];
-
     public function run(): void
     {
-        foreach (self::TYPES as $type) {
+        $handle = fopen(database_path('seeders/data/dish_types.csv'), 'r');
+        fgetcsv($handle); // the headings
+
+        while (($row = fgetcsv($handle)) !== false) {
+            if (trim((string) ($row[0] ?? '')) === '') {
+                continue;
+            }
+
             DishType::firstOrCreate(
-                ['type_name' => $type['type_name']],
-                $type + ['is_active' => true]
+                ['type_name' => trim($row[0])],
+                ['description' => trim((string) ($row[1] ?? '')) ?: null, 'is_active' => true]
             );
         }
+
+        fclose($handle);
     }
 }

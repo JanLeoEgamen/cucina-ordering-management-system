@@ -129,7 +129,7 @@ class ThemeShellTest extends TestCase
 
         // The modules with an "Add ..." action, and the id its page script wires.
         foreach ([
-            'dishes.index' => 'create-dish',
+            'dishes.index' => 'request-dish',
             'payment-methods.index' => 'create-payment-method',
             'ready-to-eat-meal-sessions.index' => 'create-ready-to-eat-meal-session',
             'roles.index' => 'create-role',
@@ -157,12 +157,11 @@ class ThemeShellTest extends TestCase
             ->assertOk()
             ->json('data.0.action');
 
-        // View, Edit and Delete each carry a border of their own (grey, grey, red),
-        // and a little air so the borders do not touch.
+        // View and Edit each carry a border of their own, and a little air so the borders do not
+        // touch. A dish has no Delete.
         $this->assertStringContainsString('rounded-full border border-gray-200', $actions);
         $this->assertStringContainsString('rounded-full border border-gray-300', $actions);
-        $this->assertStringContainsString('rounded-full border border-red-200', $actions);
-        $this->assertSame(3, substr_count($actions, 'mx-0.5'));
+        $this->assertSame(2, substr_count($actions, 'mx-0.5'));
     }
 
     public function test_the_collapse_toggle_is_an_edge_handle_at_the_vertical_middle(): void

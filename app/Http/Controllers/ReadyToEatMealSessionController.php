@@ -101,7 +101,7 @@ class ReadyToEatMealSessionController extends Controller implements HasMiddlewar
         return view('ready-to-eat-meal-sessions.index', [
             'kind' => ReadyToEatMealSession::KINDS[static::TYPE],
             // The dish list in the create and edit drawers offers every live dish.
-            'dishes' => Dish::getAll(),
+            'dishes' => Dish::getAll()->reject(fn (object $dish) => Dish::needsDetails($dish))->values(),
             // The times a new session starts with (System Configuration).
             'sessionWindow' => Setting::sessionWindow(),
         ]);

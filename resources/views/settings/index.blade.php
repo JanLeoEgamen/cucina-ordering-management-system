@@ -294,19 +294,19 @@
                       </x-settings.card>
 
                       {{-- Its own card, one plain block of fields (no section titles): who is told, then how. --}}
-                      <x-settings.card :title="__('New dish alerts')"
-                          :description="__('When a dish is added to the Dish Masterlist with the Add Dish form.')">
+                      <x-settings.card :title="__('Dish requests')"
+                          :description="__('When somebody asks for a dish with Request Dish.')">
                         <x-settings.section>
-                            <x-settings.field :label="__('Who is told')" for="new-dish-watchers" stacked
-                                :hint="__('They are told each time a dish is added.')"
-                                :detail="__('Only dishes added with the Add Dish form count (not the Excel import, not edits). Whoever adds the dish is not told about their own action. They always get it in the bell; the switches below add email and Google Chat.')">
+                            <x-settings.field :label="__('Who is told')" for="dish-request-watchers" stacked
+                                :hint="__('They are told each time a dish is requested.')"
+                                :detail="__('A request is approved by itself when Sync brings an item with the same name. Whoever asks is not told about their own request. They always get it in the bell; the switches below add email and Google Chat.')">
                                 {{-- An empty entry is always sent, so un-picking everybody is saved as "nobody". --}}
-                                <input type="hidden" name="new_dish_watchers[]" value="">
-                                <select multiple name="new_dish_watchers[]" id="new-dish-watchers" @disabled(! $canEdit)
+                                <input type="hidden" name="dish_request_watchers[]" value="">
+                                <select multiple name="dish_request_watchers[]" id="dish-request-watchers" @disabled(! $canEdit)
                                         data-placeholder="{{ __('Nobody') }}" data-count-label="{{ __('{n} users') }}"
                                         class="{{ $input }}">
                                     @foreach ($users as $user)
-                                        <option value="{{ $user->id }}" @selected(in_array((int) $user->id, $newDishWatchers, true))>
+                                        <option value="{{ $user->id }}" @selected(in_array((int) $user->id, $dishRequestWatchers, true))>
                                             {{ $user->name }} · {{ $user->email }}
                                         </option>
                                     @endforeach
@@ -314,30 +314,30 @@
                             </x-settings.field>
 
                             {{-- Their own switches: independent of the "Copies" switches above, which are for order notifications. --}}
-                            <x-settings.field :label="__('Send by email')" for="new-dish-email" switch
+                            <x-settings.field :label="__('Send by email')" for="dish-request-email" switch
                                 :hint="__('Also email the alert to these users (the bell they always get).')"
-                                :detail="__('Only the new dish alert, whatever the order notification switch above says. Sent to the address of each picked user. Needs the mail settings of the server and a running queue worker.')">
+                                :detail="__('Only the dish request alert, whatever the order notification switch above says. Sent to the address of each picked user. Needs the mail settings of the server and a running queue worker.')">
                                 <x-slot:note>
-                                    @if ($newDishEmail && in_array($mailer, ['log', 'array'], true))
+                                    @if ($dishRequestEmail && in_array($mailer, ['log', 'array'], true))
                                         <p class="mt-2 text-xs font-medium text-red-700 dark:text-red-300">
                                             {{ __('The server mailer is ":mailer": emails are only written to the log, not delivered.', ['mailer' => $mailer]) }}
                                         </p>
                                     @endif
                                 </x-slot:note>
-                                <x-settings.switch name="new_dish_email" id="new-dish-email" :checked="$newDishEmail" :disabled="! $canEdit" />
+                                <x-settings.switch name="dish_request_email" id="dish-request-email" :checked="$dishRequestEmail" :disabled="! $canEdit" />
                             </x-settings.field>
 
-                            <x-settings.field :label="__('Send to Google Chat')" for="new-dish-google-chat" switch
+                            <x-settings.field :label="__('Send to Google Chat')" for="dish-request-google-chat" switch
                                 :hint="__('Also send the alert as a Google Chat message.')"
-                                :detail="__('Only the new dish alert, whatever the order notification switch above says. Only people who signed in with Google and added the Chat app can be reached; the others still get the bell. Needs a running queue worker.')">
+                                :detail="__('Only the dish request alert, whatever the order notification switch above says. Only people who signed in with Google and added the Chat app can be reached; the others still get the bell. Needs a running queue worker.')">
                                 <x-slot:note>
-                                    @if ($newDishGoogleChat && ! $googleChatReady)
+                                    @if ($dishRequestGoogleChat && ! $googleChatReady)
                                         <p class="mt-2 text-xs font-medium text-red-700 dark:text-red-300">
                                             {{ __('The Chat app key is not set up on the server (GOOGLE_CHAT_CREDENTIALS), so nothing is sent.') }}
                                         </p>
                                     @endif
                                 </x-slot:note>
-                                <x-settings.switch name="new_dish_google_chat" id="new-dish-google-chat" :checked="$newDishGoogleChat" :disabled="! $canEdit" />
+                                <x-settings.switch name="dish_request_google_chat" id="dish-request-google-chat" :checked="$dishRequestGoogleChat" :disabled="! $canEdit" />
                             </x-settings.field>
                         </x-settings.section>
                       </x-settings.card>

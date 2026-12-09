@@ -65,6 +65,20 @@ return [
             ]) : [],
         ],
 
+        // The company item list Dish Masterlist -> Sync reads (view `items_dbase`). Read only.
+        'items' => [
+            'driver' => 'mysql',
+            'host' => env('ITEMS_DB_HOST', '127.0.0.1'),
+            'port' => env('ITEMS_DB_PORT', '3306'),
+            'database' => env('ITEMS_DB_DATABASE'),
+            'username' => env('ITEMS_DB_USERNAME'),
+            'password' => env('ITEMS_DB_PASSWORD', ''),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+            'options' => extension_loaded('pdo_mysql') ? [PDO::ATTR_TIMEOUT => 10] : [],
+        ],
+
         'mariadb' => [
             'driver' => 'mariadb',
             'url' => env('DB_URL'),

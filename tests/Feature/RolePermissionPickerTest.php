@@ -44,7 +44,7 @@ class RolePermissionPickerTest extends TestCase
             ->flatMap(fn ($group) => $group['resources'])
             ->firstWhere('label', 'Dishes');
 
-        $this->assertSame(['View', 'Create', 'Edit', 'Delete'], array_column($dishes['permissions'], 'action'));
+        $this->assertSame(['View', 'Request', 'Sync', 'Edit'], array_column($dishes['permissions'], 'action'));
     }
 
     public function test_the_roles_page_draws_one_checkbox_per_permission_in_each_drawer(): void

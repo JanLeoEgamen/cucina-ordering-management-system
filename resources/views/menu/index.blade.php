@@ -528,11 +528,6 @@
                         <dt class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ __('Description') }}</dt>
                         <dd id="dish-modal-description" class="mt-1 whitespace-pre-line text-sm text-gray-700 dark:text-gray-300"></dd>
                     </div>
-
-                    <div>
-                        <dt class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ __('Main Ingredients') }}</dt>
-                        <dd id="dish-modal-ingredients" class="mt-1 text-sm text-gray-700 dark:text-gray-300"></dd>
-                    </div>
                 </dl>
             </div>
 

@@ -29,15 +29,15 @@ class Setting
     // The users who receive a copy of EVERY notification (a JSON list of user ids).
     public const NOTIFICATION_WATCHERS = 'notifications.watchers';
 
-    // The users told when a dish is added to the Dish Masterlist (a JSON list of user ids). Not the
-    // same list as the watchers: these people only need to know about new dishes.
-    public const NEW_DISH_WATCHERS = 'notifications.new_dish_watchers';
+    // The users told when a dish is requested (a JSON list of user ids). Not the same list as the
+    // watchers: these people only handle dish requests.
+    public const DISH_REQUEST_WATCHERS = 'notifications.dish_request_watchers';
 
-    // '1' = the new dish alert is also emailed / sent as a Google Chat message. Their own switches,
+    // '1' = the dish request alert is also emailed / sent as a Google Chat message. Their own switches,
     // apart from the ones above (those are for the order notifications): '0' = in-app only.
-    public const NEW_DISH_EMAIL = 'notifications.new_dish_email';
+    public const DISH_REQUEST_EMAIL = 'notifications.dish_request_email';
 
-    public const NEW_DISH_GOOGLE_CHAT = 'notifications.new_dish_google_chat';
+    public const DISH_REQUEST_GOOGLE_CHAT = 'notifications.dish_request_google_chat';
 
     // '1' = every notification is also sent by email; '0' = in-app only.
     public const EMAIL_NOTIFICATIONS = 'notifications.email_enabled';
@@ -128,9 +128,9 @@ class Setting
         self::SESSION_END_TIME => '17:00',
         self::SNACK_CART_LOCATION => '',
         self::NOTIFICATION_WATCHERS => '[]',
-        self::NEW_DISH_WATCHERS => '[]',
-        self::NEW_DISH_EMAIL => '0',
-        self::NEW_DISH_GOOGLE_CHAT => '0',
+        self::DISH_REQUEST_WATCHERS => '[]',
+        self::DISH_REQUEST_EMAIL => '0',
+        self::DISH_REQUEST_GOOGLE_CHAT => '0',
         // Off until an admin turns it on: mail has to be set up in .env first.
         self::EMAIL_NOTIFICATIONS => '0',
         // Off until an admin turns it on: the Chat app's key has to be set up in .env first.
@@ -370,22 +370,22 @@ class Setting
         return self::userIdList(self::NOTIFICATION_WATCHERS);
     }
 
-    // The ids of the users told about every new dish, as ints (a damaged value reads as "nobody").
-    public static function newDishWatchers(): array
+    // The ids of the users told about every dish request, as ints (a damaged value reads as "nobody").
+    public static function dishRequestWatchers(): array
     {
-        return self::userIdList(self::NEW_DISH_WATCHERS);
+        return self::userIdList(self::DISH_REQUEST_WATCHERS);
     }
 
-    // Is the new dish alert also emailed? (Independent of the switch for order notifications.)
-    public static function newDishEmail(): bool
+    // Is the dish request alert also emailed? (Independent of the switch for order notifications.)
+    public static function dishRequestEmail(): bool
     {
-        return self::get(self::NEW_DISH_EMAIL) === '1';
+        return self::get(self::DISH_REQUEST_EMAIL) === '1';
     }
 
-    // Is the new dish alert also sent as a Google Chat message? (Independent of the other switch.)
-    public static function newDishGoogleChat(): bool
+    // Is the dish request alert also sent as a Google Chat message? (Independent of the other switch.)
+    public static function dishRequestGoogleChat(): bool
     {
-        return self::get(self::NEW_DISH_GOOGLE_CHAT) === '1';
+        return self::get(self::DISH_REQUEST_GOOGLE_CHAT) === '1';
     }
 
     // A setting that holds a JSON list of user ids.
@@ -519,21 +519,21 @@ class Setting
         self::set(self::NOTIFICATION_WATCHERS, json_encode(array_values(array_unique(array_filter(array_map('intval', $userIds))))));
     }
 
-    // Save who is told about every new dish.
-    public static function setNewDishWatchers(array $userIds): void
+    // Save who is told about every dish request.
+    public static function setDishRequestWatchers(array $userIds): void
     {
-        self::set(self::NEW_DISH_WATCHERS, json_encode(array_values(array_unique(array_filter(array_map('intval', $userIds))))));
+        self::set(self::DISH_REQUEST_WATCHERS, json_encode(array_values(array_unique(array_filter(array_map('intval', $userIds))))));
     }
 
-    // Switch the email / Google Chat copy of the new dish alert on or off.
-    public static function setNewDishChannels(?bool $email, ?bool $googleChat): void
+    // Switch the email / Google Chat copy of the dish request alert on or off.
+    public static function setDishRequestChannels(?bool $email, ?bool $googleChat): void
     {
         if ($email !== null) {
-            self::set(self::NEW_DISH_EMAIL, $email ? '1' : '0');
+            self::set(self::DISH_REQUEST_EMAIL, $email ? '1' : '0');
         }
 
         if ($googleChat !== null) {
-            self::set(self::NEW_DISH_GOOGLE_CHAT, $googleChat ? '1' : '0');
+            self::set(self::DISH_REQUEST_GOOGLE_CHAT, $googleChat ? '1' : '0');
         }
     }
 
