@@ -7,6 +7,7 @@ use App\Jobs\SendGoogleChatMessages;
 use App\Jobs\SendNotificationEmails;
 use App\Models\Announcement;
 use App\Models\Dish;
+use App\Models\DishRequest;
 use App\Models\Order;
 use App\Models\PaymentMethod;
 use App\Models\ReadyToEatMealSession;
@@ -67,7 +68,7 @@ class OrderNotifier
 
     public const SESSION_OPENED = 'session_opened';
 
-    public const DISH_ADDED = 'dish_added';
+    public const DISH_REQUESTED = 'dish_requested';
 
     public const ANNOUNCEMENT = 'announcement';
 
@@ -160,13 +161,12 @@ class OrderNotifier
         ], auth()->id())));
     }
 
-    // Staff added a dish to the Dish Masterlist with the Add Dish form: the users picked in
-    // System Configuration -> Notifications -> New dish alerts are told. (The Excel import
-    // deliberately does not call this.) Call it after the dish was saved.
-    public static function dishAdded(int $dishId): void
+    // Somebody asked for a dish (Request Dish): the users picked in System Configuration ->
+    // Notifications -> Dish requests are told. Call it after the request was saved.
+    public static function dishRequested(int $dishRequestId): void
     {
-        rescue(fn () => Bus::dispatch(new DeliverNotification('dish-added', [
-            'dish_id' => $dishId,
+        rescue(fn () => Bus::dispatch(new DeliverNotification('dish-requested', [
+            'dish_request_id' => $dishRequestId,
         ], auth()->id())));
     }
 
@@ -363,14 +363,14 @@ class OrderNotifier
 
         // The Google Chat message shows the dishes as a list (one per line) under the short sentence.
         $chatBody = $body;
-        $points = $dishes->take(12)->map(fn (object $dish) => '• ' . $dish->dish_name . ' — ' . self::money($dish->price))->all();
+        $points = $dishes->take(12)->map(fn (object $dish) => '• ' . Dish::label($dish->dish_name) . ' — ' . self::money($dish->price))->all();
 
         if ($dishes->count() > 12) {
             $points[] = '+' . ($dishes->count() - 12) . ' ' . __('more');
         }
 
         if ($dishes->isNotEmpty()) {
-            $shown = $dishes->take(6)->map(fn (object $dish) => $dish->dish_name . ' ' . self::money($dish->price))->implode(', ');
+            $shown = $dishes->take(6)->map(fn (object $dish) => Dish::label($dish->dish_name) . ' ' . self::money($dish->price))->implode(', ');
             $more = $dishes->count() > 6 ? ' ' . __('and :count more', ['count' => $dishes->count() - 6]) : '';
             $body .= ' ' . __('Available: :dishes', ['dishes' => $shown]) . $more . '.';
         }
@@ -390,31 +390,27 @@ class OrderNotifier
         self::copies($mails);
     }
 
-    // Run by the queue worker for dishAdded(): the users picked for new dish alerts, except whoever
-    // added the dish (they know). One query for the dish, one for its types, one for the people,
-    // ONE bulk insert.
-    public static function deliverDishAdded(int $dishId, ?int $actorId): void
+    // Run by the queue worker for dishRequested(): the users picked for dish requests, except
+    // whoever asked (they know). One query for the request, one for the people, ONE bulk insert.
+    public static function deliverDishRequested(int $dishRequestId, ?int $actorId): void
     {
-        $watchers = array_values(array_diff(Setting::newDishWatchers(), [(int) $actorId]));
+        $watchers = array_values(array_diff(Setting::dishRequestWatchers(), [(int) $actorId]));
 
         if ($watchers === []) {
             return;
         }
 
-        $dish = DB::table('dishes')->where('dish_id', $dishId)->whereNull('deleted_at')->first();
+        $request = DishRequest::findById($dishRequestId);
 
-        if (! $dish) {
+        if (! $request) {
             return;
         }
 
-        $types = implode(', ', array_column(Dish::typesOfDish($dishId), 'type_name'));
         $actor = $actorId ? User::query()->find($actorId) : null;
 
-        $title = __('New dish added: :dish', ['dish' => $dish->dish_name]);
-        $body = self::money($dish->price)
-            . ($types !== '' ? ' · ' . $types : '')
-            . ($actor ? ' · ' . __('added by :who', ['who' => $actor->name]) : '')
-            . ($dish->is_active ? '' : ' · ' . __('not available yet (switched off)'));
+        $title = __('Dish requested: :dish', ['dish' => $request->dish_name]);
+        $body = ($actor ? __('Requested by :who', ['who' => $actor->name]) : __('A new dish request'))
+            . ($request->notes ? ' · ' . $request->notes : '');
 
         $rows = [];
         $mails = [];
@@ -422,13 +418,13 @@ class OrderNotifier
         foreach (User::query()->whereIn('id', $watchers)->get() as $person) {
             $url = $person->can('view dishes') ? route('dishes.index', [], false) : null;
 
-            $rows[] = ['user_id' => $person->id, 'type' => self::DISH_ADDED, 'title' => $title, 'body' => $body, 'url' => $url, 'order_id' => null];
-            $mails[] = self::mailRow($person, $title, $body, $url, null, self::DISH_ADDED);
+            $rows[] = ['user_id' => $person->id, 'type' => self::DISH_REQUESTED, 'title' => $title, 'body' => $body, 'url' => $url, 'order_id' => null];
+            $mails[] = self::mailRow($person, $title, $body, $url, null, self::DISH_REQUESTED);
         }
 
         UserNotification::insertMany($rows);
         // Its own email / Google Chat switches, not the ones of the order notifications.
-        self::copies($mails, fn () => Setting::newDishEmail(), fn () => Setting::newDishGoogleChat());
+        self::copies($mails, fn () => Setting::dishRequestEmail(), fn () => Setting::dishRequestGoogleChat());
     }
 
     // Run by the queue worker for announcement(). Claiming it and writing the rows commit
@@ -510,7 +506,7 @@ class OrderNotifier
             $url = ReadyToEatMealSession::showUrl($type, $sessionId, $person, false);
 
             foreach ($names as $dish) {
-                $title = __(':dish is sold out', ['dish' => $dish->dish_name]);
+                $title = __(':dish is sold out', ['dish' => Dish::label($dish->dish_name)]);
                 $body = __('The last plates were just ordered.');
 
                 $rows[] = [

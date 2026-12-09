@@ -36,7 +36,6 @@ class DishQueryBuilderTest extends TestCase
             'image' => 'https://example.com/dish.jpg',
             'price' => '9.99',
             'calories' => 250,
-            'main_ingredients' => 'Rice, beans',
             'is_active' => true,
         ], $overrides);
     }
@@ -95,7 +94,7 @@ class DishQueryBuilderTest extends TestCase
         $this->assertDatabaseHas('dishes', ['dish_id' => $id, 'dish_name' => 'Renamed', 'is_active' => false]);
 
         // A deleted dish is never written to again.
-        Dish::deleteDish($id);
+        Dish::deleteMany([$id]);
         $this->travel(1)->minutes();
 
         $this->assertSame(0, Dish::updateDish($id, ['dish_name' => 'Nope']));
@@ -113,7 +112,7 @@ class DishQueryBuilderTest extends TestCase
         $row = DB::table('dishes')->where('dish_id', $id)->first();
         $this->assertTrue($row->updated_at > $created);
 
-        Dish::deleteDish($id);
+        Dish::deleteMany([$id]);
 
         $this->assertSame(0, Dish::updateDish($id, ['dish_name' => 'Too late']));
         $this->assertSame('Later', DB::table('dishes')->where('dish_id', $id)->value('dish_name'));
@@ -123,15 +122,15 @@ class DishQueryBuilderTest extends TestCase
     {
         $id = Dish::createDish($this->attributes());
 
-        $this->assertTrue(Dish::deleteDish($id));
+        $this->assertSame(1, Dish::deleteMany([$id]));
         $this->assertSoftDeleted('dishes', ['dish_id' => $id]);
 
         $row = DB::table('dishes')->where('dish_id', $id)->first();
         $this->assertNotNull($row->deleted_at);
         $this->assertSame($row->deleted_at, $row->updated_at);
 
-        $this->assertFalse(Dish::deleteDish($id));
-        $this->assertFalse(Dish::deleteDish(999999));
+        $this->assertSame(0, Dish::deleteMany([$id]));
+        $this->assertSame(0, Dish::deleteMany([999999]));
     }
 
     public function test_listing_returns_live_dishes_with_their_type_name(): void
@@ -139,7 +138,7 @@ class DishQueryBuilderTest extends TestCase
         $type = $this->dishType('Desserts');
         Dish::createDish($this->attributes(['dish_types' => [$type->dish_type_id], 'dish_name' => 'Cake']));
         $gone = Dish::createDish($this->attributes(['dish_types' => [$type->dish_type_id], 'dish_name' => 'Pie']));
-        Dish::deleteDish($gone);
+        Dish::deleteMany([$gone]);
 
         $rows = Dish::getAll();
 
@@ -173,7 +172,7 @@ class DishQueryBuilderTest extends TestCase
         $this->assertTrue(Dish::existsById($id));
         $this->assertTrue(Dish::existsForDishType($type->dish_type_id));
 
-        Dish::deleteDish($id);
+        Dish::deleteMany([$id]);
 
         $this->assertNull(Dish::findById($id));
         $this->assertFalse(Dish::existsById($id));

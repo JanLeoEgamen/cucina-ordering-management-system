@@ -81,7 +81,6 @@ const start = () => {
     const dishModalPrice = document.querySelector('#dish-modal-price');
     const dishModalStock = document.querySelector('#dish-modal-stock');
     const dishModalDescription = document.querySelector('#dish-modal-description');
-    const dishModalIngredients = document.querySelector('#dish-modal-ingredients');
     const dishModalCalories = document.querySelector('#dish-modal-calories');
     const dishModalAdd = document.querySelector('#dish-modal-add');
     const dishModalClose = document.querySelector('#dish-modal-close');
@@ -880,7 +879,6 @@ const start = () => {
         fillText(dishModalPrice, money(dish.price));
         fillText(dishModalStock, soldOut ? (root.dataset.stockNone ?? '') : stock + ' ' + (root.dataset.stockLeft ?? ''));
         fillText(dishModalDescription, dish.description);
-        fillText(dishModalIngredients, dish.main_ingredients);
 
         // Calories sit next to the stock, and go away when the dish has none.
         if (dishModalCalories) {

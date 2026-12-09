@@ -34,9 +34,7 @@ class DatabaseSeeder extends Seeder
         // The companies people pick at registration (the Company dropdown is required).
         $this->call(CompanySeeder::class);
 
-        // The menu the app starts with: the real dishes and their types, from
-        // database/seeders/data/menu.csv. (DishTypeSeeder / DishSeeder are the old
-        // demo menu and still run on their own with --class.)
-        $this->call(MenuSeeder::class);
+        // The dish types. The dishes themselves come from Dish Masterlist -> Sync.
+        $this->call(DishTypeSeeder::class);
     }
 }

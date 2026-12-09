@@ -19,3 +19,6 @@ Schedule::command('audit:prune')->dailyAt('03:20')->onOneServer();
 // Failed jobs (a notification that gave up after 3 tries) are kept for a week for
 // inspection (`php artisan queue:failed`), then dropped so the table does not grow.
 Schedule::command('queue:prune-failed --hours=168')->dailyAt('03:10')->onOneServer();
+
+// The Dish Masterlist follows the company item list every night (App\Support\ItemSync).
+Schedule::command('dishes:sync')->dailyAt('01:00')->onOneServer();

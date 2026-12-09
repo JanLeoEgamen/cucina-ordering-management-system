@@ -83,7 +83,7 @@ class PreOrderItem extends Model
                 'pre_order_id' => (int) $item->pre_order_id,
                 'pre_order_session_dish_id' => (int) $item->pre_order_session_dish_id,
                 // "Adobo (no rice)": see OrderItem::itemsByOrder.
-                'dish_name' => $item->dish_name . ($item->no_rice ? AlaCarte::suffix() : ''),
+                'dish_name' => Dish::label($item->dish_name) . ($item->no_rice ? AlaCarte::suffix() : ''),
                 'no_rice' => (bool) $item->no_rice,
                 'quantity' => (int) $item->quantity,
                 'unit_price' => (float) $item->unit_price,

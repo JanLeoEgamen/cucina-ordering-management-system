@@ -169,7 +169,7 @@ class Order extends Model
                 $order->lines = $rows->whereNotNull('dish_id')
                     ->map(fn (object $row) => [
                         'dish_id' => (int) $row->dish_id,
-                        'dish_name' => $row->dish_name,
+                        'dish_name' => Dish::label($row->dish_name),
                         'quantity' => (int) $row->quantity,
                     ])
                     ->values()

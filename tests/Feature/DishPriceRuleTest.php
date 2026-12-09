@@ -45,15 +45,16 @@ class DishPriceRuleTest extends TestCase
     public function test_the_dish_form_refuses_a_free_dish(): void
     {
         $admin = $this->superAdmin();
+        $dish = Dish::factory()->create(['price' => 50]);
 
         foreach (['0', '0.00', '0.004'] as $price) {
             $this->actingAs($admin)
-                ->postJson(route('dishes.store'), $this->payload($price))
+                ->putJson(route('dishes.update', $dish->dish_id), $this->payload($price))
                 ->assertStatus(422)
                 ->assertJsonValidationErrors('price');
         }
 
-        $this->assertDatabaseCount('dishes', 0);
+        $this->assertEquals(50, $dish->fresh()->price);
     }
 
     public function test_editing_a_dish_cannot_make_it_free(): void
@@ -72,14 +73,19 @@ class DishPriceRuleTest extends TestCase
 
     public function test_one_centavo_is_a_price(): void
     {
+        $dish = Dish::factory()->create();
+
         $this->actingAs($this->superAdmin())
-            ->post(route('dishes.store'), $this->payload('0.01'), ['Accept' => 'application/json'])
+            ->putJson(route('dishes.update', $dish->dish_id), $this->payload('0.01'))
             ->assertOk();
     }
 
     public function test_an_import_with_a_free_dish_stores_nothing(): void
     {
         DishType::factory()->create(['type_name' => 'Mains']);
+
+        Dish::factory()->create(['dish_name' => 'Priced', 'price' => 10]);
+        Dish::factory()->create(['dish_name' => 'Free', 'price' => 10]);
 
         $book = new Spreadsheet();
         $book->getActiveSheet()->setTitle('Dishes')->fromArray([
@@ -98,12 +104,12 @@ class DishPriceRuleTest extends TestCase
             ->assertStatus(422);
 
         $this->assertStringContainsString('Row 3: The Price field must be at least 0.01', implode("\n", $response->json('errors.file')));
-        $this->assertDatabaseCount('dishes', 0);
+        $this->assertEquals(10, Dish::query()->where('dish_name', 'Priced')->value('price'));
     }
 
     public function test_the_template_asks_excel_for_at_least_one_centavo(): void
     {
-        $rule = DishImport::template(collect())->getSheetByName('Dishes')->getDataValidation('C2');
+        $rule = DishImport::template(collect(), [])->getSheetByName('Dishes')->getDataValidation('D2');
 
         $this->assertSame('0.01', $rule->getFormula1());
     }
@@ -124,7 +130,7 @@ class DishPriceRuleTest extends TestCase
             'items' => [$line->ready_to_eat_meal_session_dish_id => 1],
         ])->assertStatus(422);
 
-        $this->assertStringContainsString('Old Freebie has no price yet', $response->json('message'));
+        $this->assertStringContainsString('no longer', $response->json('message'));
         $this->assertDatabaseCount('orders', 0);
         $this->assertSame(5, (int) DB::table('ready_to_eat_meal_session_dishes')->where('ready_to_eat_meal_session_dish_id', $line->ready_to_eat_meal_session_dish_id)->value('available_stock'));
     }
@@ -144,7 +150,7 @@ class DishPriceRuleTest extends TestCase
             'items' => [$line->pre_order_session_dish_id => 10],
         ])->assertStatus(422);
 
-        $this->assertStringContainsString('Old Freebie has no price yet', $response->json('message'));
+        $this->assertStringContainsString('no longer', $response->json('message'));
         $this->assertDatabaseCount('pre_orders', 0);
     }
 }

@@ -89,7 +89,7 @@ class ReadyToEatMealSession extends Model
             ->get(['ready_to_eat_meal_session_id', 'dish_name', 'available_stock', 'reserved_stock'])
             ->groupBy('ready_to_eat_meal_session_id')
             ->map(fn (Collection $rows) => $rows->map(fn (object $row) => [
-                'name' => $row->dish_name,
+                'name' => Dish::label($row->dish_name),
                 'left' => (int) $row->available_stock,
                 'ordered' => (int) $row->reserved_stock,
             ])->values()->all()));
@@ -189,7 +189,7 @@ class ReadyToEatMealSession extends Model
             ->map(fn (object $dish) => [
                 'ready_to_eat_meal_session_dish_id' => (int) $dish->ready_to_eat_meal_session_dish_id,
                 'dish_id' => (int) $dish->dish_id,
-                'dish_name' => $dish->dish_name,
+                'dish_name' => Dish::label($dish->dish_name),
                 'price' => (float) $dish->price,
                 'available_stock' => (int) $dish->available_stock,
                 'reserved_stock' => (int) $dish->reserved_stock,

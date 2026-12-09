@@ -69,6 +69,7 @@ class ReadyToEatMealSessionDish extends Model
             ->where(self::TABLE . '.is_active', true)
             ->whereNull(self::TABLE_DISH . '.deleted_at')
             ->where(self::TABLE_DISH . '.is_active', true)
+            ->where(self::TABLE_DISH . '.price', '>', 0) // a synced dish waiting for its price
             ->orderBy(self::TABLE_DISH . '.dish_name')
             ->get([
                 self::TABLE . '.ready_to_eat_meal_session_dish_id',
@@ -79,7 +80,6 @@ class ReadyToEatMealSessionDish extends Model
                 self::TABLE_DISH . '.image',
                 self::TABLE_DISH . '.price',
                 self::TABLE_DISH . '.calories',
-                self::TABLE_DISH . '.main_ingredients',
                 self::TABLE_DISH . '.includes_rice',
             ])
             ->map(function (object $dish) use ($types) {
@@ -88,6 +88,7 @@ class ReadyToEatMealSessionDish extends Model
                     $dish->image = Storage::disk('public')->url($dish->image);
                 }
 
+                $dish->dish_name = Dish::label($dish->dish_name);
                 $dish->includes_rice = (bool) $dish->includes_rice;
                 $dish->ready_to_eat_meal_session_dish_id = (int) $dish->ready_to_eat_meal_session_dish_id;
                 $dish->dish_id = (int) $dish->dish_id;
@@ -148,13 +149,14 @@ class ReadyToEatMealSessionDish extends Model
                 self::TABLE_DISH . '.dish_name',
                 self::TABLE_DISH . '.is_active as dish_is_active',
                 self::TABLE_DISH . '.deleted_at as dish_deleted_at',
+                self::TABLE_DISH . '.price',
             ])
             ->map(fn (object $row) => (object) [
                 'dish_id' => (int) $row->dish_id,
-                'dish_name' => $row->dish_name,
+                'dish_name' => Dish::label($row->dish_name),
                 'available' => (int) $row->available_stock,
                 'reserved' => (int) $row->reserved_stock,
-                'offered' => $row->is_available && $row->is_active && $row->dish_is_active && $row->dish_deleted_at === null,
+                'offered' => $row->is_available && $row->is_active && $row->dish_is_active && $row->dish_deleted_at === null && $row->price > 0,
             ])));
     }
 
@@ -189,7 +191,8 @@ class ReadyToEatMealSessionDish extends Model
                 'ready_to_eat_meal_sessions.ended_at',
                 'ready_to_eat_meal_sessions.is_active as session_is_active',
                 'ready_to_eat_meal_sessions.session_type',
-            ]);
+            ])
+            ->each(fn (object $row) => $row->dish_name = Dish::label($row->dish_name));
     }
 
     // When each dish of those sessions was last ordered (cancelled orders left out), keyed by
@@ -224,6 +227,7 @@ class ReadyToEatMealSessionDish extends Model
             ->where(self::TABLE . '.is_active', true)
             ->whereNull(self::TABLE_DISH . '.deleted_at')
             ->where(self::TABLE_DISH . '.is_active', true)
+            ->where(self::TABLE_DISH . '.price', '>', 0) // a synced dish waiting for its price
             ->get([self::TABLE . '.ready_to_eat_meal_session_dish_id', self::TABLE_DISH . '.price'])
             ->mapWithKeys(fn (object $dish) => [(int) $dish->ready_to_eat_meal_session_dish_id => round((float) $dish->price, 2)])
             ->all();
